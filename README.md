@@ -136,4 +136,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 
-To be defined before the public release.
+[Apache License 2.0](LICENSE). Copyright 2026 MnzAI Labs.
