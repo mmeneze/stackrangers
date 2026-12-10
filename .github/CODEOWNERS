@@ -1,0 +1,5 @@
+# Code owners for StackRangers
+* @mmeneze
+/claude/hooks/ @mmeneze
+/claude/settings.json @mmeneze
+/scripts/ @mmeneze

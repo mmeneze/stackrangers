@@ -1,0 +1,35 @@
+name: publish-dist
+
+# Regenerates the `dist` branch with ONLY the contents of claude/ (the products' .claude payload).
+# Projects install it with scripts/install.sh, which clones this branch into .claude/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'claude/**'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-dist
+  cancel-in-progress: false
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # subtree split needs the full history
+
+      - name: Configure git
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Split claude/ -> dist
+        run: |
+          git subtree split --prefix=claude -b dist
+          git push -f origin dist

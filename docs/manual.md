@@ -1,0 +1,268 @@
+# StackRangers manual
+
+This manual explains how to install StackRangers, run your first feature, and adapt the team to
+your project. For a one-page overview, see the [README](../README.md).
+
+## Contents
+1. [Concepts](#1-concepts)
+2. [Install](#2-install)
+3. [Your first feature with /skr:build](#3-your-first-feature-with-skrbuild)
+4. [Commands](#4-commands)
+5. [Agents](#5-agents)
+6. [Skills](#6-skills)
+7. [Specs](#7-specs)
+8. [Gates](#gates)
+9. [Observability](#9-observability)
+10. [AI evals](#10-ai-evals)
+11. [Cost and usage limits](#11-cost-and-usage-limits)
+12. [Customizing](#12-customizing)
+13. [Updating](#13-updating)
+14. [Troubleshooting](#14-troubleshooting)
+
+---
+
+## 1. Concepts
+
+**Loop engineering.** You do not prompt task by task. You state a goal, and the agent runs a
+loop until a **verifiable stop condition** is true: every acceptance criterion checked, tests
+exiting 0, no reviewer BLOCKER, and `release-readiness` returning GO. You step in only at the
+gates.
+
+**The main session builds; subagents only verify.** There is no "developer agent". The main
+Claude Code session, where the loop's context lives, writes the code. Subagents are read-only:
+they review, test and audit in isolated contexts and return short verdicts.
+
+**Approval is always human; execution can be the agent's.** Routine work runs without prompts.
+Sensitive actions (deploy, production migration, money, permissions) need your one-tap approval,
+then the agent runs them. Catastrophic actions are always denied: you run them by hand.
+
+**The spec is the memory.** Each feature gets a short spec with checkable acceptance criteria and
+a progress log. Any session, including one from your phone, resumes from the first unchecked
+criterion.
+
+## 2. Install
+
+Requirements: Claude Code, `git`, `bash`, Python 3.8+ (stdlib only). On Windows, use Git Bash
+or WSL; see [Troubleshooting](#14-troubleshooting) for the Microsoft Store Python shortcut.
+
+From your project's root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.sh | bash
+```
+
+Or, from a clone of this repository:
+
+```bash
+bash /path/to/stackrangers/scripts/install.sh            # installs the dist branch
+bash /path/to/stackrangers/scripts/install.sh --ref v1.0.0  # a specific release tag
+```
+
+What the installer does:
+- copies the payload (the `dist` branch) into `.claude/`, keeping any other files you have there;
+- never overwrites a `.claude/settings.json` you wrote yourself: it saves the StackRangers
+  version as `.claude/settings.stackrangers.json` and asks you to merge `permissions` and `hooks`;
+- creates `CLAUDE.md` from `.claude/CLAUDE.template.md` if you do not have one;
+- warns you if no working Python is found (the gate hook would then block Bash).
+
+Then fill in the **"What this project is"** section of `CLAUDE.md`: two or three lines on what
+the project is, its goal and its stack. Commit `CLAUDE.md`. Whether you commit `.claude/` is up
+to you: committing it pins the version for everyone; gitignoring it and re-running the installer
+keeps the repository clean.
+
+## 3. Your first feature with /skr:build
+
+```
+/skr:build add a CSV export button to the reports page
+```
+
+What happens:
+
+0. **Goal.** The agent prints the stop condition, e.g. *"All acceptance criteria in
+   `specs/004-app-csv-export.md` are checked; `npm test` exits 0; code-reviewer and
+   security-auditor have no BLOCKER; release-readiness returned GO; or stop after 30 turns."*
+   If your Claude Code supports `/goal`, paste that line as `/goal <condition>` so a fast model
+   checks it after every turn.
+1. **Spec & Plan.** It writes the spec in `specs/` (and an ADR in `docs/adr/` if the change
+   affects architecture) and runs `architect-reviewer` on it. A BLOCKER sends it back to the plan.
+2. **Implement.** One acceptance criterion at a time: implement, run the criterion's check, mark
+   `[x]`, log it, commit per cohesive group.
+3. **Verify.** `test-runner` every cycle. With the suite green, `code-reviewer` and
+   `security-auditor` (and `design-reviewer` for UI, `eval-runner` for AI behavior) review the
+   accumulated diff once.
+4. **Fix & repeat.** Findings are fixed; only the reviewer whose finding was fixed re-reviews,
+   and only the delta.
+5. **Readiness.** `release-readiness` runs its checklist and loops back until GO.
+6. **Stop.** The spec moves to `specs/done/`, a quick retro runs if something surprised the
+   loop, and you get a final report with the rollback plan and the question *"Do you approve the
+   deploy?"*. With your explicit approval, the agent runs the deploy through the gate.
+
+Tips:
+- Give the goal, not the steps. Add constraints that matter ("no new dependencies", "keep the
+  public API").
+- If the loop asks you a question, it is a real decision (ambiguous scope or architecture).
+- If your usage window runs out mid-loop, just stop. Next time, run `/skr:build` with the same
+  description: it resumes the existing spec.
+
+## 4. Commands
+
+| Command | Use it for |
+|---|---|
+| `/skr:build <description>` | Building a feature or fix end to end (above). |
+| `/skr:idea <description>` | An idea with no spec yet: lean PRD (`specs/PRD-<slug>.md`), validation questions for you, architecture review, and an ordered queue of specs. Then run `/skr:build` on the first spec. |
+| `/skr:instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
+| `/skr:retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
+| `/skr:daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /skr:daily-check`, or run by hand once a day on a capped plan. |
+| `/skr:repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`repo-standards` skill) or auditing existing ones. GitHub settings always go through a gate. |
+
+## 5. Agents
+
+All agents are read-only, run in their own context, and report at most ~25 lines, one line per
+finding. A `BLOCKER` stops the loop until fixed. In **delta mode** (re-review), they read only
+`git diff <reviewed commit>..HEAD` and answer `FIXED` or `OPEN` for each earlier finding.
+
+| Agent | Model | Checks |
+|---|---|---|
+| `architect-reviewer` | inherit | the plan/ADR: complexity, trade-offs, scale, cost, failure modes, reversibility |
+| `security-auditor` | inherit | STRIDE + AppSec: authz/IDOR, secrets, injection, XSS, path traversal, vulnerable deps, prompt injection |
+| `code-reviewer` | sonnet | correctness, error handling and events, clarity, conventions, thresholds vs. real data, coverage, scope |
+| `design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |
+| `test-runner` | sonnet | runs the relevant tests; reports failures only |
+| `eval-runner` | sonnet | runs the eval harness, judges queued cases, reports regressions only |
+| `repo-auditor` | sonnet | a repository against `repo-standards` |
+
+`inherit` uses your session's model. If you have budget, pin `model: opus` on
+`architect-reviewer` and `security-auditor`.
+
+## 6. Skills
+
+| Skill | Purpose |
+|---|---|
+| `spec-writing` | One-page spec with checkable criteria, observability section and progress log. |
+| `architecture-design` | ADR + system-design checklist. |
+| `release-readiness` | GO/NO-GO checklist that loops until GO; ends at the human gate. |
+| `eval-harness` | Versioned AI evals, baseline and budgets; `run_evals.py`. |
+| `observability` | Error events, log points, error classes, what never goes in a log. |
+| `product-discovery` | Idea → lean PRD → spec queue. |
+| `design-excellence` | UI/UX fundamentals and design tokens. |
+| `repo-standards` | The repository standard as P0/P1/P2 items. |
+| `retrospective` | Where each kind of lesson belongs. |
+
+## 7. Specs
+
+- Location: `specs/` at the project root; finished specs move to `specs/done/`.
+- Name: `<id>-<repo>-<short-description>[-phaseN].md`, where `id` is computed when saving
+  (count of existing specs + 1). One phase per file for multi-phase work.
+- Frontmatter: `status: draft | approved | done`, plus `tema` (theme), `fase` (phase) and
+  `depende_de` (depends on) to link phases. These three keys keep their original names for
+  compatibility.
+- `specs/INDEX.md` lists every spec.
+- Template: `.claude/skills/spec-writing/resources/spec-template.md`.
+
+In a **hub + satellites** setup (one product split across repositories), satellites save their
+specs in the hub's `specs/`, so everything is tracked in one place.
+
+## Gates
+
+### Layers
+1. **Routine, no prompts.** `settings.json` sets `defaultMode: acceptEdits` and an allowlist for
+   working git, tests, lint, build and reads.
+2. **Decisions in the chat.** Ambiguous architecture, scope or policy become questions to you.
+3. **One-tap gates.** The hook returns `ask` for sensitive commands: you approve each execution.
+   Catastrophic commands get `deny`.
+
+### Groups
+| Group | Level | Matches |
+|---|---|---|
+| `deploy` | ask | `render deploy`, `fly deploy`, `vercel --prod`, `npm publish`, force push, push to `main`/`master`, remote branch deletion, `--mirror` |
+| `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade`, `flyway migrate` |
+| `exchange-execution` | ask | `--live`, `hyperliquid … order/exec/trade`, `place_order`, `submit_order` |
+| `permissions` | ask | `aws iam`, `gcloud … iam`, `gh … collaborator/permission`, `chmod -R`, `chown` |
+| `deletion` | deny | `rm -rf /`, `~`, `$HOME`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete` |
+| `mainnet-execution` | deny | `HL_ENV=mainnet`, `--mainnet`, mainnet + order/trade words |
+| `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/redirects targeting `.claude/hooks` or `.claude/settings.json` |
+
+`deny` wins over `ask`. Edits to the hook and settings through Claude's Edit/Write tools are
+also denied in `settings.json`, so the agent cannot switch its own gates off.
+
+### Tuning
+Edit `PATTERNS_ASK` and `PATTERNS_DENY` in `.claude/hooks/gate-guard.py` (you, by hand: the
+agent is blocked from it). Each entry is `(label, regex)`, matched case-insensitively against the
+full command. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
+manual even on testnet).
+
+The hook is a conservative backstop, not a security scanner. It sees Bash commands only.
+
+## 9. Observability
+
+The `observability` skill sets one rule: **every error path either recovers with a structured
+event or re-throws with context**. Events have `event` (`<area>.<action>.<outcome>`), `level`,
+`error_class` (expected/unexpected), `error_code`, `message`, `correlation_id`, `context` and
+`ts`. Secrets and personal data never go into events.
+
+Where it shows up:
+- **Specs** have an Observability section listing the events a change emits.
+- **`code-reviewer`** flags empty catches, swallowed errors and data in logs.
+- **`release-readiness`** requires at least one test proving a failure path emits its event.
+- **`/skr:instrument`** audits an existing codebase and writes a log-point plan.
+
+You choose the sink (stdout JSON lines, a table, Sentry, OpenTelemetry). The skill's
+`resources/event-examples.md` has small helpers for JavaScript and Python.
+
+## 10. AI evals
+
+For features that touch prompts, models, RAG or agent loops:
+
+```
+evals/tasks/*.json        # cases: input, expected, grader, kind (capability | regression), budget
+evals/baseline.json       # the accepted results
+evals/results/<ts>.json   # each run
+```
+
+Run: `bash .claude/hooks/py.sh .claude/skills/eval-harness/scripts/run_evals.py`. Graders:
+`exact`, `contains`, `regex`, `command` (exit 0 passes) and `llm_judge` (queued in
+`pending-judgement.json`, judged by `eval-runner`). A regression in a `regression` task exits 1
+and blocks the merge. Updating the baseline (`--update-baseline`) is always a human decision.
+See `.claude/skills/eval-harness/resources/tasks-schema.md`.
+
+## 11. Cost and usage limits
+
+- Subagents explore in their own context and return only verdicts, so the main session stays small.
+- Reviewers run once on the accumulated diff with green tests; re-reviews cover only the delta.
+- `release-readiness` reuses evidence already gathered on the current commit.
+- Every goal has a turn ceiling (30, or 20 on a capped plan).
+- On a capped plan: one `/skr:build` per usage window, no parallel worktrees, `/skr:daily-check`
+  by hand.
+
+## 12. Customizing
+
+- **CLAUDE.md** is yours: project description, conventions, stricter gates.
+- **Allowlist**: add your test/lint/build commands to `permissions.allow` in `settings.json`;
+  `/fewer-permission-prompts` suggests entries from real use.
+- **Extra PRD reviewers**: any agent you add to `.claude/agents/` that reviews PRDs (business,
+  compliance…) is run by `/skr:idea`.
+- **Your own skills and commands** can live next to the team's in `.claude/`; the installer
+  leaves them alone. Avoid the `skr` folder name in `commands/`.
+
+## 13. Updating
+
+Run the installer again. It replaces the team's files and keeps yours; check
+`.claude/CHANGELOG.md` for what changed and any upgrade notes.
+
+## 14. Troubleshooting
+
+**Every Bash command is blocked with "no working Python 3.8+ found".** The gate hook could not
+find Python and fails closed on purpose. Install Python 3.8+ and make sure `python3`, `python`
+or `py -3` runs. On Windows, `python3` is often the Microsoft Store shortcut: install Python
+from python.org and turn the shortcut off in *Settings → Apps → Advanced app settings → App
+execution aliases*.
+
+**A routine command keeps asking for approval.** Add it to `permissions.allow` in
+`.claude/settings.json`, or check whether it matches a gate pattern (the prompt shows
+`GATE [<group>]`).
+
+**The loop stopped before finishing.** It hit the turn ceiling or a question. Run the same
+`/skr:build` again; it resumes from the spec's first unchecked criterion.
+
+**`/skr:*` commands do not show up.** Check that `.claude/commands/skr/` exists and restart
+Claude Code in the project root.

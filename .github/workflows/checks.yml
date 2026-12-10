@@ -1,0 +1,37 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile Python
+        run: python -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py
+      - name: Shell syntax
+        run: bash -n claude/hooks/py.sh scripts/install.sh tests/gate_guard_test.sh
+      - name: JSON and frontmatter
+        run: |
+          pip install --quiet pyyaml
+          python - <<'PY'
+          import glob, json, yaml
+          json.load(open('claude/settings.json'))
+          json.load(open('claude/skills/eval-harness/resources/example-task.json'))
+          for f in glob.glob('claude/**/*.md', recursive=True):
+              s = open(f).read()
+              if s.startswith('---'):
+                  yaml.safe_load(s.split('---')[1])
+          print('ok')
+          PY
+      - name: Gate scenarios
+        run: bash tests/gate_guard_test.sh
