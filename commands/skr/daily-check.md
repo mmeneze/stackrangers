@@ -1,0 +1,27 @@
+---
+description: "Product maintenance routine — triage, dependencies, quality. On a usage-limited plan (Pro): run MANUALLY once a day, in the first session. On a larger plan: schedule it with /loop (e.g. /loop 24h /skr:daily-check)."
+allowed-tools: Read, Grep, Glob, Bash, Task
+---
+
+Daily maintenance routine. Run it **IN DIAGNOSTIC-ONLY MODE**: nothing is fixed here; a
+problem found becomes a spec suggestion, never a direct change. Do not edit code, do not
+update dependencies, do not run any action from the CLAUDE.md gate policy.
+
+## Steps
+
+1. **Triage** — list the repository's open issues and PRs, new TODOs in the code (compared
+   with the known state) and flaky tests (recent intermittent failures).
+2. **Health** — run the `test-runner` subagent and record the result; list outdated and/or
+   known-vulnerable dependencies (**update nothing**; just list them).
+3. **Evals** — if the product has evals, run the `eval-runner` subagent and compare with the
+   baseline; record any regression.
+4. **Output** — produce a SHORT, prioritized REPORT:
+   - **P0** — active breakage: failing test, critical vulnerability, eval regression.
+   - **P1** — near-term risk: non-critical vulnerable dependency, flaky test, stalled PR.
+   - **P2** — maintenance: piled-up TODOs, merely outdated dependencies.
+
+   For each P0/P1 item, suggest which ones should become a spec through the `spec-writing`
+   skill (the human decides and triggers the matching `/skr:build`).
+
+**Never run gate-policy actions** (deploy, production migration, permissions, permanent
+deletion, exchange execution). This routine only observes and reports.

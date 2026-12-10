@@ -1,0 +1,34 @@
+[
+  {
+    "id": "example-exact-parser",
+    "kind": "regression",
+    "input": "MARKET X\nRICE 5KG 25.90\nTOTAL 25.90",
+    "check": {
+      "type": "exact",
+      "command": "node scripts/parse-receipt-cli.js --field total",
+      "expected": "25.90"
+    },
+    "budget": { "max_seconds": 10 }
+  },
+  {
+    "id": "example-command-exit0",
+    "kind": "regression",
+    "input": "{\"body\": {\"msg\": \"hi\"}, \"headers\": {}}",
+    "check": {
+      "type": "command",
+      "command": "node scripts/eval-webhook-auth.js --expect-status 401"
+    },
+    "budget": { "max_seconds": 15 }
+  },
+  {
+    "id": "example-llm-judge-summary",
+    "kind": "capability",
+    "input": "invoice with 3 unusual streaming charges and 1 refund",
+    "check": {
+      "type": "llm_judge",
+      "command": "node scripts/summarize-invoice-cli.js",
+      "criteria": "The summary mentions the 3 unusual charges AND the refund, without making up amounts."
+    },
+    "budget": { "max_seconds": 60, "max_tokens": 4000 }
+  }
+]

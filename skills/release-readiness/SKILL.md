@@ -1,0 +1,75 @@
+---
+name: release-readiness
+description: >
+  Launch readiness review checklist that serves as the loop's VERIFIABLE STOP CONDITION before
+  any deploy. Use whenever the user talks about "ship", "deploy", "release", "go live",
+  "launch", or at the end of any /skr:build, even if no review is explicitly requested. It
+  ALWAYS ends by requiring human approval; it never deploys.
+---
+
+# Release readiness review
+
+This skill is the loop's **oracle** and runs **in a cycle, not in a single pass**. The agent
+may only declare a change "ready to ship" when **all** items below are satisfied. While any
+item is in FAIL, the loop goes back, fixes and re-verifies: there is no deploy while any item
+is red. This holds both inside `/skr:build` (Option A) and when the skill is invoked on its own
+(Option B): in both, on a FAIL the skill **drives the loop back** until GO, instead of just
+reporting NO-GO and stopping.
+
+## Checklist (all required)
+- [ ] **Green tests** — the suite passes (run it through `test-runner`); no skipped tests
+      without justification.
+- [ ] **Green evals** (when the change touches AI) — `run_evals.py` with no regression in the
+      regression set; **baseline intact** (not updated without human approval). Run it through
+      `eval-runner`.
+- [ ] **No BLOCKER** — `code-reviewer` and `security-auditor` returned with no open BLOCKER.
+- [ ] **Rollback tested** — a way back exists and was checked (reversible migration,
+      tag/commit to return to, or a feature flag to turn it off).
+- [ ] **Observability** — the spec's Observability section is implemented: each new error path
+      emits its event (`observability` skill), at least one test proves it, and a failure in
+      production can be found by its event name or correlation id.
+- [ ] **Feature flag** when applicable — a risky change ships turned off by default.
+- [ ] **Secrets and config** — the required environment variables are documented and present
+      at the destination; nothing sensitive in the diff.
+- [ ] **Blast radius assessed** — what breaks in the worst case and who is affected is clear.
+- [ ] **Dead-man's switch** (when applicable, e.g. exchange execution) — confirmed active and at
+      the right level (exchange, not process).
+
+## Reuse the evidence (token savings)
+If an item was already verified **on the current HEAD** within this loop (e.g. `test-runner`
+green and reviewers without a BLOCKER after the last commit), mark it PASS citing that
+evidence from the transcript, without running it again. Only re-verify what changed since the
+last verification. The honesty rule still holds: PASS requires visible evidence, from now or
+from before, on the same HEAD.
+
+## Loop until 100% (required)
+While **any** item is in FAIL:
+1. **Classify the cause** of each FAIL:
+   - wrong/incomplete scope, design or acceptance criterion → go back to the **spec** in
+     `specs/`, adjust it (keep `status: draft`/`approved`) and record what changed;
+   - implementation or test bug → fix the **code**;
+   - eval regression → adjust and re-measure with `eval-runner`.
+2. **Re-run only what the fix affects**: implement, run `test-runner` and, in delta mode, only
+   the reviewer (`code-reviewer`, `security-auditor`, `eval-runner`) whose area the fix touched.
+3. **Run this checklist again.**
+
+Repeat the cycle until all items are PASS/N/A. Do not move on to the gate with an item in
+FAIL, however confident you are. If an item stays stuck after a few iterations without
+converging, stop and ask the human for help, describing the item and what you already tried.
+
+## Output (on every pass)
+Produce a short report with each item's state (PASS / FAIL / N/A) and the decision:
+
+```
+READINESS: GO | NO-GO
+Items in FAIL: <list or "none">
+Next action: <if NO-GO, what will be adjusted and which step the loop goes back to; if GO, human gate>
+```
+
+If `NO-GO`, run the **Loop until 100%** above and run it again. Only emit `GO` when it is
+really 100% (no item in FAIL).
+
+## Human gate (non-negotiable)
+If `READINESS: GO`, **STOP**. Do not run the deploy. Print exactly the command the human should
+paste to deploy by hand, and wait. The deploy, the production migration and any irreversible
+action are always a human decision; this skill never runs them.
