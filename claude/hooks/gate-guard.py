@@ -31,29 +31,61 @@ point, not a complete security scanner.
 
 import json
 import re
+import shlex
 import sys
+
+# Paths the agent must never change through the shell: the hook folder, the
+# settings files, or the whole .claude/ folder at once (e.g. `mv .claude x`).
+PROTECTED = r"""\.claude(?:/(?:hooks\b|settings(?:\.local)?\.json)|/?(?=[\s'"]|$))"""
+
+# `git push`, also with options before the subcommand (e.g. `git -C dir push`).
+GIT_PUSH = r"\bgit\b(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+push\b"
 
 # DENY group — always blocked (the agent never runs it; a human runs it by hand).
 # Catastrophic/irreversible only.
 PATTERNS_DENY = [
     # Permanent data deletion (catastrophic/irreversible cases)
-    ("deletion", r"\brm\s+-[rf]{1,2}\s+(/|~|\$HOME|/\*)(\s|$)"),
+    # rm of root, home or a top-level system folder, with any flag form (`-rf`, `-r -f`,
+    # `--recursive --force`, `--`), quotes, a trailing slash or `/*`. Flags are matched as
+    # whole whitespace-separated tokens so the pattern cannot backtrack exponentially.
+    ("deletion", r"""\brm\s+(?:-\S+\s+)*["']?(?:/|~|\$HOME|\$\{HOME\}|/(?:bin|boot|etc|home|lib|opt|root|usr|var))["']?/?\*?["']?(?:\s|$)"""),
+    ("deletion", r"""\bfind\s+["']?(?:/|~/?|\$HOME/?)["']?\s.*(?:-delete\b|-exec\s+rm\b)"""),
+    ("deletion", r"\bgh\s+repo\s+delete\b"),
+    ("deletion", r"\bterraform\s+destroy\b"),
     ("deletion", r"\bdropdb\b"),
     ("deletion", r"\bDROP\s+(TABLE|DATABASE|SCHEMA)\b"),
     ("deletion", r"\bTRUNCATE\b"),
     ("deletion", r"\bsupabase\b.*\bprojects?\s+delete\b"),
 
     # Self-protection: do not let the agent move/delete/overwrite its own guardrails
-    # through the shell (gate-guard and settings.json). Direct edits are already
-    # blocked by the Edit/Write deny-list in settings.json; this closes the Bash path.
-    ("self-protect", r"\b(rm|mv|cp|tee|truncate|install|ln|dd|perl)\b[^|]*\.claude/(hooks|settings\.json)"),
-    ("self-protect", r"\bsed\s+-i[^|]*\.claude/(hooks|settings\.json)"),
-    ("self-protect", r">>?\s*\S*\.claude/(hooks|settings\.json)"),
+    # through the shell (the hooks, settings.json, settings.local.json, or the whole
+    # .claude/ folder). Direct edits are already blocked by the Edit/Write deny-list
+    # in settings.json; this closes the common Bash paths. It is a backstop, not a
+    # sandbox: a determined script can still find another way.
+    # Commands are checked one segment at a time (split on ; & | and newlines), and copies
+    # only count when the protected path is the destination, so reading or backing up
+    # .claude/ stays routine.
+    ("self-protect", r"\b(rm|mv|tee|truncate|ln|dd|perl|shred|chmod|chown)\b.*" + PROTECTED),
+    ("self-protect", r"\b(cp|rsync|install)\b.*\s['\"]?(?:\S*/)?" + PROTECTED
+                     + r"\S*(?:\s+\d?>>?\s*\S+)*\s*$"),
+    ("self-protect", r"\b(cp|install)\b.*(?:\s-t\s*|--target-directory[=\s])['\"]?(?:\S*/)?" + PROTECTED),
+    ("self-protect", r"\bgit\b.*\b(checkout|restore|rm|mv)\b.*" + PROTECTED),
+    ("self-protect", r"\bsed\s+-i.*" + PROTECTED),
+    ("self-protect", r">[>|]?\s*['\"]?\S*" + PROTECTED),
 
-    # Exchange execution with REAL MONEY (mainnet) — never by the loop.
-    # What decides real money: the mainnet environment. The default executor is
-    # testnet (which falls into the ASK group below). DENY takes precedence over ASK:
-    # if the command says mainnet, it is blocked even with submit_order/--live/hyperliquid.
+    # Exchange execution with REAL MONEY (mainnet) is in PATTERNS_DENY_WHOLE below.
+    # The default executor is testnet (ASK group). DENY takes precedence over ASK: if the
+    # command says mainnet, it is blocked even with submit_order/--live/hyperliquid.
+]
+
+# DENY patterns matched against the whole command (not per segment), for inline code
+# whose quotes may contain ; or |, e.g. python3 -c "import os; os.remove('.claude/hooks/x')".
+PATTERNS_DENY_WHOLE = [
+    ("self-protect", r"""\b(python3?|node)\s+(?:-\S+\s+)*-[ce]\s+(["']).*?""" + PROTECTED + r".*?\2"),
+    # python/node reading code from stdin or a heredoc that touches a protected path
+    ("self-protect", r"\b(python3?|node)\b[^\n]*?(?:\s-(?:\s|$)|<<).*" + PROTECTED),
+    # Exchange execution with REAL MONEY (mainnet), matched across && and ; on purpose
+    # (e.g. `export NET=mainnet && node bot.js --live`).
     ("mainnet-execution", r"\bHL_ENV\s*=\s*mainnet\b"),
     ("mainnet-execution", r"--mainnet\b"),
     ("mainnet-execution", r"\bmainnet\b[^|]*\b(order|exec|execute|trade|live|hyperliquid|place_order|submit_order)\b"),
@@ -68,11 +100,12 @@ PATTERNS_ASK = [
     ("deploy", r"\bfly(ctl)?\s+deploy\b"),
     ("deploy", r"\bvercel\b.*--prod\b"),
     ("deploy", r"\bnpm\s+publish\b"),
-    ("deploy", r"\bgit\s+push\b.*(--force|\s-f\b)"),          # force push
-    ("deploy", r"\bgit\s+push\b.*\b(main|master)\b"),          # push to main
-    ("deploy", r"\bgit\s+push\b[^|]*\s\+\S+:"),                # force via +refspec
-    ("deploy", r"\bgit\s+push\b[^|]*\s:\S"),                   # deletes a remote branch (:branch)
-    ("deploy", r"\bgit\s+push\b[^|]*(--delete|--mirror)\b"),   # deletes/mirrors the remote
+    # git push: see _git_push_gate() below, which also asks when no branch is named.
+    ("deploy", GIT_PUSH + r".*(--force|\s-f\b)"),               # force push
+    ("deploy", GIT_PUSH + r".*\s(?:\S+:)?(?:refs/heads/)?(main|master)(?:\s|$)"),  # push to main
+    ("deploy", GIT_PUSH + r"[^|]*\s\+\S+"),                     # force via +refspec
+    ("deploy", GIT_PUSH + r"[^|]*\s:\S"),                        # deletes a remote branch (:branch)
+    ("deploy", GIT_PUSH + r"[^|]*(--delete|--mirror|--all|--tags)\b"),  # deletes/mirrors/bulk
 
     # Production migration
     ("migration-prod", r"\bsupabase\b.*\bdb\s+push\b"),
@@ -92,7 +125,38 @@ PATTERNS_ASK = [
     ("permissions", r"\bgh\b.*\b(collaborator|permission)\b"),
     ("permissions", r"\bchmod\s+-R\b"),
     ("permissions", r"\bchown\b"),
+
+    # Destructive infrastructure commands
+    ("deletion", r"\bkubectl\b.*\bdelete\b"),
 ]
+
+
+def _git_push_gate(command: str) -> bool:
+    """True when a `git push` names no explicit branch (bare `git push`,
+    `git push origin`, `git push origin HEAD`): it would push whatever is checked
+    out, which may be main. Pushing a named, non-main branch stays routine."""
+    for segment in re.split(r"[;&|\n]+", command):
+        if not re.search(GIT_PUSH, segment, re.IGNORECASE):
+            continue
+        try:
+            words = shlex.split(segment)
+        except ValueError:
+            return True
+        if "push" not in words:
+            return True
+        args = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
+        refspecs = args[1:]  # args[0] is the remote
+        if not refspecs or any(r.split(":")[0] in ("HEAD", "@") for r in refspecs):
+            return True
+        if any("$" in r or "`" in r for r in refspecs):
+            return True  # e.g. $(git branch --show-current): may resolve to main
+        for r in refspecs:
+            dest = r.lstrip("+").split(":")[-1]
+            if dest.startswith("refs/heads/"):
+                dest = dest[len("refs/heads/"):]
+            if dest in ("main", "master"):
+                return True
+    return False
 
 
 def _emit(decision: str, reason: str) -> None:
@@ -111,6 +175,7 @@ def main() -> int:
         data = json.load(sys.stdin)
     except Exception:
         # Parse failure: do not block (fail-open) so the whole session does not lock up.
+        # Claude Code always sends valid JSON; this only guards against a broken harness.
         return 0
 
     if data.get("tool_name") != "Bash":
@@ -118,9 +183,19 @@ def main() -> int:
 
     command = (data.get("tool_input") or {}).get("command", "") or ""
 
+    # Split on ; & && | || and newlines, but not on the `>|` clobber redirect.
+    segments = [seg for seg in re.split(r"(?:;|&|(?<!>)\||\n)+", command) if seg.strip()] or [command]
+
+    def matches(pattern: str) -> bool:
+        return any(re.search(pattern, seg, re.IGNORECASE) for seg in segments)
+
     # DENY takes precedence: the catastrophic is never just "ask".
-    for label, pattern in PATTERNS_DENY:
-        if re.search(pattern, command, re.IGNORECASE):
+    deny = [(lbl, pat, matches) for lbl, pat in PATTERNS_DENY] + [
+        (lbl, pat, lambda p: re.search(p, command, re.IGNORECASE | re.DOTALL) is not None)
+        for lbl, pat in PATTERNS_DENY_WHOLE
+    ]
+    for label, pattern, match in deny:
+        if match(pattern):
             reason = (
                 f"GATE [{label}]: catastrophic/irreversible action under the gate "
                 f"policy in CLAUDE.md. The loop does not run this. Review it and run "
@@ -129,8 +204,14 @@ def main() -> int:
             _emit("deny", reason)
             return 0
 
+    if _git_push_gate(command):
+        _emit("ask", "GATE [deploy]: git push without an explicit branch pushes the current "
+                     "branch, which may be main — human approval required. Approve to run "
+                     "it, or deny.")
+        return 0
+
     for label, pattern in PATTERNS_ASK:
-        if re.search(pattern, command, re.IGNORECASE):
+        if matches(pattern):
             reason = (
                 f"GATE [{label}]: irreversible action — human approval required. "
                 f"Approve to run it, or deny."

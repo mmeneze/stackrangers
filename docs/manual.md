@@ -174,13 +174,13 @@ specs in the hub's `specs/`, so everything is tracked in one place.
 ### Groups
 | Group | Level | Matches |
 |---|---|---|
-| `deploy` | ask | `render deploy`, `fly deploy`, `vercel --prod`, `npm publish`, force push, push to `main`/`master`, remote branch deletion, `--mirror` |
+| `deploy` | ask | `render deploy`, `fly deploy`, `vercel --prod`, `npm publish`, force push, push to `main`/`master`, push with no explicit branch, remote branch deletion, `--mirror`/`--all`/`--tags` |
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade`, `flyway migrate` |
 | `exchange-execution` | ask | `--live`, `hyperliquid … order/exec/trade`, `place_order`, `submit_order` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `gh … collaborator/permission`, `chmod -R`, `chown` |
-| `deletion` | deny | `rm -rf /`, `~`, `$HOME`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete` |
+| `deletion` | deny | `rm -rf /`, `~`, `$HOME` (any flag form); `find / -delete`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete`; `gh repo delete`; `terraform destroy` (and `kubectl delete` as ask) |
 | `mainnet-execution` | deny | `HL_ENV=mainnet`, `--mainnet`, mainnet + order/trade words |
-| `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/redirects targeting `.claude/hooks` or `.claude/settings.json` |
+| `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder |
 
 `deny` wins over `ask`. Edits to the hook and settings through Claude's Edit/Write tools are
 also denied in `settings.json`, so the agent cannot switch its own gates off.
@@ -191,7 +191,15 @@ agent is blocked from it). Each entry is `(label, regex)`, matched case-insensit
 full command. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
 manual even on testnet).
 
-The hook is a conservative backstop, not a security scanner. It sees Bash commands only.
+The hook is a conservative backstop, not a sandbox. It sees Bash commands only, matches
+patterns, and lets a command through if the harness ever sends it unreadable input (so a
+broken hook cannot lock the session). Run untrusted work in an isolated environment, and pin
+installs to a release tag (`--ref v1.0.0`) when you need reproducibility.
+Known limit: it reads command text, so indirection such as `cd .claude && rm -rf hooks` or a
+script file that edits `.claude/` is not caught; the Edit/Write deny-list and review cover those.
+
+`git push` of a named, non-main branch is routine. A push with no explicit branch (`git push`,
+`git push origin`, `git push origin HEAD`) asks, because it pushes whatever is checked out.
 
 ## 9. Observability
 

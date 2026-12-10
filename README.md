@@ -88,13 +88,13 @@ methodology the main session applies; they trigger on their own or as `/<skill-n
 
 | Group | Level | Examples |
 |---|---|---|
-| `deploy` | ask | `git push` to `main`, force push, `npm publish`, `vercel --prod`, `fly deploy` |
+| `deploy` | ask | `git push` to `main` or with no explicit branch, force push, `npm publish`, `vercel --prod`, `fly deploy` |
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade` |
 | `exchange-execution` | ask | `--live`, `place_order`, `submit_order` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `chmod -R`, `chown` |
-| `deletion` | deny | `rm -rf /`, `dropdb`, `DROP TABLE`, `TRUNCATE` |
+| `deletion` | deny | `rm -rf /`, `find / -delete`, `dropdb`, `DROP TABLE`, `TRUNCATE`, `gh repo delete`, `terraform destroy` |
 | `mainnet-execution` | deny | `--mainnet`, `HL_ENV=mainnet` |
-| `self-protect` | deny | shell writes to `.claude/hooks` or `.claude/settings.json` |
+| `self-protect` | deny | shell writes to `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder |
 
 Patterns live in [`claude/hooks/gate-guard.py`](claude/hooks/gate-guard.py); tune them per
 project. Details in the [manual](docs/manual.md#gates).

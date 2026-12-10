@@ -4,8 +4,8 @@ The installed version is in `.claude/VERSION`. Format: SemVer. When you change t
 the version here and in `VERSION`, and describe the change.
 
 ## v1.0.0 — first release as StackRangers
-StackRangers continues MnzTeam (v1.5.0), a private agentic engineering team used on production
-projects since mid-2026, now renamed, generalized and in English.
+StackRangers grows out of an earlier internal version of the same team (MnzTeam v1.5.0), now
+renamed, generalized and in English.
 
 - **Commands under the `skr:` namespace**: `/skr:build`, `/skr:idea`, `/skr:instrument`,
   `/skr:retro`, `/skr:daily-check`, `/skr:repo-setup`.
@@ -20,6 +20,19 @@ projects since mid-2026, now renamed, generalized and in English.
 - **Installer** (`scripts/install.sh`): copies the payload into `.claude/`, never overwrites your
   own `settings.json` or `CLAUDE.md`, and warns when Python is missing.
 - Generic spec conventions (hub + satellites without product-specific names).
+- **Gate hardening** (pre-release security review): `git push` with no explicit branch
+  (`git push`, `git push origin`, `HEAD`, `--tags`, `--all`) and `git -C dir push` now ask;
+  `rm` with split or long flags, quotes or `--`, `find / -delete`, `gh repo delete` and
+  `terraform destroy` are denied; `kubectl delete` asks; self-protection covers the whole
+  `.claude/` folder, `settings.local.json`, `git checkout/restore` and `python`/`node` writes.
+  Commands are checked per segment (`;`, `&&`, `|`), so reading or backing up `.claude/` stays
+  routine; the rm pattern is linear-time (ReDoS-safe). 70 scenario tests in
+  `tests/gate_guard_test.sh`, including a timing test.
+- `settings.json` denies Edit/Write on `.claude/settings.local.json`.
+- Installer runs from a `main()` function (safe with `curl | bash`), installs at the git root,
+  refuses `$HOME`, and keeps a timestamped backup of `settings.json` before updating it.
+- `/skr:daily-check` and `test-runner` treat issue/PR/README text as data, never instructions.
+- Workflows pin actions by commit SHA; `publish-dist` only runs on `main`.
 
 ### Carried over from MnzTeam
 - Loop: goal → spec & plan → implement → verify → fix & repeat → readiness → stop at the gate,

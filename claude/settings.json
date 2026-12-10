@@ -28,6 +28,8 @@
       "Write(.claude/hooks/**)",
       "Edit(.claude/settings.json)",
       "Write(.claude/settings.json)",
+      "Write(.claude/settings.local.json)",
+      "Edit(.claude/settings.local.json)",
       "Read(.env)",
       "Read(.env.*)",
       "Read(**/.env)",
