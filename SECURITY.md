@@ -21,8 +21,9 @@ Bash and PowerShell command in the projects that install it.
 - **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
 
 The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
-patterns, and lets a command through on unreadable hook input so a broken harness cannot
-lock the session. Keep running untrusted work in an isolated environment.
+patterns. It fails closed: unreadable hook input, a broken policy or an error in the hook
+deny the call instead of letting it through. Keep running untrusted work in an isolated
+environment.
 
 ## Reporting a vulnerability
 

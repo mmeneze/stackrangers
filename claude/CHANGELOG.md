@@ -23,6 +23,10 @@ the version here and in `VERSION`, and describe the change.
   checks Edit, Write, MultiEdit and NotebookEdit and denies changes to the guardrails: any
   `.claude/hooks/`, `.claude/settings.json`, `.claude/settings.local.json`, the installed
   plugins (`~/.claude/plugins/`) and the plugin's own folder.
+- **Fails closed on unreadable input**: hook input that is not a JSON object is now denied
+  (it used to pass), and a UTF-8 byte order mark in front of the JSON is accepted (Windows
+  PowerShell 5.1 adds one when it pipes text: without this the gate let everything through).
+- `git push` to `main`/`master` gets its own reason instead of "without an explicit branch".
 - **Self-protection** in the shell also covers `~/.claude/plugins/` and denies
   `claude plugin disable|uninstall`.
 - The installer removes the v1 leftovers (`.claude/commands/skr/`, the unprefixed agents) and

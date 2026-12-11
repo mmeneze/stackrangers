@@ -181,6 +181,10 @@ class GateScenarios(unittest.TestCase):
         out = run_gate("rm -rf /").stdout
         self.assertIn("GATE [deletion]", out)
 
+    def test_push_reasons(self):
+        self.assertIn("git push to main or master", run_gate("git push origin main").stdout)
+        self.assertIn("without an explicit branch", run_gate("git push origin").stdout)
+
     def test_pathological_input_is_fast(self):
         # ReDoS guard: a long run of flag-like tokens must not hang the hook.
         pad = "--a " * 400
@@ -282,9 +286,23 @@ class GatePolicy(unittest.TestCase):
         self.write(self.data)
         self.assertFailsClosed()
 
-    def test_unreadable_input_fails_open(self):
-        result = run_gate(None, raw="not json")
-        self.assertEqual((result.returncode, result.stdout.strip()), (0, ""))
+    def test_unreadable_input_fails_closed(self):
+        for raw in ("not json", "", "[1, 2]"):
+            with self.subTest(raw=raw):
+                result = run_gate(None, raw=raw)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                out = json.loads(result.stdout)["hookSpecificOutput"]
+                self.assertEqual(out["permissionDecision"], "deny")
+                self.assertIn("GATE [input]", out["permissionDecisionReason"])
+
+    def test_input_with_byte_order_mark(self):
+        # Windows PowerShell 5.1 puts a UTF-8 BOM in front of text it pipes to a program.
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}})
+        result = subprocess.run([sys.executable, GATE], input=b"\xef\xbb\xbf" + payload.encode(),
+                                capture_output=True, timeout=30)
+        out = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual((out["permissionDecision"], "GATE [deletion]" in out["permissionDecisionReason"]),
+                         ("deny", True))
 
 
 class PythonFinder(unittest.TestCase):

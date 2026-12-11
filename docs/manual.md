@@ -257,9 +257,9 @@ Re-running the installer replaces the policy with the new version and keeps a ba
 manual even on testnet).
 
 The hook is a conservative backstop, not a sandbox. It sees Bash and PowerShell commands only, matches
-patterns, and lets a command through if the harness ever sends it unreadable input (so a
-broken hook cannot lock the session). Run untrusted work in an isolated environment, and pin
-installs to a release tag (`--ref v1.1.0`) when you need reproducibility.
+patterns, and fails closed: if the hook input is unreadable, the policy is broken or the hook
+itself errors, the call is denied with the reason. Run untrusted work in an isolated
+environment, and pin installs to a release tag (`--ref v2.0.0`) when you need reproducibility.
 Known limit: it reads command text, so indirection such as `cd .claude && rm -rf hooks` or a
 script file that edits `.claude/` is not caught; the Edit/Write deny-list and review cover those.
 
