@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""StackRangers installer for coding agents other than Claude Code (stdlib, Python 3.8+).
+
+Installs the skills, the reviewers and the gate hook into a project, in the layout each agent
+reads. Claude Code uses the plugin instead (`/plugin install ranger --marketplace
+mmeneze/stackrangers`).
+
+  python install.py --target copilot [--dest <project>] [--source <payload>] [--ref <tag>]
+  python install.py --target kiro    [--dest <project>] [--source <payload>] [--ref <tag>]
+
+copilot (GitHub Copilot in VS Code and the Copilot CLI):
+  .github/skills/<skill>/            skills (the ranger-* ones are /ranger-* commands)
+  .github/agents/<reviewer>.agent.md reviewers as custom agents
+  .github/hooks/stackrangers/        gate hook and policy
+  .github/hooks/stackrangers.json    PreToolUse hook (bash on macOS/Linux, PowerShell on Windows)
+kiro:
+  .kiro/skills/<skill>/              skills; reviewers in .kiro/skills/ranger-build/reviewers/
+  .kiro/hooks/stackrangers/          gate hook and policy
+  .kiro/hooks/stackrangers-gate.json PreToolUse hook
+Both: AGENTS.md from the template when the project has none (an existing one is never changed).
+
+The payload is the `claude/` folder of a StackRangers checkout. Without --source, the folder
+next to this script is used; if there is none, the `dist` branch (or --ref) is cloned with git.
+Installing again replaces only StackRangers' own files and keeps a changed gate-policy.json
+(the new one is written next to it as gate-policy.json.new).
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO_URL = "https://github.com/mmeneze/stackrangers.git"
+TARGETS = ("copilot", "kiro")
+HOOK_FILES = ("gate-guard.py", "gate-policy.json", "py.sh", "run-hook.cmd")
+
+# Claude tool names in agent frontmatter -> Copilot custom-agent tool aliases.
+COPILOT_TOOLS = {"read": "read", "grep": "search", "glob": "search", "bash": "execute",
+                 "edit": "edit", "write": "edit", "multiedit": "edit",
+                 "webfetch": "web", "websearch": "web", "task": "agent"}
+
+
+def layout(target):
+    root = ".github" if target == "copilot" else ".kiro"
+    return {
+        "root": root,
+        "skills": f"{root}/skills",
+        "hooks": f"{root}/hooks/stackrangers",
+        "hook_config": f"{root}/hooks/stackrangers.json" if target == "copilot"
+                       else f"{root}/hooks/stackrangers-gate.json",
+        "agents": ".github/agents" if target == "copilot" else None,
+    }
+
+
+def rewrite(text, target):
+    """Points the payload's .claude/ paths at the target's folders."""
+    paths = layout(target)
+    text = text.replace("$CLAUDE_PROJECT_DIR/", "")
+    text = text.replace(".claude/hooks/", paths["hooks"] + "/")
+    text = text.replace(".claude/skills/", paths["skills"] + "/")
+    agents = paths["agents"] or paths["skills"] + "/ranger-build/reviewers"
+    return text.replace(".claude/agents/", agents + "/")
+
+
+def frontmatter(text):
+    match = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
+    return (match.group(1), match.group(2)) if match else ("", text)
+
+
+def copilot_agent(text):
+    """Claude agent file -> Copilot .agent.md: same prompt, tools mapped, no model pin."""
+    head, body = frontmatter(text)
+    lines, out, skip = head.split("\n"), [], False
+    for line in lines:
+        if re.match(r"^(model|color):", line):
+            skip = False
+            continue
+        if line.startswith("tools:"):
+            names = [t.strip().lower() for t in line[6:].split(",") if t.strip()]
+            mapped = []
+            for name in names:
+                alias = COPILOT_TOOLS.get(name)
+                if alias and alias not in mapped:
+                    mapped.append(alias)
+            out.append("tools: [" + ", ".join(f"'{t}'" for t in mapped) + "]")
+            continue
+        out.append(line)
+    return "---\n" + "\n".join(out) + "\n---\n" + body
+
+
+def hook_config(target):
+    paths = layout(target)
+    hooks = paths["hooks"]
+    if target == "copilot":
+        win = hooks.replace("/", "\\")
+        return {
+            "version": 1,
+            "hooks": {
+                "PreToolUse": [{
+                    "type": "command",
+                    "bash": f"PY_SH_ON_MISSING=2 bash {hooks}/py.sh {hooks}/gate-guard.py --agent copilot",
+                    "powershell": (f"$input | & .\\{win}\\run-hook.cmd {hooks}/gate-guard.py "
+                                   f"--agent copilot; exit $LASTEXITCODE"),
+                    "timeoutSec": 30,
+                }]
+            },
+        }
+    return {
+        "version": "v1",
+        "hooks": [{
+            "name": "StackRangers gate",
+            "description": "Blocks catastrophic commands and changes to the guardrails; "
+                           "sensitive commands are handed to you.",
+            "trigger": "PreToolUse",
+            "matcher": "*",
+            "action": {"type": "command",
+                       "command": f"./{hooks}/run-hook.cmd {hooks}/gate-guard.py --agent kiro"},
+            "timeout": 30,
+            "enabled": True,
+        }],
+    }
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def copy_tree_rewritten(src, dst, target):
+    if os.path.isdir(dst):
+        shutil.rmtree(dst)
+    for folder, _dirs, files in os.walk(src):
+        rel = os.path.relpath(folder, src)
+        for name in files:
+            source = os.path.join(folder, name)
+            dest = os.path.normpath(os.path.join(dst, rel, name))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            if name.endswith(".md"):
+                write(dest, rewrite(read(source), target))
+            else:
+                shutil.copy2(source, dest)
+
+
+def install(payload, dest, target, log=print):
+    paths = layout(target)
+    agent_files = sorted(f for f in os.listdir(os.path.join(payload, "agents")) if f.endswith(".md"))
+
+    # Skills
+    for skill in sorted(os.listdir(os.path.join(payload, "skills"))):
+        src = os.path.join(payload, "skills", skill)
+        # ranger-setup sets up the Claude Code plugin; here the installer does that job.
+        if skill != "ranger-setup" and os.path.isfile(os.path.join(src, "SKILL.md")):
+            copy_tree_rewritten(src, os.path.join(dest, paths["skills"], skill), target)
+    reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
+    for name in agent_files:
+        _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
+        write(os.path.join(reviewers, name), rewrite(body.lstrip("\n"), target))
+    log(f"skills -> {paths['skills']}/ (reviewer instructions in ranger-build/reviewers/)")
+
+    # Reviewers as custom agents (Copilot)
+    if paths["agents"]:
+        for name in agent_files:
+            text = rewrite(copilot_agent(read(os.path.join(payload, "agents", name))), target)
+            write(os.path.join(dest, paths["agents"], name[:-3] + ".agent.md"), text)
+        log(f"reviewers -> {paths['agents']}/*.agent.md")
+
+    # Gate hook
+    hooks_dst = os.path.join(dest, paths["hooks"])
+    os.makedirs(hooks_dst, exist_ok=True)
+    for name in HOOK_FILES:
+        source = os.path.join(payload, "hooks", name)
+        target_file = os.path.join(hooks_dst, name)
+        if name == "gate-policy.json" and os.path.exists(target_file) and read(target_file) != read(source):
+            shutil.copy2(source, target_file + ".new")
+            log(f"kept your changed {paths['hooks']}/gate-policy.json; the new one is gate-policy.json.new")
+            continue
+        shutil.copy2(source, target_file)
+    if os.path.isdir(os.path.join(hooks_dst, "policies")):
+        shutil.rmtree(os.path.join(hooks_dst, "policies"))
+    shutil.copytree(os.path.join(payload, "hooks", "policies"), os.path.join(hooks_dst, "policies"))
+    for name in ("py.sh", "run-hook.cmd"):
+        path = os.path.join(hooks_dst, name)
+        os.chmod(path, os.stat(path).st_mode | 0o111)
+    write(os.path.join(dest, paths["hook_config"]), json.dumps(hook_config(target), indent=2) + "\n")
+    log(f"gate -> {paths['hook_config']} + {paths['hooks']}/")
+
+    # Instructions file
+    agents_md = os.path.join(dest, "AGENTS.md")
+    if os.path.exists(agents_md):
+        log("AGENTS.md exists: left as is (StackRangers' template: claude/skills/ranger-setup/"
+            "resources/CLAUDE.template.md in the repository)")
+    else:
+        template = read(os.path.join(payload, "skills", "ranger-setup", "resources", "CLAUDE.template.md"))
+        write(agents_md, rewrite(template, target).replace("CLAUDE.md", "AGENTS.md"))
+        log("AGENTS.md created from the template: fill in 'What this project is'")
+
+    # Warnings
+    claude_settings = os.path.join(dest, ".claude", "settings.json")
+    if target == "copilot" and os.path.exists(claude_settings) and "gate-guard" in read(claude_settings):
+        log("WARNING: .claude/settings.json has the copied StackRangers gate. Copilot also runs the "
+            "hooks in that file, and its command only works in bash with Claude Code's variables: "
+            "on Windows it would block every command. Use the Claude Code plugin instead of the "
+            "copied team (see /ranger-setup), then remove those hooks from .claude/settings.json.")
+    return 0
+
+
+def fetch_payload(ref, tmp):
+    clone = os.path.join(tmp, "stackrangers")
+    subprocess.run(["git", "clone", "--quiet", "--depth", "1", "--branch", ref, REPO_URL, clone],
+                   check=True)
+    # The dist branch is the payload itself; a main checkout has it under claude/.
+    return os.path.join(clone, "claude") if os.path.isdir(os.path.join(clone, "claude")) else clone
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--target", choices=TARGETS, required=True)
+    parser.add_argument("--dest", default=".", help="project root (default: current folder)")
+    parser.add_argument("--source", help="payload folder (the claude/ folder of a checkout)")
+    parser.add_argument("--ref", default="dist", help="branch or tag to clone without --source")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
+    dest = os.path.abspath(args.dest)
+    if os.path.abspath(os.path.expanduser("~")) == dest:
+        print("StackRangers: refusing to install into your home folder.", file=sys.stderr)
+        return 2
+    if not os.path.isdir(dest):
+        print(f"StackRangers: {dest} is not a folder.", file=sys.stderr)
+        return 2
+
+    script = globals().get("__file__") or ""
+    here = (os.path.join(os.path.dirname(os.path.abspath(script)), "..", "claude")
+            if os.path.isfile(script) else "")
+    with tempfile.TemporaryDirectory() as tmp:
+        if args.source:
+            payload = os.path.abspath(args.source)
+        elif here and os.path.isfile(os.path.join(here, "hooks", "gate-guard.py")):
+            payload = os.path.abspath(here)
+        else:
+            payload = fetch_payload(args.ref, tmp)
+        if not os.path.isfile(os.path.join(payload, "hooks", "gate-guard.py")):
+            print(f"StackRangers: {payload} is not a StackRangers payload.", file=sys.stderr)
+            return 2
+        version = read(os.path.join(payload, "VERSION")).strip() if os.path.exists(
+            os.path.join(payload, "VERSION")) else "?"
+        if "--agent" not in read(os.path.join(payload, "hooks", "gate-guard.py")):
+            print(f"StackRangers: the payload ({version}) is older than 2.1.0 and its gate does not "
+                  f"know {args.target}. Use --ref v2.1.0 or later.", file=sys.stderr)
+            return 2
+        print(f"StackRangers {version} -> {dest} ({args.target})")
+        return install(payload, dest, args.target)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
