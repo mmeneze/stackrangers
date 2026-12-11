@@ -33,12 +33,14 @@ File edits: the plugin cannot ship permission rules, so the hook also denies Edi
 guardrails themselves (the hooks folder, settings files, the installed plugins and this
 plugin's own folder). Every other edit passes.
 
-Other coding agents: `--agent copilot` (GitHub Copilot in VS Code and the Copilot CLI) and
-`--agent kiro` read the same policy. Their tool names differ, so a call is classified by its
+Other coding agents: `--agent copilot` (GitHub Copilot in VS Code and the Copilot CLI),
+`--agent codex`, `--agent cursor` and `--agent kiro` read the same policy. Their tool names differ, so a call is classified by its
 name when known and otherwise by the shape of its input (a "command" string is a shell call;
 a path or a patch is a file edit). Copilot gets the decision as JSON on stdout (it supports
-"ask"). Kiro has no "ask": a non-zero exit blocks the call and stderr goes to the agent, so
-both "ask" and "deny" block there, and the reason tells the agent to hand the command to you.
+"ask"). Codex, Cursor and Kiro cannot be trusted with "ask" from a hook, so there "ask"
+becomes a block whose reason tells the agent to hand the command to you. Codex gets the
+minimal hookSpecificOutput, Cursor its permission/user_message/agent_message, and Kiro a
+non-zero exit with the reason on stderr.
 
 This is a conservative starting point, not a complete security scanner.
 """
@@ -59,18 +61,26 @@ FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 # Guardrail paths, as lower-case, forward-slash paths. Matched anywhere in the path, so they
 # cover the project's folders and the user's home folders alike (.claude, .github, .copilot,
-# .kiro).
+# .kiro, .codex, .cursor).
 PROTECTED_PATH = re.compile(
     r"(?:^|/)(?:\.claude/(?:hooks(?:/|$)|plugins(?:/|$)|settings(?:\.local)?\.json$)"
     r"|\.github/hooks(?:/|$)|\.github/copilot/settings(?:\.local)?\.json$"
     r"|\.copilot/(?:hooks(?:/|$)|settings\.json$)"
-    r"|\.kiro/hooks(?:/|$))")
+    r"|\.kiro/hooks(?:/|$)"
+    r"|\.(?:codex|cursor)/hooks(?:/|$|\.json$)|\.codex/config\.toml$)")
 
-AGENTS = ("claude", "copilot", "kiro")
+AGENTS = ("claude", "copilot", "kiro", "codex", "cursor")
+# Agents where a hook cannot ask for approval reliably: "ask" becomes a block whose reason
+# tells the agent to hand the command to the user. Codex marks an "ask" as a failed hook and
+# runs the call; Cursor ignores "ask" in some modes; Kiro has no "ask".
+NO_ASK = {"kiro", "codex", "cursor"}
+HAND_OVER = (" This agent cannot ask for approval from a hook, so the call is blocked: show the "
+             "user the exact command and let them run it.")
 # Tool names of other agents, lower-case. Unknown names fall back to the shape of the input.
 OTHER_SHELL_TOOLS = {"bash", "powershell", "shell", "run_in_terminal", "runinterminal",
                      "execute_bash", "executebash", "execute_command", "run_command",
-                     "runcommand", "terminal", "execute"}
+                     "runcommand", "terminal", "execute", "exec_command", "shell_command",
+                     "local_shell", "launch-process", "run_terminal_cmd"}
 OTHER_READ_ONLY_TOOLS = {"read", "view", "grep", "glob", "rg", "ls", "readfile", "read_file",
                          "fsread", "fs_read", "listdirectory", "list_dir", "search",
                          "web_fetch", "web_search", "webfetch", "websearch"}
@@ -246,6 +256,9 @@ def classify(data, agent):
     # Copilot sends toolName/toolArgs (toolArgs may be a JSON string); the PascalCase
     # alias and Kiro send tool_name/tool_input.
     tool = data.get("tool_name") or data.get("toolName") or ""
+    if not tool and isinstance(data.get("command"), str):
+        # Cursor's beforeShellExecution: the command at the top level, no tool name.
+        return "shell", data["command"], None, cwd
     tool_input = data.get("tool_input", data.get("toolArgs"))
     if isinstance(tool_input, str):
         try:
@@ -257,6 +270,8 @@ def classify(data, agent):
     name = tool.lower()
     if name in {t.lower() for t in SHELL_TOOLS} or name in OTHER_SHELL_TOOLS:
         command = tool_input.get("command") or tool_input.get("cmd") or ""
+        if isinstance(command, list):  # e.g. ["bash", "-lc", "..."]
+            command = " ".join(str(part) for part in command)
         return "shell", command if isinstance(command, str) else "", None, cwd
     if name in OTHER_READ_ONLY_TOOLS or name in {"read", "grep", "glob"}:
         return None, "", None, cwd
@@ -274,12 +289,14 @@ AGENT = "claude"
 
 
 def _emit(decision, reason):
+    if AGENT in NO_ASK and decision == "ask":
+        decision = "deny"
+        reason = reason.replace(" Approve to run it, or deny.", "") + HAND_OVER
+    if AGENT == "cursor":
+        print(json.dumps({"permission": decision, "user_message": reason, "agent_message": reason}))
+        return
     if AGENT == "kiro":
-        # Kiro has no "ask": a non-zero exit blocks the call and stderr reaches the agent.
-        if decision == "ask":
-            reason = reason.replace(" Approve to run it, or deny.", "") + (
-                " This agent cannot ask for approval from a hook, so the call is blocked: show "
-                "the user the exact command and let them run it.")
+        # Kiro: a non-zero exit blocks the call and stderr reaches the agent.
         # Plain ASCII: the Windows console code page garbles anything else.
         sys.stderr.write(reason.replace("\u2014", "-") + "\n")
         raise SystemExit(2)

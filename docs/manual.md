@@ -90,7 +90,7 @@ the project is, its goal and its stack. Commit `CLAUDE.md`. Whether you commit `
 to you: committing it pins the version for everyone; gitignoring it and re-running the installer
 keeps the repository clean. Use the plugin or the copy, not both: the gate would run twice.
 
-### In GitHub Copilot or Kiro
+### In GitHub Copilot, Codex, Cursor or Kiro
 
 `scripts/install.py` installs StackRangers for coding agents other than Claude Code. It needs
 only Python 3.8+ and runs the same on macOS, Linux and Windows. From your project's root:
@@ -98,6 +98,8 @@ only Python 3.8+ and runs the same on macOS, Linux and Windows. From your projec
 ```bash
 curl -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py
 python3 install.py --target copilot      # GitHub Copilot (VS Code and the Copilot CLI)
+python3 install.py --target codex        # OpenAI Codex (CLI and IDE extension)
+python3 install.py --target cursor       # Cursor
 python3 install.py --target kiro         # Kiro
 python3 install.py --target copilot --ref v2.1.0   # a specific release tag
 ```
@@ -127,7 +129,18 @@ How the gate behaves there:
   Copilot would block every command. In a project that uses both, install StackRangers in
   Claude Code as the plugin and remove the copied hooks; the installer warns you.
 
-Commit what the installer wrote, so the whole team gets the same skills and gate. Run it again to
+- **Codex** loads project hooks only in a trusted project, and asks you to trust each new hook
+  once: open Codex in the project and run `/hooks`. Codex treats an "ask" from a hook as a failed
+  hook and runs the call, so StackRangers blocks sensitive commands there and hands them to you.
+  Codex runs some shell calls through paths that fire no hook at all (a known Codex gap), so the
+  gate there is a strong guard, not a guarantee.
+- **Cursor** runs the same command with sh on macOS/Linux and with PowerShell on Windows. Its
+  "ask" from a hook is ignored in some modes, so sensitive commands are blocked and handed to
+  you. `.cursor/hooks.json` and `.codex/hooks.json` may hold other tools' hooks: the installer
+  merges StackRangers' entries into them and leaves the rest.
+
+Codex and Cursor read the same `.agents/skills/` folder, so installing for both installs the
+skills once. Commit what the installer wrote, so the whole team gets the same skills and gate. Run it again to
 update; it replaces only StackRangers' own files and keeps a changed `gate-policy.json` (the new
 one goes next to it as `gate-policy.json.new`).
 
