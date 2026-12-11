@@ -3,7 +3,7 @@
   "description": "StackRangers gate policy. deny wins over ask. Patterns are Python regexes, matched case-insensitively against each command segment (split on ; & | and newlines); deny_whole patterns see the whole command. {NAME} expands a macro. Edit by hand: the agent is blocked from this folder.",
   "presets": [],
   "macros": {
-    "PROTECTED": "(?:\\.claude(?:[/\\\\](?:hooks\\b|plugins\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\\\"]|$))|\\.github[/\\\\](?:hooks\\b|copilot[/\\\\]settings(?:\\.local)?\\.json)|\\.copilot[/\\\\](?:hooks\\b|settings\\.json)|\\.kiro[/\\\\]hooks\\b)",
+    "PROTECTED": "(?:\\.claude(?:[/\\\\](?:hooks\\b|plugins\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\\\"]|$))|\\.github[/\\\\](?:hooks\\b|copilot[/\\\\]settings(?:\\.local)?\\.json)|\\.copilot[/\\\\](?:hooks\\b|settings\\.json)|\\.kiro[/\\\\]hooks\\b|\\.(?:codex|cursor)[/\\\\]hooks\\b|\\.codex[/\\\\]config\\.toml)",
     "GIT_PUSH": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b"
   },
   "deny": [
