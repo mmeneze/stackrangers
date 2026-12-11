@@ -32,9 +32,10 @@ check (tests, readiness) and leave its output visible before declaring yourself 
 claim a criterion passed without the evidence of its execution in the transcript.
 
 ## Loop
-1. **Spec & Plan** — use the Plan/Explore subagent to gather context. For a non-trivial
-   change, draft and **save** a design doc in the project's `specs/` (the `spec-writing` skill
-   handles the file and creates `specs/` if missing) and, if it affects architecture, an ADR
+1. **Spec & Plan** — use the Plan/Explore subagent to gather context. Read the behavior map
+   files (`docs/behavior/<capability>.md`) of the capabilities the change touches. For a
+   non-trivial change, draft and **save** a design doc in the project's `specs/`, in the v3
+   template (the `spec-writing` skill handles the file and creates `specs/` if missing) and, if it affects architecture, an ADR
    (`architecture-design` skill). Run the `architect-reviewer` subagent on the plan/ADR; if it
    returns a BLOCKER, adjust the design before implementing. If the feature is ambiguous or
    touches the CLAUDE.md gate policy, stop and ask me.
@@ -59,12 +60,21 @@ claim a criterion passed without the evidence of its execution in the transcript
    behavior, also run `eval-runner`.
 4. **Fix & repeat** — if a test fails, an eval regresses or there is any BLOCKER, fix it and
    go back to step 3. Only move on when everything is green and there is no BLOCKER.
-5. **Readiness** — apply the `release-readiness` skill. This is the verifiable stop condition
+5. **Consolidate behavior** — apply the spec's Behavior change section to the behavior map,
+   in this same branch: the first Added item of a capability creates its file from
+   `behavior-template.md`; an Added `B-new` gets the file's next number (write it back in the
+   spec); Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
+   id to `specs:` and set `updated:`. Then run
+   `python3 .claude/skills/spec-writing/scripts/validate_specs.py --spec <spec file>` and fix
+   until it exits 0 (warnings about the spec not being consolidated must be gone too). Commit
+   `docs(<slug>): consolidate behavior`. In a satellite, the map is committed in the satellite
+   and the spec in the hub. A spec with `no_behavior_change: true` skips this step and says so.
+6. **Readiness** — apply the `release-readiness` skill. This is the verifiable stop condition
    and it is **not one-shot**: if it returns NO-GO, the loop does NOT stop. Classify the cause
    and go back to the right step: spec (step 1) if the problem is scope/design/acceptance
    criteria; otherwise Implement (2) / Verify (3). Fix it, update the spec in `specs/` when the
    scope changes, and run readiness again. Repeat until a real GO (all items PASS/N/A).
-6. **Real confirmation** — before declaring it done, check the goal declared in step 0 item by
+7. **Real confirmation** — before declaring it done, check the goal declared in step 0 item by
    item, with the evidence visible in the transcript, and honestly ask yourself whether the
    feature does what was asked in **$ARGUMENTS**. If not, go back into the loop. Do not stop early.
 
@@ -73,6 +83,8 @@ When `release-readiness` returns **GO** (100%, no item in FAIL):
 1. **Archive the spec** — move the executed spec file from `specs/` to `specs/done/` (create
    `specs/done/` if it does not exist) and set `status: done` in its frontmatter. If
    `specs/INDEX.md` exists (`spec-writing` skill), update that spec's row to `status: done`.
+   Then run `validate_specs.py` with no `--spec` at the root that holds the spec; an ERROR sends
+   the loop back.
 2. **Quick retro** — if there was a human correction or a surprise in the loop, apply the
    `retrospective` skill and capture the lessons (CLAUDE.md, skill, hook or eval). Include the
    saved lesson and where it lives in the final summary. With no correction and no surprise,

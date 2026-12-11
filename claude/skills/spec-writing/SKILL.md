@@ -10,8 +10,9 @@ description: >
 
 Before coding something non-trivial, produce a lean document (1 page). **Do not write it from
 memory**: copy the template in [`resources/spec-template.md`](resources/spec-template.md) and
-fill in each section. The template already comes in the v2 format (checkable criteria +
-progress log).
+fill in each section. The template is v3: a Behavior change section, criteria written as
+scenario + check, and a progress log. Specs already written in v2 stay valid; v3 is for new
+specs.
 
 Sections (all in the template):
 
@@ -19,6 +20,8 @@ Sections (all in the template):
 - **Context** — relevant constraints (technical, product, timeline).
 - **Alternatives considered** — at least two, with why one was chosen.
 - **Decision** — the chosen approach, in a few lines.
+- **Behavior change** — what the product starts, stops or changes doing, pointing at the
+  behavior map (see below).
 - **Acceptance criteria** — **checkable items** (see below).
 - **Risks and blast radius** — what can go wrong and what breaks in the worst case.
 - **Success metrics** — how we will know it worked.
@@ -28,15 +31,43 @@ Keep it short. The goal is to align before spending effort, not to produce burea
 For a trivial change, skip this skill.
 
 ## Checkable acceptance criteria (required)
-Each acceptance criterion is a checklist item with the **command/objective check** that proves
-it; `/skr:build` derives the goal (stop condition) from these:
+Each acceptance criterion is a checklist item that describes the **observable behavior** and
+keeps the **command/objective check** that proves it; `/skr:build` derives the goal (stop
+condition) from these:
 
 ```
-- [ ] AC-1: <verifiable criterion> — check: `<command or objective check>`
+- [ ] AC-1: When <action or condition>, then <observable result> — check: `<command>`
 ```
+
+"Given <context>," at the start is optional. The check is never optional.
 
 Mark `[x]` **only** with the evidence of the execution visible in the transcript. Never mark a
 criterion without running its check.
+
+## Behavior map
+The specs tell the history of changes; the **behavior map** says what the product does now.
+
+- **Where:** `docs/behavior/<capability>.md` at the root of the repository whose code it
+  describes (in a hub + satellites setup, the map stays next to the code in the satellite;
+  the spec still goes to the hub). One file per durable capability, never per task. Model:
+  [`resources/behavior-template.md`](resources/behavior-template.md).
+- **Before writing a spec:** read the map files of the capabilities the change touches, so the
+  Behavior change section names the right `B-n`.
+- **Behavior change items:** `- [<repo>:]<capability> <B-n | B-new>: <sentence>` under
+  `### Added`, `### Changed` (`before → after`) or `### Removed` (why). A change with no
+  observable effect (refactor, tooling, docs) sets `no_behavior_change: true` and lists no
+  items; never invent behavior to fill the section.
+- **Creating a capability:** the first Added item of a capability creates its file.
+- **Consolidation** happens in `/skr:build`, in the same PR as the code and before readiness;
+  the map never waits for "later".
+
+## Validator
+`python3 .claude/skills/spec-writing/scripts/validate_specs.py [--spec <file>]` (on Windows,
+`bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py`) checks the
+frontmatter, the file name, the criteria format, the Behavior change section and its links to
+`docs/behavior/`, and the `specs/INDEX.md` row. It runs in readiness, in the Stop hook (warns
+only) and in `/skr:daily-check`. It checks structure, not truth: it does not replace the
+reviewers or the tests behind each criterion.
 
 ## Resuming across sessions (long-running harness)
 The spec is the team's **working memory**: the environment (files + git + the checkboxes) is
@@ -97,6 +128,7 @@ The keys keep their original names for compatibility with existing products' che
   `billing-planned-vs-actual`). In a single-phase spec it can repeat the `short-description`.
 - `fase:` (phase) — the phase number (omit for a single phase).
 - `depende_de:` (depends on) — the id of the previous phase, if the order matters (omit otherwise).
+- `no_behavior_change: true` — only when the change has no observable effect (see Behavior map).
 
 - Start from [`resources/spec-template.md`](resources/spec-template.md).
 - **Create the `specs/` folder if it does not exist yet** (first run in the hub/project).
@@ -104,8 +136,8 @@ The keys keep their original names for compatibility with existing products' che
   duplicates).
 
 ### `specs/INDEX.md` (keep it up to date)
-Create `specs/INDEX.md` if it does not exist yet (a
-table `id | repo | theme | phase | description | status | note`). When saving a new spec, add a
+Create `specs/INDEX.md` if it does not exist yet: a table with exactly these columns,
+`id | repo | theme | phase | description | status | note`. When saving a new spec, add a
 row. `/skr:build` updates the row to `done` when it archives the spec (see the `/skr:build`
 command); this skill is only responsible for the initial row, `status: draft` or `approved`.
 

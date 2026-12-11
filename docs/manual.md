@@ -55,7 +55,7 @@ Or, from a clone of this repository:
 
 ```bash
 bash /path/to/stackrangers/scripts/install.sh            # installs the dist branch
-bash /path/to/stackrangers/scripts/install.sh --ref v1.0.0  # a specific release tag
+bash /path/to/stackrangers/scripts/install.sh --ref v1.1.0  # a specific release tag
 ```
 
 What the installer does:
@@ -138,7 +138,7 @@ finding. A `BLOCKER` stops the loop until fixed. In **delta mode** (re-review), 
 
 | Skill | Purpose |
 |---|---|
-| `spec-writing` | One-page spec with checkable criteria, observability section and progress log. |
+| `spec-writing` | One-page spec (v3) with behavior change, checkable criteria, observability and progress log; behavior map and spec validator. |
 | `architecture-design` | ADR + system-design checklist. |
 | `release-readiness` | GO/NO-GO checklist that loops until GO; ends at the human gate. |
 | `eval-harness` | Versioned AI evals, baseline and budgets; `run_evals.py`. |
@@ -156,8 +156,44 @@ finding. A `BLOCKER` stops the loop until fixed. In **delta mode** (re-review), 
 - Frontmatter: `status: draft | approved | done`, plus `tema` (theme), `fase` (phase) and
   `depende_de` (depends on) to link phases. These three keys keep their original names for
   compatibility.
-- `specs/INDEX.md` lists every spec.
-- Template: `.claude/skills/spec-writing/resources/spec-template.md`.
+- `specs/INDEX.md` lists every spec (`id | repo | theme | phase | description | status | note`).
+- Template (v3): `.claude/skills/spec-writing/resources/spec-template.md`. Acceptance criteria
+  read "When <action>, then <result> — check: `<command>`". v2 specs stay valid.
+
+### Behavior map
+
+Specs tell the history; the behavior map says what the product does **now**. It lives in
+`docs/behavior/<capability>.md`, one file per durable capability (`auth`, `checkout`), with
+numbered behaviors (`### B-1: <name>`, each a MUST / MUST NOT / MAY rule). Model:
+`.claude/skills/spec-writing/resources/behavior-template.md`.
+
+Every v3 spec has a **Behavior change** section:
+
+```
+### Added
+- checkout B-new: an expired coupon shows why it was refused
+### Changed
+- checkout B-2: free shipping from $50 → free shipping from $80
+### Removed
+- checkout B-4: gift wrap is discontinued
+```
+
+A refactor or tooling change sets `no_behavior_change: true` instead. `/skr:build` reads the
+map before writing the spec and consolidates the section into the map before readiness, in the
+same PR as the code. A capability of another repository is written `billing:invoices B-3: …`.
+
+### Spec validator
+
+```bash
+python3 .claude/skills/spec-writing/scripts/validate_specs.py            # whole project
+python3 .claude/skills/spec-writing/scripts/validate_specs.py --spec specs/012-app-x.md
+```
+
+It checks file names, frontmatter, the `— check:` on every criterion, the Behavior change
+format, the spec ↔ map links and the `specs/INDEX.md` rows. Exit 1 on any error. Older spec
+names (`YYYY-MM-DD-*.md`) are reported as legacy and ignored. It runs in `release-readiness`, in
+`/skr:daily-check` and in the Stop hook, where it only shows errors and never blocks. It checks
+structure, not truth: the reviewers and tests still own that.
 
 In a **hub + satellites** setup (one product split across repositories), satellites save their
 specs in the hub's `specs/`, so everything is tracked in one place.
@@ -194,7 +230,7 @@ manual even on testnet).
 The hook is a conservative backstop, not a sandbox. It sees Bash commands only, matches
 patterns, and lets a command through if the harness ever sends it unreadable input (so a
 broken hook cannot lock the session). Run untrusted work in an isolated environment, and pin
-installs to a release tag (`--ref v1.0.0`) when you need reproducibility.
+installs to a release tag (`--ref v1.1.0`) when you need reproducibility.
 Known limit: it reads command text, so indirection such as `cd .claude && rm -rf hooks` or a
 script file that edits `.claude/` is not caught; the Edit/Write deny-list and review cover those.
 

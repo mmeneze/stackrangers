@@ -17,10 +17,12 @@ Thanks for helping. A few rules keep the team coherent.
 3. Bump the version in `claude/VERSION` and add an entry to `claude/CHANGELOG.md`.
 4. Check locally:
    ```bash
-   python3 -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py
+   python3 -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py \
+     claude/skills/spec-writing/scripts/validate_specs.py
    bash -n claude/hooks/py.sh scripts/install.sh
    python3 -c "import json; json.load(open('claude/settings.json'))"
    bash tests/gate_guard_test.sh
+   python3 -m unittest discover -s tests
    ```
 5. Open a PR. When it merges, `publish-dist` republishes the `dist` branch.
 
