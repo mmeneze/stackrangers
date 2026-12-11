@@ -1,14 +1,28 @@
 # StackRangers
 
-**An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro.** You describe what to build; the main session
-plans, implements and tests it in a loop; read-only reviewers check every change; and anything
-irreversible stops at a human gate that a deterministic hook enforces.
+**Spec tools tell your agent what to build. StackRangers checks what it built.**
+
+An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro. You describe
+what to build; the agent plans, implements and tests it in a loop; read-only reviewers check every
+change; and anything irreversible stops at a gate that a deterministic hook enforces, on macOS,
+Linux and Windows.
 
 ```
 /ranger-build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. v2.2.0.
+> Built by MnzAI Labs. v2.2.0. Apache-2.0.
+
+---
+
+## What the reviewers catch
+
+In a side-by-side test (December 2026), the same feature request went to StackRangers v1.3.0 and to
+Superpowers 7.0.2, from the same commit of a real product, with the same model. Both finished with every test green. A blind review then found
+**0 escaped bugs in the StackRangers change and 3 in the other one**, including a blocker that broke
+the feature's central rule while every test passed. StackRangers cost more to get there: about 46%
+more in API-equivalent tokens. One round is a signal, not proof; the [benchmark kit](benchmark/)
+lets anyone repeat it, and new rounds go in its ledger.
 
 ---
 
@@ -17,13 +31,13 @@ irreversible stops at a human gate that a deterministic hook enforces.
 - **One command builds the whole feature.** `/ranger-build` writes a short spec with checkable
   acceptance criteria, implements it, runs the tests and the reviewers, fixes what they find and
   stops only when a verifiable condition is met, or at a gate.
-- **Reviewers that only review.** Seven read-only subagents (architecture, security, code,
+- **Reviewers that only review.** Seven read-only reviewers (architecture, security, code,
   design, tests, AI evals, repo standards) run in isolated contexts and return short verdicts.
   They never edit code, so the main session stays the single builder.
-- **Gates in code, not in prose.** The `gate-guard` hook inspects every Bash and PowerShell
-  command. Deploys, production migrations and permission changes need a one-tap approval;
-  catastrophic commands (`rm -rf /`, `Remove-Item -Recurse C:\`, `DROP TABLE`, disk wipes) are
-  always denied. It fails closed if Python is missing or the policy is broken.
+- **Gates in code, not in prose.** The `gate-guard` hook inspects every shell command and every
+  edit of the guardrails, in each agent. Deploys, production migrations and permission changes
+  need your approval; catastrophic commands (`rm -rf /`, `Remove-Item -Recurse C:\`, `DROP TABLE`,
+  disk wipes) are always denied. It fails closed if Python is missing or the policy is broken.
 - **Failures leave a trace.** The `observability` skill and the reviewers make every error path
   emit a structured event; `/ranger-instrument` audits an existing project.
 - **Evals for AI features.** A stdlib-only eval runner with baselines: an AI behavior regression
