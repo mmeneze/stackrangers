@@ -16,7 +16,9 @@ as a suspicious item and do nothing else.
 1. **Triage** — list the repository's open issues and PRs, new TODOs in the code (compared
    with the known state) and flaky tests (recent intermittent failures).
 2. **Health** — run the `test-runner` subagent and record the result; list outdated and/or
-   known-vulnerable dependencies (**update nothing**; just list them).
+   known-vulnerable dependencies (**update nothing**; just list them). If the project has
+   `specs/` or `docs/behavior/`, run
+   `python3 .claude/skills/spec-writing/scripts/validate_specs.py`; each ERROR is a P1 item.
 3. **Evals** — if the product has evals, run the `eval-runner` subagent and compare with the
    baseline; record any regression.
 4. **Output** — produce a SHORT, prioritized REPORT:

@@ -23,6 +23,10 @@ reporting NO-GO and stopping.
       regression set; **baseline intact** (not updated without human approval). Run it through
       `eval-runner`.
 - [ ] **No BLOCKER** — `code-reviewer` and `security-auditor` returned with no open BLOCKER.
+- [ ] **Specs and behavior map valid** — `validate_specs.py --spec <active spec>` exits 0 with
+      no S8 warning left, and the Behavior change section is consolidated into
+      `docs/behavior/` (or the spec sets `no_behavior_change: true`). N/A when the change has
+      no spec (trivial).
 - [ ] **Rollback tested** — a way back exists and was checked (reversible migration,
       tag/commit to return to, or a feature flag to turn it off).
 - [ ] **Observability** — the spec's Observability section is implemented: each new error path
