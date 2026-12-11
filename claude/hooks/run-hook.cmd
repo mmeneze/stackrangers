@@ -7,8 +7,8 @@ REM the batch half as a heredoc and run the Unix half at the end, which hands ov
 REM Use it where a harness runs hooks through PowerShell or cmd on Windows, with no bash.
 REM
 REM Usage: run-hook.cmd <script.py> [args...]
-REM PY_SH_ON_MISSING: exit code when there is no Python 3.8+ (default 1). The gate hook
-REM uses 2, which blocks the command: a guard without Python fails closed.
+REM PY_SH_ON_MISSING: exit code when there is no Python 3.8+ (default 1, and 2 when the
+REM script is gate-guard.py: exit 2 blocks the call, so a guard without Python fails closed).
 REM
 REM Safety: candidates come from where.exe (called by full path) on PATH only, never the
 REM current folder, so a repository cannot plant python.bat. Each one is tested by running
@@ -42,6 +42,7 @@ echo StackRangers: no working Python 3.8+ found (tried python3, python and py -3
 echo On Windows, install Python from python.org and turn off the Microsoft Store shortcut in 1>&2
 echo Settings ^> Apps ^> Advanced app settings ^> App execution aliases. 1>&2
 if defined PY_SH_ON_MISSING exit /b %PY_SH_ON_MISSING%
+if /i "%~nx1"=="gate-guard.py" exit /b 2
 exit /b 1
 CMDBLOCK
 

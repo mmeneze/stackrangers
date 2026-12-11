@@ -7,6 +7,8 @@ mmeneze/stackrangers`).
 
   python install.py --target copilot [--dest <project>] [--source <payload>] [--ref <tag>]
   python install.py --target kiro    [--dest <project>] [--source <payload>] [--ref <tag>]
+  python install.py --target codex   [...]
+  python install.py --target cursor  [...]
 
 copilot (GitHub Copilot in VS Code and the Copilot CLI):
   .github/skills/<skill>/            skills (the ranger-* ones are /ranger-* commands)
@@ -17,7 +19,15 @@ kiro:
   .kiro/skills/<skill>/              skills; reviewers in .kiro/skills/ranger-build/reviewers/
   .kiro/hooks/stackrangers/          gate hook and policy
   .kiro/hooks/stackrangers-gate.json PreToolUse hook
-Both: AGENTS.md from the template when the project has none (an existing one is never changed).
+codex (OpenAI Codex CLI and IDE extension):
+  .agents/skills/<skill>/            skills (call them as $ranger-build)
+  .codex/hooks/stackrangers/         gate hook and policy
+  .codex/hooks.json                  PreToolUse hook, merged into an existing file
+cursor:
+  .agents/skills/<skill>/            skills (/ranger-build)
+  .cursor/hooks/stackrangers/        gate hook and policy
+  .cursor/hooks.json                 beforeShellExecution + preToolUse, merged into an existing file
+All: AGENTS.md from the template when the project has none (an existing one is never changed).
 
 The payload is the `claude/` folder of a StackRangers checkout. Without --source, the folder
 next to this script is used; if there is none, the `dist` branch (or --ref) is cloned with git.
@@ -35,7 +45,9 @@ import sys
 import tempfile
 
 REPO_URL = "https://github.com/mmeneze/stackrangers.git"
-TARGETS = ("copilot", "kiro")
+TARGETS = ("copilot", "kiro", "codex", "cursor")
+# Hook configs shared with other tools: StackRangers' entries are merged into them.
+SHARED_CONFIGS = ("codex", "cursor")
 HOOK_FILES = ("gate-guard.py", "gate-policy.json", "py.sh", "run-hook.cmd")
 
 # Claude tool names in agent frontmatter -> Copilot custom-agent tool aliases.
@@ -45,13 +57,16 @@ COPILOT_TOOLS = {"read": "read", "grep": "search", "glob": "search", "bash": "ex
 
 
 def layout(target):
-    root = ".github" if target == "copilot" else ".kiro"
+    root = {"copilot": ".github", "kiro": ".kiro", "codex": ".codex", "cursor": ".cursor"}[target]
     return {
         "root": root,
-        "skills": f"{root}/skills",
+        # Codex and Cursor both read the shared .agents/skills/ folder.
+        "skills": ".agents/skills" if target in SHARED_CONFIGS else f"{root}/skills",
         "hooks": f"{root}/hooks/stackrangers",
-        "hook_config": f"{root}/hooks/stackrangers.json" if target == "copilot"
-                       else f"{root}/hooks/stackrangers-gate.json",
+        "hook_config": {"copilot": ".github/hooks/stackrangers.json",
+                        "kiro": ".kiro/hooks/stackrangers-gate.json",
+                        "codex": ".codex/hooks.json",
+                        "cursor": ".cursor/hooks.json"}[target],
         "agents": ".github/agents" if target == "copilot" else None,
     }
 
@@ -118,6 +133,32 @@ def hook_config(target):
                 }]
             },
         }
+    if target == "codex":
+        win = hooks.replace("/", "\\")
+        top = '"$(git rev-parse --show-toplevel)"'
+        return {"hooks": {"PreToolUse": [{
+            "matcher": "Bash|apply_patch",
+            "hooks": [{
+                "type": "command",
+                "command": f"PY_SH_ON_MISSING=2 bash {top}/{hooks}/py.sh {top}/{hooks}/gate-guard.py --agent codex",
+                "commandWindows": f".\\{win}\\run-hook.cmd {hooks}/gate-guard.py --agent codex",
+                "timeout": 30,
+                "statusMessage": "StackRangers gate",
+            }],
+        }]}}
+    if target == "cursor":
+        # One string for every system: Cursor runs it with sh on macOS/Linux and with
+        # PowerShell on Windows. Both accept ./path/run-hook.cmd, and "exit $LASTEXITCODE"
+        # keeps the exit code in both (in sh the variable is empty, so it exits with the
+        # last status). The gate always answers with JSON; exit 2 (no Python) blocks.
+        # failClosed stays off: with it, Cursor also blocks on an empty answer, which is how
+        # the gate lets a routine call through.
+        command = f"./{hooks}/run-hook.cmd {hooks}/gate-guard.py --agent cursor; exit $LASTEXITCODE"
+        entry = {"command": command, "timeout": 30}
+        return {"version": 1, "hooks": {
+            "beforeShellExecution": [dict(entry)],
+            "preToolUse": [dict(entry, matcher="Write|Edit|Delete|MultiEdit|StrReplace|ApplyPatch|apply_patch")],
+        }}
     return {
         "version": "v1",
         "hooks": [{
@@ -131,6 +172,25 @@ def hook_config(target):
             "enabled": True,
         }],
     }
+
+
+def _ours(entry):
+    return "stackrangers" in json.dumps(entry)
+
+
+def merge_config(existing, ours):
+    """Puts StackRangers' hook entries into a hook config another tool may share, replacing
+    the previous StackRangers entries and keeping everything else."""
+    merged = dict(existing)
+    hooks = dict(merged.get("hooks") or {})
+    for event, entries in ours["hooks"].items():
+        kept = [e for e in hooks.get(event) or [] if not _ours(e)]
+        hooks[event] = kept + entries
+    merged["hooks"] = hooks
+    for key, value in ours.items():
+        if key != "hooks":
+            merged.setdefault(key, value)
+    return merged
 
 
 def write(path, text):
@@ -169,6 +229,11 @@ def install(payload, dest, target, log=print):
         # ranger-setup sets up the Claude Code plugin; here the installer does that job.
         if skill != "ranger-setup" and os.path.isfile(os.path.join(src, "SKILL.md")):
             copy_tree_rewritten(src, os.path.join(dest, paths["skills"], skill), target)
+            if paths["skills"] == ".agents/skills" and \
+                    "disable-model-invocation: true" in read(os.path.join(src, "SKILL.md")):
+                # Codex: a /ranger-* command runs only when you call it ($ranger-build).
+                write(os.path.join(dest, paths["skills"], skill, "agents", "openai.yaml"),
+                      "policy:\n  allow_implicit_invocation: false\n")
     reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
     for name in agent_files:
         _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
@@ -199,7 +264,19 @@ def install(payload, dest, target, log=print):
     for name in ("py.sh", "run-hook.cmd"):
         path = os.path.join(hooks_dst, name)
         os.chmod(path, os.stat(path).st_mode | 0o111)
-    write(os.path.join(dest, paths["hook_config"]), json.dumps(hook_config(target), indent=2) + "\n")
+    config_path = os.path.join(dest, paths["hook_config"])
+    config = hook_config(target)
+    if target in SHARED_CONFIGS and os.path.exists(config_path):
+        try:
+            existing = json.loads(read(config_path))
+            if not isinstance(existing, dict) or not isinstance(existing.get("hooks", {}), dict):
+                raise ValueError("unexpected shape")
+        except ValueError as exc:
+            log(f"ERROR: {paths['hook_config']} is not a hook config I can merge ({exc}). "
+                f"Nothing was changed there: add the StackRangers entries by hand.")
+            return 2
+        config = merge_config(existing, config)
+    write(config_path, json.dumps(config, indent=2) + "\n")
     log(f"gate -> {paths['hook_config']} + {paths['hooks']}/")
 
     # Instructions file
@@ -213,6 +290,13 @@ def install(payload, dest, target, log=print):
         log("AGENTS.md created from the template: fill in 'What this project is'")
 
     # Warnings
+    if target == "codex":
+        log("NOTE: Codex runs project hooks only in a trusted project, and each new hook must be "
+            "trusted once: open Codex in this project and run /hooks. Codex has no approval prompt "
+            "from a hook, so sensitive commands are blocked and handed to you.")
+    if target == "cursor":
+        log("NOTE: in Cursor, sensitive commands are blocked and handed to you (Cursor's 'ask' "
+            "from a hook is not reliable in every mode).")
     if target == "kiro":
         log("NOTE: the Kiro hook command is written for this operating system "
             f"({'Windows' if os.name == 'nt' else 'macOS/Linux'}). Kiro runs it in the system shell, so a "
@@ -237,7 +321,7 @@ def local_payload(script):
     manifest = os.path.join(candidate, ".claude-plugin", "plugin.json")
     try:
         with open(manifest, encoding="utf-8") as handle:
-            if json.load(handle).get("name") != "ranger":
+            if json.load(handle).get("name") != "ranger":  # noqa: SIM102
                 return ""
     except (OSError, ValueError):
         return ""

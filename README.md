@@ -1,6 +1,6 @@
 # StackRangers
 
-**An agentic engineering team for Claude Code, GitHub Copilot and Kiro.** You describe what to build; the main session
+**An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro.** You describe what to build; the main session
 plans, implements and tests it in a loop; read-only reviewers check every change; and anything
 irreversible stops at a human gate that a deterministic hook enforces.
 
@@ -8,7 +8,7 @@ irreversible stops at a human gate that a deterministic hook enforces.
 /ranger-build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. v2.1.1.
+> Built by MnzAI Labs. v2.2.0.
 
 ---
 
@@ -66,26 +66,26 @@ way or the other, not both: the gate would run twice.
 
 Read the [manual](docs/manual.md) for the full walkthrough.
 
-### GitHub Copilot and Kiro
+### GitHub Copilot, Codex, Cursor and Kiro
 
 From your project's root, download the installer and run it with your agent as the target
 (the same commands work in a macOS/Linux terminal and in Windows PowerShell):
 
 ```bash
 curl -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py
-python3 install.py --target copilot   # or: --target kiro   (Windows: python or py -3)
+python3 install.py --target copilot   # or codex, cursor, kiro   (Windows: python or py -3)
 ```
 
-Then use `/ranger-build <what you want to build>` in Copilot Chat (agent mode) or in Kiro.
+Then use `/ranger-build <what you want to build>` (in Codex: `$ranger-build`).
 
-| | Claude Code | GitHub Copilot (VS Code) | Kiro |
-|---|---|---|---|
-| Install | plugin | `install.py --target copilot` | `install.py --target kiro` |
-| `/ranger-*` commands and skills | yes | yes (`.github/skills/`) | yes (`.kiro/skills/`) |
-| Reviewers | subagents | custom agents (`.github/agents/`) | instructions run as a separate pass |
-| Gate: catastrophic commands denied | yes | yes | yes |
-| Gate: sensitive commands | one-tap approval | one-tap approval | blocked, handed to you |
-| macOS / Windows | tested | pilot | pilot |
+| | Claude Code | GitHub Copilot (VS Code) | Codex | Cursor | Kiro |
+|---|---|---|---|---|---|
+| Install | plugin | `--target copilot` | `--target codex` | `--target cursor` | `--target kiro` |
+| Skills | `/ranger-*` | `.github/skills/` | `.agents/skills/` (`$ranger-*`) | `.agents/skills/` | `.kiro/skills/` |
+| Reviewers | subagents | custom agents | separate pass | separate pass | separate pass |
+| Catastrophic commands denied | yes | yes | yes | yes | yes |
+| Sensitive commands | one-tap approval | one-tap approval | blocked, handed to you | blocked, handed to you | blocked, handed to you |
+| macOS / Windows | tested | Windows hook tested | contract-tested | contract-tested | contract-tested |
 
 ---
 

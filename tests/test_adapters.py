@@ -105,6 +105,48 @@ class KiroGate(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
 
 
+class CodexGate(unittest.TestCase):
+    def test_ask_becomes_a_minimal_deny(self):
+        code, out, _ = gate("codex", {"hook_event_name": "PreToolUse", "turn_id": "t1",
+                                      "tool_name": "Bash",
+                                      "tool_input": {"command": "git push origin main"}})
+        data = json.loads(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(list(data), ["hookSpecificOutput"])
+        self.assertEqual(sorted(data["hookSpecificOutput"]),
+                         ["hookEventName", "permissionDecision", "permissionDecisionReason"])
+        self.assertEqual(data["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("cannot ask for approval", data["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_patch_and_argv_command(self):
+        patch = "*** Begin Patch\n*** Add File: .codex/hooks.json\n+{}\n*** End Patch"
+        _, out, _ = gate("codex", {"tool_name": "apply_patch", "tool_input": {"command": patch}})
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+        _, out, _ = gate("codex", {"tool_name": "shell",
+                                   "tool_input": {"command": ["bash", "-lc", "rm -rf ~"]}})
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(gate("codex", {"tool_name": "Bash",
+                                        "tool_input": {"command": "npm test"}})[1], "")
+
+
+class CursorGate(unittest.TestCase):
+    def test_before_shell_execution(self):
+        _, out, _ = gate("cursor", {"hook_event_name": "beforeShellExecution",
+                                    "command": "git push origin main", "cwd": "/p"})
+        data = json.loads(out)
+        self.assertEqual(data["permission"], "deny")
+        self.assertEqual(data["user_message"], data["agent_message"])
+        self.assertEqual(gate("cursor", {"hook_event_name": "beforeShellExecution",
+                                         "command": "git status"})[1], "")
+
+    def test_pre_tool_use_on_the_guardrails(self):
+        for path in (".cursor/hooks.json", ".cursor/hooks/stackrangers/gate-policy.json",
+                     ".codex/config.toml"):
+            _, out, _ = gate("cursor", {"hook_event_name": "preToolUse", "tool_name": "Write",
+                                        "tool_input": {"file_path": path}})
+            self.assertEqual(json.loads(out)["permission"], "deny", path)
+
+
 class Installer(unittest.TestCase):
     def setUp(self):
         self.dest = tempfile.mkdtemp()
@@ -232,6 +274,77 @@ class Installer(unittest.TestCase):
         self.assertEqual(install.local_payload(stray), "")
         self.assertEqual(install.local_payload(decoy), "")   # claude/ there is not StackRangers
         self.assertTrue(install.local_payload(INSTALL).endswith("claude"))
+
+    def test_codex_and_cursor_share_agent_skills(self):
+        self.run_install("codex")
+        self.run_install("cursor")
+        self.assert_skills(".agents")
+        policy = self.path(".agents", "skills", "ranger-build", "agents", "openai.yaml")
+        with open(policy, encoding="utf-8") as handle:
+            self.assertIn("allow_implicit_invocation: false", handle.read())
+        self.assertFalse(os.path.exists(self.path(".agents", "skills", "spec-writing", "agents")))
+        with open(self.path(".codex", "hooks.json"), encoding="utf-8") as handle:
+            (group,) = json.load(handle)["hooks"]["PreToolUse"]
+        self.assertEqual(group["matcher"], "Bash|apply_patch")
+        self.assertIn("--agent codex", group["hooks"][0]["command"])
+        self.assertIn("--agent codex", group["hooks"][0]["commandWindows"])
+        with open(self.path(".cursor", "hooks.json"), encoding="utf-8") as handle:
+            cursor = json.load(handle)
+        self.assertEqual(cursor["version"], 1)
+        for event in ("beforeShellExecution", "preToolUse"):
+            (entry,) = cursor["hooks"][event]
+            self.assertIn("--agent cursor", entry["command"])
+            self.assertNotIn("failClosed", entry)
+
+    def test_shared_config_is_merged_not_replaced(self):
+        os.makedirs(self.path(".cursor"))
+        mine = {"version": 1, "hooks": {"beforeShellExecution": [{"command": "./audit.sh"}],
+                                        "stop": [{"command": "./notify.sh"}]}}
+        with open(self.path(".cursor", "hooks.json"), "w", encoding="utf-8") as handle:
+            json.dump(mine, handle)
+        self.run_install("cursor")
+        self.run_install("cursor")   # twice: no duplicate StackRangers entries
+        with open(self.path(".cursor", "hooks.json"), encoding="utf-8") as handle:
+            hooks = json.load(handle)["hooks"]
+        self.assertEqual([e["command"][:9] for e in hooks["beforeShellExecution"]],
+                         ["./audit.s", "./.cursor"])
+        self.assertEqual(hooks["stop"], [{"command": "./notify.sh"}])
+        self.assertEqual(len(hooks["preToolUse"]), 1)
+
+    def test_unreadable_shared_config_is_left_alone(self):
+        os.makedirs(self.path(".codex"))
+        with open(self.path(".codex", "hooks.json"), "w", encoding="utf-8") as handle:
+            handle.write("[not json")
+        result = subprocess.run([sys.executable, INSTALL, "--target", "codex", "--dest", self.dest],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 2)
+        with open(self.path(".codex", "hooks.json"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "[not json")
+
+    def test_codex_and_cursor_hook_commands_run(self):
+        """Runs the installed commands as each agent would, from the project root."""
+        self.run_install("codex")
+        self.run_install("cursor")
+        subprocess.run(["git", "init", "-q"], cwd=self.dest, check=True)
+        with open(self.path(".codex", "hooks.json"), encoding="utf-8") as handle:
+            codex = json.load(handle)["hooks"]["PreToolUse"][0]["hooks"][0]
+        with open(self.path(".cursor", "hooks.json"), encoding="utf-8") as handle:
+            cursor = json.load(handle)["hooks"]["beforeShellExecution"][0]["command"]
+        push = {"tool_name": "Bash", "tool_input": {"command": "git push origin main"}}
+        if sys.platform == "win32":
+            shell = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+            runs = [(shell + [codex["commandWindows"]], push, "codex"),
+                    (shell + [cursor], {"command": "git push origin main"}, "cursor")]
+        else:
+            runs = [(["bash", "-c", codex["command"]], push, "codex"),
+                    (["sh", "-c", cursor], {"command": "git push origin main"}, "cursor")]
+        for command, payload, agent in runs:
+            result = subprocess.run(command, cwd=self.dest, input=json.dumps(payload).encode("utf-8"),
+                                    capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, 0, (agent, result.stderr))
+            data = json.loads(result.stdout)
+            got = data["permission"] if agent == "cursor" else data["hookSpecificOutput"]["permissionDecision"]
+            self.assertEqual(got, "deny", agent)
 
     def test_rewrite(self):
         self.assertEqual(install.rewrite("bash .claude/hooks/py.sh .claude/skills/x", "kiro"),

@@ -3,6 +3,24 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.2.0 — OpenAI Codex and Cursor
+- **`install.py --target codex|cursor`**: both get the skills in the shared `.agents/skills/`
+  folder (Codex calls them as `$ranger-build`, Cursor as `/ranger-build`). The `ranger-*` skills
+  carry `agents/openai.yaml` with `allow_implicit_invocation: false`, so Codex runs them only when
+  you call them. The gate goes in `.codex/hooks.json` (`PreToolUse` on `Bash|apply_patch`, with a
+  `commandWindows` form) and in `.cursor/hooks.json` (`beforeShellExecution` and `preToolUse` on
+  file tools, one command that runs in sh and in PowerShell). Both files are merged: entries of
+  other tools stay, and an unreadable file is left alone with an error.
+- **`gate-guard.py --agent codex|cursor`**: Codex gets the minimal `hookSpecificOutput` it
+  accepts; Cursor gets `permission`, `user_message` and `agent_message`. Neither can be trusted
+  with "ask" from a hook (Codex treats it as a failed hook and runs the call; Cursor ignores it
+  in some modes), so there sensitive commands are blocked with a reason that tells the agent to
+  hand you the command. Kiro works the same way.
+- Self-protection covers `.codex/hooks.json`, `.codex/hooks/`, `.codex/config.toml`,
+  `.cursor/hooks.json` and `.cursor/hooks/`.
+- `py.sh` and `run-hook.cmd` exit 2 when there is no Python and the script is the gate, so the
+  gate fails closed in every agent without an extra variable.
+
 ## v2.1.1 — fixes from the Windows smoke test
 - `install.py` downloaded into a project used a stray `claude/` folder of a parent folder as the
   payload and stopped ("older than 2.1.0"). It now uses a local payload only when it runs from
