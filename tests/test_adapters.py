@@ -195,7 +195,9 @@ class Installer(unittest.TestCase):
         push = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push origin main"}})
         if sys.platform == "win32":
             runs = [(["powershell", "-NoProfile", "-NonInteractive", "-Command", entry["powershell"]],
-                     "copilot")]
+                     "copilot"),
+                    (["powershell", "-NoProfile", "-NonInteractive", "-Command", kiro], "kiro-ps"),
+                    (["cmd.exe", "/d", "/c", kiro], "kiro")]
         else:
             runs = [(["bash", "-c", entry["bash"]], "copilot"), (["bash", "-c", kiro], "kiro")]
         for command, agent in runs:
@@ -204,8 +206,32 @@ class Installer(unittest.TestCase):
             if agent == "copilot":
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(result.stdout)["permissionDecision"], "ask")
+            elif agent == "kiro-ps":  # PowerShell reports any native failure as 1: still blocks
+                self.assertNotEqual(result.returncode, 0, result.stderr)
+                self.assertIn(b"GATE [deploy]", result.stderr)
             else:
                 self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(b"GATE [deploy]: git push to main or master - human", result.stderr)
+
+    def test_kiro_command_per_system(self):
+        hooks = ".kiro/hooks/stackrangers"
+        self.assertTrue(install.kiro_command(hooks, windows=True).startswith(
+            ".\\.kiro\\hooks\\stackrangers\\run-hook.cmd .kiro/hooks/stackrangers/gate-guard.py"))
+        self.assertTrue(install.kiro_command(hooks, windows=False).startswith(
+            "./.kiro/hooks/stackrangers/run-hook.cmd"))
+
+    def test_downloaded_installer_ignores_a_stray_claude_folder(self):
+        project = os.path.join(self.dest, "parent", "project")
+        os.makedirs(os.path.join(self.dest, "parent", "claude", "hooks"))
+        os.makedirs(project)
+        stray = os.path.join(self.dest, "parent", "project", "install.py")
+        shutil.copy(INSTALL, stray)
+        os.makedirs(os.path.join(self.dest, "parent", "scripts"))
+        decoy = os.path.join(self.dest, "parent", "scripts", "install.py")
+        shutil.copy(INSTALL, decoy)
+        self.assertEqual(install.local_payload(stray), "")
+        self.assertEqual(install.local_payload(decoy), "")   # claude/ there is not StackRangers
+        self.assertTrue(install.local_payload(INSTALL).endswith("claude"))
 
     def test_rewrite(self):
         self.assertEqual(install.rewrite("bash .claude/hooks/py.sh .claude/skills/x", "kiro"),

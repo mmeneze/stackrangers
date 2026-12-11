@@ -92,6 +92,15 @@ def copilot_agent(text):
     return "---\n" + "\n".join(out) + "\n---\n" + body
 
 
+def kiro_command(hooks, windows=None):
+    """Kiro runs one command string in the system shell, so the form depends on the OS:
+    `.\\x\\run-hook.cmd` works in cmd and PowerShell, `./x/run-hook.cmd` in sh, bash and zsh."""
+    windows = os.name == "nt" if windows is None else windows
+    if windows:
+        return f".\\{hooks.replace('/', chr(92))}\\run-hook.cmd {hooks}/gate-guard.py --agent kiro"
+    return f"./{hooks}/run-hook.cmd {hooks}/gate-guard.py --agent kiro"
+
+
 def hook_config(target):
     paths = layout(target)
     hooks = paths["hooks"]
@@ -117,8 +126,7 @@ def hook_config(target):
                            "sensitive commands are handed to you.",
             "trigger": "PreToolUse",
             "matcher": "*",
-            "action": {"type": "command",
-                       "command": f"./{hooks}/run-hook.cmd {hooks}/gate-guard.py --agent kiro"},
+            "action": {"type": "command", "command": kiro_command(hooks)},
             "timeout": 30,
             "enabled": True,
         }],
@@ -205,6 +213,11 @@ def install(payload, dest, target, log=print):
         log("AGENTS.md created from the template: fill in 'What this project is'")
 
     # Warnings
+    if target == "kiro":
+        log("NOTE: the Kiro hook command is written for this operating system "
+            f"({'Windows' if os.name == 'nt' else 'macOS/Linux'}). Kiro runs it in the system shell, so a "
+            "team on both systems keeps .kiro/hooks/stackrangers-gate.json out of git and runs the "
+            "installer on each machine.")
     claude_settings = os.path.join(dest, ".claude", "settings.json")
     if target == "copilot" and os.path.exists(claude_settings) and "gate-guard" in read(claude_settings):
         log("WARNING: .claude/settings.json has the copied StackRangers gate. Copilot also runs the "
@@ -212,6 +225,23 @@ def install(payload, dest, target, log=print):
             "on Windows it would block every command. Use the Claude Code plugin instead of the "
             "copied team (see /ranger-setup), then remove those hooks from .claude/settings.json.")
     return 0
+
+
+def local_payload(script):
+    """The payload next to this script, only when it runs from scripts/ of a StackRangers
+    checkout. A downloaded install.py returns "" and clones the payload instead, even when a
+    parent folder happens to have a claude/ folder of its own."""
+    if not script or not os.path.isfile(script):
+        return ""
+    candidate = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(script)), "..", "claude"))
+    manifest = os.path.join(candidate, ".claude-plugin", "plugin.json")
+    try:
+        with open(manifest, encoding="utf-8") as handle:
+            if json.load(handle).get("name") != "ranger":
+                return ""
+    except (OSError, ValueError):
+        return ""
+    return candidate if os.path.isfile(os.path.join(candidate, "VERSION")) else ""
 
 
 def fetch_payload(ref, tmp):
@@ -227,7 +257,7 @@ def main(argv=None):
     parser.add_argument("--target", choices=TARGETS, required=True)
     parser.add_argument("--dest", default=".", help="project root (default: current folder)")
     parser.add_argument("--source", help="payload folder (the claude/ folder of a checkout)")
-    parser.add_argument("--ref", default="dist", help="branch or tag to clone without --source")
+    parser.add_argument("--ref", help="branch or tag to clone (default: dist)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -240,16 +270,14 @@ def main(argv=None):
         print(f"StackRangers: {dest} is not a folder.", file=sys.stderr)
         return 2
 
-    script = globals().get("__file__") or ""
-    here = (os.path.join(os.path.dirname(os.path.abspath(script)), "..", "claude")
-            if os.path.isfile(script) else "")
+    here = "" if args.ref else local_payload(globals().get("__file__") or "")
     with tempfile.TemporaryDirectory() as tmp:
         if args.source:
             payload = os.path.abspath(args.source)
-        elif here and os.path.isfile(os.path.join(here, "hooks", "gate-guard.py")):
+        elif here:
             payload = os.path.abspath(here)
         else:
-            payload = fetch_payload(args.ref, tmp)
+            payload = fetch_payload(args.ref or "dist", tmp)
         if not os.path.isfile(os.path.join(payload, "hooks", "gate-guard.py")):
             print(f"StackRangers: {payload} is not a StackRangers payload.", file=sys.stderr)
             return 2
