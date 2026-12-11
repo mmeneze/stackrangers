@@ -1,0 +1,3 @@
+{"id": "fixture-001", "date": "2026-12-11", "model": "m",
+ "arms": {"a": {"name": "StackRangers", "version": "v2.0.0", "order": 1},
+          "b": {"name": "Other", "version": "1.0", "order": 2}}}

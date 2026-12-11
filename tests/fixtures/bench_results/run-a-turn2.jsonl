@@ -1,0 +1,1 @@
+{"type":"result","total_cost_usd":0.5,"num_turns":1,"duration_ms":500,"modelUsage":{"m":{"inputTokens":1,"outputTokens":5,"cacheCreationInputTokens":0,"cacheReadInputTokens":50,"costUSD":0.5}}}
