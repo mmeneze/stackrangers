@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
-"""Token and time metrics from Claude Code session transcripts (stdlib only, Python 3.8+).
+"""Token, cost and time metrics of one side of a benchmark round (stdlib only, Python 3.8+).
 
-Claude Code writes one JSONL file per session under ~/.claude/projects/<project>/, and the
-subagents of a session under <session-id>/subagents/*.jsonl. Pass the main session file;
-its subagent files are found and counted too.
+Two sources:
 
-One model response can be written as several lines (one per content block) that share the
-same message id and usage, so usage is counted once per message id.
+  python metrics.py headless <results-dir> <side a|b>
+      Headless rounds (run_turn.sh). Reads run-<side>-turnN.jsonl (stream-json), timeline.jsonl
+      and ops-<side>.json, and writes metrics-<side>.json. In one headless process the
+      `total_cost_usd` and `modelUsage` of a `result` event are CUMULATIVE and already include
+      subagents, so the LAST result event of each turn is taken and the turns are summed.
 
-Usage:
-  python metrics.py <session.jsonl> [--prices prices.json] [--idle-cap 300] [--json]
-
-prices.json (optional): {"<model id>": {"input": 3.0, "output": 15.0,
-  "cache_write": 3.75, "cache_read": 0.30}} in US$ per million tokens. Fill it from the
-  provider's current price page; without it, no cost is printed.
+  python metrics.py session <session.jsonl> [--prices prices.json] [--idle-cap 300] [--json]
+      Interactive rounds. Claude Code keeps one JSONL file per session under
+      ~/.claude/projects/<project>/ and its subagents under <session-id>/subagents/*.jsonl.
+      One model response can be written as several lines that share a message id and usage,
+      so usage is counted once per message id. Interactive transcripts carry no cost: give
+      prices.json ({"<model id>": {"input": .., "output": .., "cache_write": .., "cache_read": ..}},
+      US$ per million tokens, from the provider's current price page) to estimate it.
 """
 
 import argparse
+import collections
 import glob
 import json
 import os
+import re
 import sys
 from datetime import datetime
 
@@ -109,8 +113,8 @@ def collect(session_path, prices=None, idle_cap=300):
     return result
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def session_main(argv=None):
+    parser = argparse.ArgumentParser(prog="metrics.py session")
     parser.add_argument("session", help="main session .jsonl")
     parser.add_argument("--prices", help="prices.json, US$ per million tokens per model")
     parser.add_argument("--idle-cap", type=float, default=300,
@@ -138,6 +142,109 @@ def main(argv=None):
         if result.get("models_without_price"):
             print("no price for: " + ", ".join(result["models_without_price"]))
     return 0
+
+
+# ---- headless (stream-json) ----
+
+def events(path):
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
+
+
+def aggregate(out_dir, arm):
+    files = sorted(glob.glob(os.path.join(out_dir, f"run-{arm}-turn*.jsonl")),
+                   key=lambda p: int(re.search(r"turn(\d+)", p).group(1)))
+    skills, agents, tools = collections.Counter(), collections.Counter(), collections.Counter()
+    gate_prompts, last_result, init = 0, {}, None
+    for path in files:
+        for ev in events(path):
+            kind, sub = ev.get("type"), ev.get("subtype")
+            if kind == "system" and sub == "init" and init is None:
+                init = {k: ev.get(k) for k in ("model", "plugins", "agents", "claude_code_version", "permissionMode")}
+            if kind == "assistant":
+                for block in (ev.get("message") or {}).get("content") or []:
+                    if block.get("type") != "tool_use":
+                        continue
+                    tools[block["name"]] += 1
+                    data = block.get("input") or {}
+                    if block["name"] == "Skill":
+                        skills[data.get("skill") or data.get("command") or "?"] += 1
+                    if block["name"] in ("Task", "Agent"):
+                        agents[data.get("subagent_type") or "general-purpose"] += 1
+            if kind == "user" and "GATE [" in json.dumps(ev.get("message"), ensure_ascii=False):
+                gate_prompts += 1
+            if kind == "result":
+                last_result[path] = ev
+
+    cost, turns, duration, usage = 0.0, 0, 0, collections.Counter()
+    by_model = {}
+    for ev in last_result.values():
+        cost += ev.get("total_cost_usd") or 0
+        turns += ev.get("num_turns") or 0
+        duration += ev.get("duration_ms") or 0
+        for model, mu in (ev.get("modelUsage") or {}).items():
+            agg = by_model.setdefault(model, collections.Counter())
+            for key in ("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUSD"):
+                agg[key] += mu.get(key) or 0
+    for mu in by_model.values():
+        for key in ("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens"):
+            usage[key] += mu[key]
+
+    timeline_path = os.path.join(out_dir, "timeline.jsonl")
+    timeline = [json.loads(l) for l in open(timeline_path, encoding="utf-8") if l.strip()] if os.path.exists(timeline_path) else []
+    mine = [t for t in timeline if t.get("arm") == arm]
+    ops_path = os.path.join(out_dir, f"ops-{arm}.json")
+    ops = json.load(open(ops_path, encoding="utf-8")) if os.path.exists(ops_path) else []
+
+    return {
+        "arm": arm,
+        "operator_turns": len(files),
+        "start": min((t["start"] for t in mine if "start" in t), default=None),
+        "end": max((t["end"] for t in mine if "end" in t), default=None),
+        "operator_messages": ops,
+        "operator_messages_by_type": dict(collections.Counter(o.get("type") for o in ops)),
+        "cost_usd_equivalent": round(cost, 4),
+        "tokens": dict(usage),
+        "by_model": {m: dict(v) for m, v in by_model.items()},
+        "model_turns": turns,
+        "active_ms": duration,
+        "skills": dict(skills),
+        "subagents": dict(agents),
+        "tools": dict(tools),
+        "gate_prompts_seen": gate_prompts,
+        "init": init,
+    }
+
+
+def headless_main(argv):
+    if len(argv) != 2 or argv[1] not in ("a", "b"):
+        print("usage: python metrics.py headless <results-dir> <side a|b>", file=sys.stderr)
+        return 2
+    out = aggregate(argv[0], argv[1])
+    with open(os.path.join(argv[0], f"metrics-{argv[1]}.json"), "w", encoding="utf-8") as handle:
+        json.dump(out, handle, ensure_ascii=False, indent=2)
+    print(json.dumps({k: out[k] for k in ("cost_usd_equivalent", "tokens", "model_turns", "skills", "subagents")},
+                     ensure_ascii=False, indent=1))
+    return 0
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    if argv and argv[0] == "headless":
+        return headless_main(argv[1:])
+    if argv and argv[0] == "session":
+        return session_main(argv[1:])
+    print(__doc__.strip())
+    return 2
 
 
 if __name__ == "__main__":

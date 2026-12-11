@@ -1,0 +1,30 @@
+{
+  "id": "example-001",
+  "date": "YYYY-MM-DD",
+  "description": "One line: what the request asks for.",
+  "repo": "owner/repo (keep private tasks in their own repository)",
+  "base_commit": "<full sha>",
+  "task_file": "task.md",
+  "model": "claude-sonnet-5-5",
+  "prepare": "cp .env.test.example .env.test",
+  "arms": {
+    "a": {"name": "StackRangers", "version": "v2.0.0", "order": 1,
+          "prompt_prefix": "/ranger-build ",
+          "install": "plugin ranger from mmeneze/stackrangers at the version under test"},
+    "b": {"name": "Superpowers", "version": "<version>", "order": 2,
+          "prompt_prefix": "",
+          "install": "/plugin install superpowers@claude-plugins-official (project scope)"}
+  },
+  "checks": {
+    "test": "npm test",
+    "lint": "npm run lint"
+  },
+  "hidden": {
+    "files": {"hidden.test.js": "tests/zz-hidden.test.js"},
+    "command": "node --test tests/zz-hidden.test.js"
+  },
+  "win_threshold": 0.2,
+  "known_biases": [
+    "anything that bends the round: instructions files, quota pauses, shims on PATH"
+  ]
+}

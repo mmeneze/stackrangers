@@ -2,7 +2,7 @@
   "id": "2026-12-10-r1",
   "date": "2026-12-10",
   "task": "private-001",
-  "notes": "First round. Run before the open-source release, when the project was still called MnzTeam. n = 1. Cost is Claude Code's own estimate at API list price; the account is a Pro subscription. That round compared cost-equivalent (Superpowers 31% cheaper); output tokens, the metric used from now on, give the same winner (44% fewer).",
+  "notes": "First round, run as headless Claude Code before the open-source release, when the project was still called MnzTeam. n = 1. Cost is Claude Code's own API-equivalent estimate; the account is a Pro subscription. Escaped bugs came from a blind review; the private task's hidden tests, built later from that review, reproduce the same 0 vs 3.",
   "sides": [
     {
       "name": "stackrangers",
@@ -12,15 +12,15 @@
       "metrics": {
         "rework": 0,
         "escaped_bugs": 0,
-        "tokens": 255000,
-        "interventions": 0,
-        "cost_usd": 19.26
+        "cost_usd": 19.26,
+        "interventions": 0
       },
       "extra": {
         "cache_read": 31900000,
         "active_minutes": 33.7,
         "main_calls": 115,
-        "blind_review_merge_score": 4
+        "blind_review_merge_score": 4,
+        "output_tokens": 255000
       }
     },
     {
@@ -31,15 +31,15 @@
       "metrics": {
         "rework": 0,
         "escaped_bugs": 3,
-        "tokens": 143000,
-        "interventions": 0,
-        "cost_usd": 13.16
+        "cost_usd": 13.16,
+        "interventions": 0
       },
       "extra": {
         "cache_read": 14800000,
         "active_minutes": 28.9,
         "main_calls": 75,
-        "blind_review_merge_score": 2
+        "blind_review_merge_score": 2,
+        "output_tokens": 143000
       }
     }
   ]

@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# Two clean worktrees of the same commit, one per side of a benchmark round.
-# Usage: bash setup.sh <repo-path> <commit> <side-a> <side-b>
-# Example: bash setup.sh ~/code/app 4444209 stackrangers superpowers
-# Then install each tool in its own worktree only, and start a NEW agent session in each.
+# Two clean worktrees of the same commit, one per side of a benchmark round:
+# <results-dir>/arm-a and <results-dir>/arm-b, plus the pack copied into <results-dir>.
+# Usage: bash setup.sh <repo-path> <pack-dir> <results-dir>
+# The pack's "prepare" command runs in both worktrees. Then install each tool in its own
+# worktree only, and neutralize framework mentions in the product's instructions files.
 set -euo pipefail
-if [ "$#" -ne 4 ]; then
-  echo "usage: bash setup.sh <repo-path> <commit> <side-a> <side-b>" >&2
+if [ "$#" -ne 3 ]; then
+  echo "usage: bash setup.sh <repo-path> <pack-dir> <results-dir>" >&2
   exit 2
 fi
-repo="$1"; commit="$2"; a="$3"; b="$4"
+repo=$(cd "$1" && pwd); pack=$(cd "$2" && pwd); mkdir -p "$3"; out=$(cd "$3" && pwd)
+read_pack() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")' "$pack/pack.json" "$1"; }
+commit=$(read_pack base_commit); id=$(read_pack id); prepare=$(read_pack prepare)
+[ -n "$commit" ] || { echo "pack.json has no base_commit" >&2; exit 2; }
+cp "$pack/pack.json" "$out/pack.json"
 cd "$repo"
 git cat-file -e "$commit^{commit}" 2>/dev/null || git fetch origin "$commit"
-for side in "$a" "$b"; do
-  git worktree add "../bench-$side" -b "bench/$side-$(date +%Y%m%d)" "$commit"
+for side in a b; do
+  git worktree add "$out/arm-$side" -b "bench/$id-$side-$(date +%Y%m%d%H%M)" "$commit"
+  if [ -n "$prepare" ]; then (cd "$out/arm-$side" && bash -c "$prepare"); fi
 done
-echo "Worktrees: $(cd .. && pwd)/bench-$a and $(cd .. && pwd)/bench-$b"
-echo "Next: install each tool in its own worktree, turn off push, use test-only env vars."
+echo "Worktrees: $out/arm-a and $out/arm-b"

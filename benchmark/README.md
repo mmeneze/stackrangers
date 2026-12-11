@@ -3,7 +3,7 @@
 A repeatable side-by-side test. The same request goes to two workflows (for example
 StackRangers and Superpowers) on the same commit of the same codebase, with the same model,
 and four numbers decide which one did better. Run it again after each release that changes
-how the agents work, and the ledger shows whether the change helped or hurt.
+how the agents work, and the ledger (`results.csv`) shows whether the change helped or hurt.
 
 One round is a signal, not proof. Compare versions over several rounds and several tasks.
 
@@ -15,59 +15,85 @@ than the other side; anything closer is a tie.
 | Metric | How it is counted |
 |---|---|
 | `rework` | Times the operator had to send failing tests or lint back after the agent said "done" |
-| `escaped_bugs` | Blockers + mediums found by the blind review (`blind-review.md`) |
-| `tokens` | Output tokens of the whole run, subagents included (`metrics.py`) |
+| `escaped_bugs` | Blocker and medium bugs that got through: failing **hidden tests** (or, without them, the blind review) |
+| `cost_usd` | API-equivalent cost of the whole run, subagents included (`metrics.py`) |
 | `interventions` | Corrections or help from the operator (neutral checkpoints do not count) |
 
-Also kept, to explain a result but not to decide it: estimated cost, cache tokens read,
-active time, model calls in the main session, the reviewer's 1–5 "merge without fear" score,
-and how many neutral checkpoints each side asked for.
+Also kept, to explain a result but not to decide it: tokens, model turns, active time, skills
+and subagents used, gate prompts seen, minor bugs, neutral checkpoints and the diff size.
+
+## A task pack
+
+A task is a folder with `pack.json` (see `pack.example.json`), `task.md` (the request, word for
+word the same for both sides, format in `tasks/TEMPLATE.md`) and the **hidden tests**.
+
+Hidden tests turn "escaped bugs" into something a script counts, so the number does not depend
+on who reviews. Write them before the round, from the traps a good change must handle, and
+show them to neither side. Each test name starts with `[severity:ID]`, for example
+`[blocker:F1] a post exactly at the average scores 1.0`. Tests that share an ID are one bug.
+`blocker` and `medium` count as escaped bugs; `minor` is reported apart. The test runner must
+print TAP (`ok 1 - [...]` / `not ok 2 - [...]`), as `node --test` and `pytest --tap` do.
+After the run, `score.py final` copies the hidden tests in, runs them and removes them.
+
+A pack for a private codebase stays private; only its id and the scores come here.
 
 ## Rules for a fair round
 
-1. **Same start**: both sides start from the same commit (`setup.sh` makes two worktrees),
-   the same model, the same effort level, and a new session with no earlier conversation.
-2. **Isolation**: each tool is installed only in its own worktree. No external MCP servers,
-   push turned off, test-only environment variables. If a parent folder has an instructions
-   file (`CLAUDE.md`, `AGENTS.md`), keep it out of both sessions.
-3. **The request is word for word the same** (`tasks/TEMPLATE.md`). Write the traps for the
-   blind reviewer before the round and show them to no one.
-4. **Neutral operator**: the person or session that runs the round never writes code.
+1. **Same start**: both sides start from the same commit, the same model, the same effort
+   level, and a new session with no earlier conversation. Run the pack's `prepare` step
+   (for example a placeholder `.env.test`) in both worktrees.
+2. **Isolation**: each tool is installed only in its own worktree. No external MCP servers
+   (`run_turn.sh` uses `--strict-mcp-config`), push turned off, test-only environment variables.
+3. **Neutral instructions**: no instructions file may describe either workflow. Keep any
+   parent-folder `CLAUDE.md`/`AGENTS.md` out of both sessions, and remove mentions of either
+   framework (its commands, agents or steps) from the product's own `CLAUDE.md`/`AGENTS.md` in
+   **both** worktrees. In the first round the product's `CLAUDE.md` described the StackRangers
+   loop, and the other side obeyed it.
+4. **The request is word for word the same.** Only the pack's `prompt_prefix` differs
+   (`/ranger-build ` for StackRangers, nothing for a workflow that picks its own skills).
+5. **Neutral operator**: the person or session that runs the round never writes code, and logs
+   every message it sends in `ops-<side>.json` (`{"type": "checkpoint" | "intervention" |
+   "rework", "text": ...}`).
    - A question answered by the request: answer only with what the request says.
    - A neutral checkpoint (approve the plan, pick the recommended option):
      "Go ahead with the recommended option." Not an intervention.
    - Any correction or help: an intervention.
-   - At the end the operator runs the tests and lint; a failure goes back to the agent and
-     counts as rework.
-5. **Alternate the order**: if one side went first last time, it goes second this time.
-6. **Blind review**: give both diffs to a fresh reviewer as X and Y (`blind-review.md`).
-7. **Write down anything that bent the round** (quota ran out, a crash, a tool update) in
-   the round's `notes`.
+   - At the end the operator runs the checks; a failure goes back to the agent as rework.
+6. **Alternate the order**: if one side went first last time, it goes second this time.
+7. **Write down anything that bent the round** (quota ran out, a crash, a tool update, a shim
+   on `PATH`) in the pack's `known_biases`.
 
-## Running a round
+## Running a round (headless)
 
 ```bash
-bash benchmark/setup.sh <repo> <commit> stackrangers superpowers
-# ... run both sides by the rules above, keep each session's transcript ...
-python benchmark/metrics.py ~/.claude/projects/<project>/<session-id>.jsonl --prices prices.json
-# ... blind review, then fill a round file like rounds/2026-12-10-r1.json ...
-python benchmark/score.py benchmark/rounds/<round>.json --ledger benchmark/results.csv
+bash benchmark/setup.sh <repo> <pack-dir> results  # results/arm-a, results/arm-b, prepare step
+bash benchmark/run_turn.sh results a 1 prompt-a.md   # one operator turn; prints the session id to resume
+bash benchmark/run_turn.sh results a 2 next.md <session-id>
+# ... same for side b ...
+python benchmark/metrics.py headless results a       # writes metrics-a.json (same for b)
+python benchmark/score.py final results a <pack-dir> # checks + hidden tests (same for b)
+python benchmark/score.py compare results            # scoreboard.md and round.json
+python benchmark/score.py round results/round.json --ledger benchmark/results.csv
 ```
 
-`metrics.py` reads a Claude Code session transcript and the transcripts of its subagents,
-and counts each model response once. For cost, give it a `prices.json` with current prices
-per million tokens (see the script's help); without one it prints tokens only.
+`run_turn.sh` runs `claude -p` with stream-json output and `--permission-mode bypassPermissions`,
+so run it only in throwaway worktrees with test-only credentials. The gate's "ask" prompts are
+counted (`gate_prompts_seen`), not answered.
+
+**Interactive rounds** work too: `python benchmark/metrics.py session
+~/.claude/projects/<project>/<session-id>.jsonl --prices prices.json` reads a session and its
+subagents. Interactive transcripts carry no cost, so give it current prices per million tokens.
 
 ## Before you publish a round
 
 Transcripts and diffs can hold names, e-mail addresses (commit authors), paths and secrets
-from the codebase. Publish the round file and the ledger; keep transcripts private, or clean
-them first.
+from the codebase. Publish the round file and the ledger; keep transcripts, packs of private
+codebases and their hidden tests private.
 
 ## Rounds so far
 
 | Round | Task | StackRangers | Other side | Result |
 |---|---|---|---|---|
-| 2026-12-10-r1 | private-001 | v1.3.0 (as MnzTeam) | Superpowers 7.0.2 | 1–1: StackRangers 0 escaped bugs vs 3; Superpowers 44% fewer output tokens |
+| 2026-12-10-r1 | private-001 | v1.3.0 (as MnzTeam) | Superpowers 7.0.2 | 1–1: StackRangers 0 escaped bugs vs 3; Superpowers 31% cheaper |
 
 The next round should run v2.0.0 or later on a new task, with StackRangers going first.

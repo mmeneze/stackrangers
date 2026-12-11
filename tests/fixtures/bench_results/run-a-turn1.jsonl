@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","model":"m","claude_code_version":"2.1.220"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"ranger-build"}},{"type":"tool_use","name":"Agent","input":{"subagent_type":"ranger-code-reviewer"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"GATE [deploy]: approval required"}]}}
+{"type":"result","total_cost_usd":1.0,"num_turns":3,"duration_ms":1000,"modelUsage":{"m":{"inputTokens":1,"outputTokens":10,"cacheCreationInputTokens":0,"cacheReadInputTokens":100,"costUSD":1.0}}}
+{"type":"result","total_cost_usd":2.5,"num_turns":5,"duration_ms":2000,"modelUsage":{"m":{"inputTokens":2,"outputTokens":20,"cacheCreationInputTokens":0,"cacheReadInputTokens":200,"costUSD":2.5}}}

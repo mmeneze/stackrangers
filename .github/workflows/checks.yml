@@ -27,7 +27,7 @@ jobs:
       - name: Compile Python
         run: python -m py_compile benchmark/metrics.py benchmark/score.py claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py claude/skills/spec-writing/scripts/validate_specs.py
       - name: Shell syntax
-        run: bash -n benchmark/setup.sh claude/hooks/py.sh claude/hooks/run-hook.cmd scripts/install.sh
+        run: bash -n benchmark/setup.sh benchmark/run_turn.sh claude/hooks/py.sh claude/hooks/run-hook.cmd scripts/install.sh
       - name: JSON and frontmatter
         run: |
           pip install --quiet pyyaml
