@@ -8,7 +8,9 @@ depende_de: <id>       # depends on: omit if there is no previous phase
 title: <short title of the change>
 status: draft        # draft | approved | done
 created: <YYYY-MM-DD>
-spec_version: 2
+spec_version: 3
+# no_behavior_change: true   # only for refactors, tooling or docs; then leave the section
+#                            # below with no items, never invent behavior to fill it
 ---
 
 # <title>
@@ -25,14 +27,36 @@ spec_version: 2
 ## Decision
 <the chosen approach, in a few lines>
 
-## Acceptance criteria
-> Each item is **checkable**: declare the command/objective check that proves it passed.
-> `/skr:build` derives the goal (stop condition) from here. Mark `[x]` only with the evidence of
-> the execution visible in the transcript.
+## Behavior change
+> Which behaviors of the product this change adds, changes or removes, pointing at the
+> behavior map (`docs/behavior/<capability>.md`). Read those files before writing this.
+> Item format: `- [<repo>:]<capability> <B-n | B-new>: <short sentence>`
+> - Added: `B-new` (the map gives it the next number when it is consolidated; write that
+>   number back here) or the B-n already assigned.
+> - Changed: the B-n it touches, written as `before → after`.
+> - Removed: the B-n it removes, and why.
+> - `<repo>:` only when the capability belongs to another repository (hub + satellites).
+> Examples: `- checkout B-new: an expired coupon shows why it was refused`,
+> `- checkout B-2: free shipping from $50 → free shipping from $80`.
 
-- [ ] AC-1: <verifiable criterion> — check: `<command or objective check>`
-- [ ] AC-2: <verifiable criterion> — check: `<command or objective check>`
-- [ ] AC-3: <verifiable criterion> — check: `<command or objective check>`
+### Added
+- <capability> B-new: <what the product now does>
+
+### Changed
+- <capability> B-<n>: <before> → <after>
+
+### Removed
+- <capability> B-<n>: <why it goes away>
+
+## Acceptance criteria
+> Each item is a **scenario plus the check that proves it**: "When <action or condition>, then
+> <observable result>" ("Given <context>," at the start is optional), followed by the command or
+> objective check. `/skr:build` derives the goal (stop condition) from here. Mark `[x]` only
+> with the evidence of the execution visible in the transcript.
+
+- [ ] AC-1: When <action or condition>, then <observable result> — check: `<command>`
+- [ ] AC-2: Given <context>, when <action>, then <observable result> — check: `<command>`
+- [ ] AC-3: When <edge case>, then <observable result> — check: `<command>`
 
 ## Observability
 <events this change emits (`<area>.<action>.<outcome>`, level, error_code), where the

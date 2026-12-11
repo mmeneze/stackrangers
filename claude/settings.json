@@ -21,7 +21,9 @@
       "Bash(make test:*)",
       "Bash(ls:*)",
       "Bash(mkdir:*)",
-      "Bash(mv:*)"
+      "Bash(mv:*)",
+      "Bash(python3 .claude/skills/spec-writing/scripts/validate_specs.py:*)",
+      "Bash(bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py:*)"
     ],
     "deny": [
       "Edit(.claude/hooks/**)",
@@ -65,6 +67,10 @@
           {
             "type": "command",
             "command": "echo 'Before stopping: are all acceptance criteria of the active spec checked [x]? If not, continue the loop or report the blocker.'"
+          },
+          {
+            "type": "command",
+            "command": "PY_SH_ON_MISSING=0 bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/py.sh\" \"$CLAUDE_PROJECT_DIR/.claude/skills/spec-writing/scripts/validate_specs.py\" --hook --root \"$CLAUDE_PROJECT_DIR\""
           }
         ]
       }

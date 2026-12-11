@@ -3,6 +3,28 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v1.1.0 — living behavior map and spec validator
+- **Behavior map**: `docs/behavior/<capability>.md` says how the product behaves today, one file
+  per durable capability, with numbered behaviors (`B-n`, never reused) written as
+  MUST / MUST NOT / MAY rules. New model: `spec-writing/resources/behavior-template.md`.
+- **Spec template v3**: a **Behavior change** section (Added / Changed / Removed, pointing at
+  `B-n`), `no_behavior_change: true` for changes with no observable effect, and acceptance
+  criteria written as "When …, then …" plus their check. v2 specs stay valid.
+- **`/skr:build`** reads the map before writing the spec and gains a **Consolidate behavior**
+  step before readiness: the map changes in the same PR as the code, and the archived spec is
+  validated again.
+- **`release-readiness`** gains the item "Specs and behavior map valid".
+- **Spec validator** (`spec-writing/scripts/validate_specs.py`, stdlib-only): file name,
+  frontmatter, `— check:` on every criterion, Behavior change format, spec ↔ map links and
+  `specs/INDEX.md` rows. Runs in readiness, in `/skr:daily-check` (errors become P1), in the
+  Stop hook (shows errors, never blocks, fails open) and in this repository's CI with its own
+  tests.
+- `spec-writing` now spells out the `specs/INDEX.md` columns.
+
+**Upgrading:** run the installer again. If you keep your own `settings.json`, copy the new Stop
+hook and the two `validate_specs.py` allowlist entries from `settings.stackrangers.json`.
+Existing specs need no change.
+
 ## v1.0.0 — first release as StackRangers
 StackRangers grows out of an earlier internal version of the same team (MnzTeam v1.5.0), now
 renamed, generalized and in English.

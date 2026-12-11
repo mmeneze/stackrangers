@@ -25,9 +25,11 @@ step in only at the gates (see below).
    nothing swallowed); `code-reviewer` checks it.
 4. **Fix & repeat** — on a failure, an eval regression or a BLOCKER, fix it and go back to step 3.
    A re-review covers only the delta, and only by the reviewer whose finding was fixed.
-5. **Readiness** — run the `release-readiness` skill: it **iterates** (fixes the spec/code and
+5. **Consolidate behavior** — apply the spec's Behavior change section to the behavior map
+   (`docs/behavior/`) in the same branch, and run the spec validator until it is clean.
+6. **Readiness** — run the `release-readiness` skill: it **iterates** (fixes the spec/code and
    re-verifies) until 100%; it is the verifiable stop condition, not a one-pass report.
-6. **STOP at the gate** — the loop stops and prints the next command for the human to paste.
+7. **STOP at the gate** — the loop stops and prints the next command for the human to paste.
 
 Use `/skr:build <description>` to start this loop. For an **idea that has no spec yet**, start
 with `/skr:idea <description>`: it produces the PRD (skill `product-discovery`), the reviews and the
@@ -75,9 +77,13 @@ a weekly limit). Rules to stay within it without losing the method:
   execution finishes (readiness GO), `/skr:build` **moves the file to `specs/done/`** (created if
   missing) and updates its row in `specs/INDEX.md`.
 - Architecture ADRs live in `docs/adr/` (skill `architecture-design`).
-- **Template v2 + working memory:** specs follow the v2 template of the `spec-writing` skill
-  (**checkable** acceptance criteria with their declared verification command + a **progress
-  Log**). The spec is the memory between sessions: any session, including from a phone or the
+- **Behavior map:** `docs/behavior/<capability>.md` says what the product does **today**, one
+  file per durable capability (specs tell how it got there). It is read before each spec, updated
+  in the same PR as the code, and checked by
+  `.claude/skills/spec-writing/scripts/validate_specs.py` (readiness, Stop hook, daily check).
+- **Template v3 + working memory:** specs follow the v3 template of the `spec-writing` skill
+  (a **Behavior change** section, acceptance criteria written as "When …, then …" with their
+  declared verification command, and a **progress Log**); v2 specs stay valid. The spec is the memory between sessions: any session, including from a phone or the
   cloud, **resumes from the Log** and the checkboxes, continuing from the first unchecked
   criterion. **One commit per cohesive group of criteria**; a session can die midway without
   losing work.

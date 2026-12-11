@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile Python
-        run: python -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py
+        run: python -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py claude/skills/spec-writing/scripts/validate_specs.py
       - name: Shell syntax
         run: bash -n claude/hooks/py.sh scripts/install.sh tests/gate_guard_test.sh
       - name: JSON and frontmatter
@@ -35,3 +35,7 @@ jobs:
           PY
       - name: Gate scenarios
         run: bash tests/gate_guard_test.sh
+      - name: Spec validator tests
+        run: python -m unittest discover -s tests -v
+      - name: Spec validator on this repository
+        run: python claude/skills/spec-writing/scripts/validate_specs.py --root .

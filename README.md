@@ -8,7 +8,7 @@ irreversible stops at a human gate that a deterministic hook enforces.
 /skr:build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. Status: pre-release (v1.0.0).
+> Built by MnzAI Labs. Status: pre-release (v1.1.0).
 
 ---
 
@@ -30,6 +30,9 @@ irreversible stops at a human gate that a deterministic hook enforces.
   blocks the merge, like a failing test.
 - **Specs are memory.** A session can die midway; the next one resumes from the spec's progress
   log and the first unchecked criterion.
+- **A living map of what the product does.** `docs/behavior/` holds one file per capability,
+  updated in the same PR as the code; each spec says which behaviors it adds, changes or removes,
+  and a stdlib validator checks specs and map in readiness, CI and the Stop hook.
 
 ---
 
@@ -126,7 +129,7 @@ claude/              # the payload: becomes your project's .claude/ (published t
   CHANGELOG.md, VERSION
 docs/manual.md       # user manual
 scripts/install.sh   # installer
-tests/               # gate scenario tests (run in CI)
+tests/               # gate scenarios + spec validator tests (run in CI)
 .github/workflows/publish-dist.yml   # publishes claude/ to the dist branch
 ```
 
