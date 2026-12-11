@@ -24,6 +24,8 @@ the version here and in `VERSION`, and describe the change.
   new Windows and macOS cases, the policy failure cases and the Python finders. CI runs on
   Linux, macOS and Windows; the required `checks` status waits for all three.
 - The installer backs up a `gate-policy.json` you changed before replacing it.
+- `validate_specs.py` and `run_evals.py` no longer crash on Windows consoles with a legacy code
+  page: characters the console cannot show are replaced.
 
 **Upgrading:** run the installer again. If your project used the exchange gates, add
 `"presets": ["trading"]` to `.claude/hooks/gate-policy.json` by hand. If you keep your own
