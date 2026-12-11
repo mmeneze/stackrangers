@@ -90,6 +90,44 @@ the project is, its goal and its stack. Commit `CLAUDE.md`. Whether you commit `
 to you: committing it pins the version for everyone; gitignoring it and re-running the installer
 keeps the repository clean. Use the plugin or the copy, not both: the gate would run twice.
 
+### In GitHub Copilot or Kiro
+
+`scripts/install.py` installs StackRangers for coding agents other than Claude Code. It needs
+only Python 3.8+ and runs the same on macOS, Linux and Windows. From your project's root:
+
+```bash
+curl -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py
+python3 install.py --target copilot      # GitHub Copilot (VS Code and the Copilot CLI)
+python3 install.py --target kiro         # Kiro
+python3 install.py --target copilot --ref v2.1.0   # a specific release tag
+```
+
+On Windows use `python` or `py -3` (not the Microsoft Store `python3` shortcut).
+
+| | Copilot | Kiro |
+|---|---|---|
+| Skills (`/ranger-*` commands) | `.github/skills/` | `.kiro/skills/` |
+| Reviewers | `.github/agents/ranger-*.agent.md` | `.kiro/skills/ranger-build/reviewers/` |
+| Gate hook | `.github/hooks/stackrangers.json` + `.github/hooks/stackrangers/` | `.kiro/hooks/stackrangers-gate.json` + `.kiro/hooks/stackrangers/` |
+| Instructions | `AGENTS.md` (created if missing) | `AGENTS.md` (created if missing) |
+
+How the gate behaves there:
+- **Copilot** runs the hook with `bash` on macOS and Linux and with PowerShell on Windows; both
+  call the same `gate-guard.py --agent copilot`. Sensitive commands become an approval prompt;
+  catastrophic ones and edits to the guardrails (`.github/hooks/`, `.github/copilot/settings*.json`,
+  `.kiro/hooks/`, `.claude/`) are denied. Copilot treats a hook that crashes as a deny, but a hook
+  that times out (30 s) lets the call through.
+- **Kiro** has no approval prompt from a hook: a non-zero exit blocks the call. So sensitive
+  commands are blocked too, and the agent is told to show you the exact command for you to run.
+- Copilot also runs the hooks in `.claude/settings.json`. If the project has the copied Claude
+  team (`install.sh`), its hook only works in bash with Claude Code's variables, and on Windows
+  Copilot would block every command. In a project that uses both, install StackRangers in
+  Claude Code as the plugin and remove the copied hooks; the installer warns you.
+
+Commit what the installer wrote, so the whole team gets the same skills and gate. Run it again to
+update; it replaces only StackRangers' own files and keeps a changed `gate-policy.json` (the new
+one goes next to it as `gate-policy.json.new`).
+
 ## 3. Your first feature with /ranger-build
 
 ```
