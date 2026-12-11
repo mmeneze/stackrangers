@@ -163,6 +163,9 @@ def main() -> int:
     parser.add_argument("--update-baseline", action="store_true",
                         help="promotes the current results to the baseline (REQUIRES human approval)")
     args = parser.parse_args()
+    # Windows consoles often use a legacy code page without the arrow the report prints.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
 
     evals_dir = Path(args.evals_dir)
     tasks_dir = evals_dir / "tasks"

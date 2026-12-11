@@ -108,11 +108,11 @@ terminal), not the **whether**. Three layers:
   `architect-reviewer` BLOCKER with more than one defensible way out), scope or policy become a
   **question to the human in the chat**; the loop does not decide them.
 - **Layer 3 — gates: one-tap approval, the agent runs it.** Deploy, production migration,
-  moving money/exchange execution and permission changes go through: **final report → explicit
+  moving money and permission changes go through: **final report → explicit
   approval in the chat → the agent runs it** with `gate-guard`'s single confirmation
   (`permissionDecision: "ask"`). **The catastrophic stays blocked** (`deny`): `rm -rf` of
-  root/home, `DROP`/`TRUNCATE`, `dropdb`, project deletion, mainnet (real-money) exchange
-  execution: you run those by hand.
+  root/home/drive, disk wipes, `DROP`/`TRUNCATE`, `dropdb`, project deletion (and mainnet
+  exchange execution with the `trading` preset): you run those by hand.
 
 > **Approval is always human; execution can be the agent's. The how changed, not the whether.**
 

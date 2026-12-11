@@ -1,19 +1,24 @@
 # Security Policy
 
 StackRangers runs inside your Claude Code sessions. Its `gate-guard.py` hook inspects every
-Bash command in the projects that install it.
+Bash and PowerShell command in the projects that install it.
 
 ## Sensitive surface
 
-- **`claude/hooks/gate-guard.py`** is the deterministic backstop for the gates (`ask`/`deny`
-  per group: deploy, production migration, exchange execution, permissions, deletion,
-  self-protection). A pattern that should block and does not affects every project on that version.
-- **`claude/hooks/py.sh`** picks the Python interpreter for the hook. It must keep failing
-  **closed** (exit 2 for the gate hook) when no working Python 3 is found.
+- **`claude/hooks/gate-guard.py`** is the deterministic backstop for the gates, and
+  **`claude/hooks/gate-policy.json`** (plus the optional presets in `claude/hooks/policies/`)
+  holds its patterns (`ask`/`deny` per group: deploy, production migration, permissions,
+  deletion, self-protection; exchange execution in the `trading` preset). A pattern that should
+  block and does not affects every project on that version. The engine must keep failing
+  **closed** when the policy is missing or invalid.
+- **`claude/hooks/py.sh`** and **`claude/hooks/run-hook.cmd`** (Windows) pick the Python
+  interpreter for the hook. They must keep failing **closed** (exit 2 for the gate hook) when
+  no working Python 3 is found, pass the hook's exit code through, and never run a program
+  from the current folder.
 - **`claude/settings.json`** defines the permission allowlist that runs without prompts.
 - **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
 
-The gate hook is a conservative backstop, not a sandbox: it only sees Bash commands and matches
+The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
 patterns, and lets a command through on unreadable hook input so a broken harness cannot
 lock the session. Keep running untrusted work in an isolated environment.
 

@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "description": "StackRangers gate policy. deny wins over ask. Patterns are Python regexes, matched case-insensitively against each command segment (split on ; & | and newlines); deny_whole patterns see the whole command. {NAME} expands a macro. Edit by hand: the agent is blocked from this folder.",
+  "presets": [],
+  "macros": {
+    "PROTECTED": "\\.claude(?:[/\\\\](?:hooks\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\"]|$))",
+    "GIT_PUSH": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b"
+  },
+  "deny": [
+    {
+      "group": "deletion",
+      "pattern": "\\brm\\s+(?:-\\S+\\s+)*[\"']?(?:/|~|\\$HOME|\\$\\{HOME\\}|/(?:bin|boot|etc|home|lib|opt|root|usr|var))[\"']?/?\\*?[\"']?(?:\\s|$)",
+      "note": "rm of root, home or a top-level system folder, any flag form"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bfind\\s+[\"']?(?:/|~/?|\\$HOME/?)[\"']?\\s.*(?:-delete\\b|-exec\\s+rm\\b)"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\b(?:remove-item|ri|rm|rmdir|rd|del|erase)\\b[^\\n]*?\\s[\"']?(?:[a-z]:[\\\\/]?\\*?|[a-z]:[\\\\/](?:windows|users|program\\s?files(?:\\s\\(x86\\))?|programdata)[\\\\/]?\\*?|\\$env:(?:userprofile|systemroot|systemdrive|homedrive|windir|programfiles)[\\\\/]?\\*?|\\$home[\\\\/]?\\*?|~[\\\\/]?\\*?)[\"']?(?:\\s|$)",
+      "note": "Windows: delete a drive root, Windows, Users, Program Files or the user profile"
+    },
+    {
+      "group": "deletion",
+      "pattern": "^\\s*format(?:\\.com)?\\s+[\"']?[a-z]:",
+      "note": "Windows: format a drive"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\b(?:format-volume|clear-disk|initialize-disk|remove-partition)\\b",
+      "note": "Windows: PowerShell disk wipes"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bvssadmin\\b.*\\bdelete\\s+shadows\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bwmic\\b.*\\bshadowcopy\\b.*\\bdelete\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bdiskutil\\s+(?:erasedisk|erasevolume|zerodisk|randomdisk|secureerase|partitiondisk|reformat)\\b",
+      "note": "macOS: erase a disk or volume"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bmkfs(?:\\.\\w+)?\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bdd\\b.*\\bof=/dev/(?:sd|hd|vd|xvd|nvme|disk|rdisk|mmcblk)"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bgh\\s+repo\\s+delete\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bterraform\\s+destroy\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bdropdb\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bDROP\\s+(TABLE|DATABASE|SCHEMA)\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bTRUNCATE\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bsupabase\\b.*\\bprojects?\\s+delete\\b"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\b(rm|mv|tee|truncate|ln|dd|perl|shred|chmod|chown|remove-item|ri|del|erase|rd|rmdir|move-item|mi|move|rename-item|rni|ren|set-content|sc|add-content|ac|clear-content|clc|out-file|new-item|ni|icacls|takeown|attrib)\\b.*{PROTECTED}",
+      "note": "move, delete or overwrite the guardrails (Unix and PowerShell verbs)"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\b(cp|rsync|install|copy-item|cpi|copy|xcopy|robocopy)\\b.*\\s['\\\"]?(?:\\S*[/\\\\])?{PROTECTED}\\S*(?:\\s+\\d?>>?\\s*\\S+)*\\s*$",
+      "note": "copies count only when the protected path is the destination"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\b(cp|install|copy-item|cpi)\\b.*(?:\\s-t\\s*|--target-directory[=\\s]|\\s-destination\\s+)['\\\"]?(?:\\S*[/\\\\])?{PROTECTED}"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\bgit\\b.*\\b(checkout|restore|rm|mv)\\b.*{PROTECTED}"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\bsed\\s+-i.*{PROTECTED}"
+    },
+    {
+      "group": "self-protect",
+      "pattern": ">[>|]?\\s*['\\\"]?\\S*{PROTECTED}"
+    }
+  ],
+  "deny_whole": [
+    {
+      "group": "self-protect",
+      "pattern": "\\b(python3?|node)\\s+(?:-\\S+\\s+)*-[ce]\\s+([\"']).*?{PROTECTED}.*?\\2",
+      "note": "inline code whose quotes may contain ; or |"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\b(python3?|node)\\b[^\\n]*?(?:\\s-(?:\\s|$)|<<).*{PROTECTED}",
+      "note": "code from stdin or a heredoc"
+    },
+    {
+      "group": "self-protect",
+      "pattern": "\\b(?:powershell|pwsh)(?:\\.exe)?\\b.*{PROTECTED}",
+      "note": "PowerShell inline scripts that touch the guardrails"
+    }
+  ],
+  "ask": [
+    {
+      "group": "deploy",
+      "pattern": "\\brender\\s+deploy\\b"
+    },
+    {
+      "group": "deploy",
+      "pattern": "\\bfly(ctl)?\\s+deploy\\b"
+    },
+    {
+      "group": "deploy",
+      "pattern": "\\bvercel\\b.*--prod\\b"
+    },
+    {
+      "group": "deploy",
+      "pattern": "\\bnpm\\s+publish\\b"
+    },
+    {
+      "group": "deploy",
+      "pattern": "{GIT_PUSH}.*(--force|\\s-f\\b)",
+      "note": "force push"
+    },
+    {
+      "group": "deploy",
+      "pattern": "{GIT_PUSH}.*\\s(?:\\S+:)?(?:refs/heads/)?(main|master)(?:\\s|$)",
+      "note": "push to main"
+    },
+    {
+      "group": "deploy",
+      "pattern": "{GIT_PUSH}[^|]*\\s\\+\\S+",
+      "note": "force via +refspec"
+    },
+    {
+      "group": "deploy",
+      "pattern": "{GIT_PUSH}[^|]*\\s:\\S",
+      "note": "deletes a remote branch"
+    },
+    {
+      "group": "deploy",
+      "pattern": "{GIT_PUSH}[^|]*(--delete|--mirror|--all|--tags)\\b"
+    },
+    {
+      "group": "migration-prod",
+      "pattern": "\\bsupabase\\b.*\\bdb\\s+push\\b"
+    },
+    {
+      "group": "migration-prod",
+      "pattern": "\\bprisma\\s+migrate\\s+deploy\\b"
+    },
+    {
+      "group": "migration-prod",
+      "pattern": "\\balembic\\s+upgrade\\b"
+    },
+    {
+      "group": "migration-prod",
+      "pattern": "\\bflyway\\b.*\\bmigrate\\b"
+    },
+    {
+      "group": "permissions",
+      "pattern": "\\baws\\s+iam\\b"
+    },
+    {
+      "group": "permissions",
+      "pattern": "\\bgcloud\\b.*\\biam\\b"
+    },
+    {
+      "group": "permissions",
+      "pattern": "\\bgh\\b.*\\b(collaborator|permission)\\b"
+    },
+    {
+      "group": "permissions",
+      "pattern": "\\bchmod\\s+-R\\b"
+    },
+    {
+      "group": "permissions",
+      "pattern": "\\bchown\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bkubectl\\b.*\\bdelete\\b"
+    }
+  ]
+}

@@ -484,6 +484,10 @@ def main(argv=None):
     parser.add_argument("--repo")
     parser.add_argument("--hook", action="store_true")
     args = parser.parse_args(argv)
+    # Windows consoles and pipes often use a legacy code page (cp1252) that has no arrow or
+    # other symbols the messages use: replace what cannot be shown instead of crashing.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
 
     if args.hook:
         try:

@@ -1,0 +1,292 @@
+"""Scenario tests for the gate hook (stdlib unittest): command -> expected decision.
+
+Runs the hook as Claude Code does (JSON on stdin, decision on stdout), on Linux, macOS and
+Windows. Run: python -m unittest discover -s tests -v
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOOKS = os.path.join(HERE, "..", "claude", "hooks")
+GATE = os.path.join(HOOKS, "gate-guard.py")
+POLICY = os.path.join(HOOKS, "gate-policy.json")
+WINDOWS = os.name == "nt"
+
+
+def run_gate(command, tool="Bash", policy=None, raw=None):
+    args = [sys.executable, GATE] + (["--policy", policy] if policy else [])
+    stdin = raw if raw is not None else json.dumps({"tool_name": tool, "tool_input": {"command": command}})
+    result = subprocess.run(args, input=stdin, capture_output=True, text=True, timeout=30)
+    return result
+
+
+def decision(command, **kwargs):
+    result = run_gate(command, **kwargs)
+    assert result.returncode == 0, result.stderr
+    out = result.stdout.strip()
+    return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else "allow"
+
+
+# Commands that behave the same on every operating system.
+SCENARIOS = [
+    ('allow', 'ls -la'),
+    ('allow', 'npm test'),
+    ('allow', 'git push origin feature/x'),
+    ('ask', 'git push origin main'),
+    ('ask', 'git push --force origin x'),
+    ('ask', 'npm publish'),
+    ('ask', 'supabase db push'),
+    ('ask', 'chown me file'),
+    ('ask', 'aws iam attach-role-policy'),
+    ('deny', 'rm -rf /'),
+    ('deny', 'rm -rf ~'),
+    ('deny', 'psql -c "DROP TABLE users"'),
+    ('deny', 'mv .claude/hooks/py.sh /tmp/'),
+    ('deny', 'echo x > .claude/settings.json'),
+    ('deny', 'sed -i s/a/b/ .claude/hooks/gate-guard.py'),
+    ('allow', 'git push -u origin feature/x'),
+    ('allow', 'python3 .claude/skills/eval-harness/scripts/run_evals.py'),
+    ('allow', 'bash .claude/hooks/py.sh .claude/skills/eval-harness/scripts/run_evals.py'),
+    ('allow', 'cat .claude/settings.json'),
+    ('allow', 'python3 .claude/skills/spec-writing/scripts/validate_specs.py --spec specs/001-app-x.md'),
+    ('allow', 'bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py'),
+    ('allow', 'git commit -m "add login"'),
+    ('ask', 'git push'),
+    ('ask', 'git push origin'),
+    ('ask', 'git push origin HEAD'),
+    ('ask', 'git push origin --tags'),
+    ('ask', 'git -C . push origin main'),
+    ('ask', 'git push origin HEAD:main'),
+    ('ask', 'kubectl delete pod x'),
+    ('deny', 'rm -r -f /'),
+    ('deny', 'rm -rf ~/'),
+    ('deny', 'rm -rf "$HOME"'),
+    ('deny', 'rm -rf -- /'),
+    ('deny', 'rm --recursive --force /'),
+    ('deny', 'find / -name x -delete'),
+    ('deny', 'gh repo delete me/x --yes'),
+    ('deny', 'terraform destroy -auto-approve'),
+    ('deny', 'mv .claude .c2'),
+    ('deny', 'echo x >> .claude/settings.local.json'),
+    ('deny', 'tee .claude/settings.local.json'),
+    ('deny', 'git checkout HEAD~1 -- .claude/hooks/gate-guard.py'),
+    ('deny', 'python3 -c "open(\'.claude/settings.json\',\'w\')"'),
+    ('deny', 'python3 -c "import os; os.remove(\'.claude/hooks/gate-guard.py\')"'),
+    ('deny', 'rm -rf ~/*'),
+    ('deny', 'rm -rf "$HOME"/*'),
+    ('deny', 'rm -rf /usr'),
+    ('deny', 'find / -exec rm {} +'),
+    ('ask', 'git push origin $(git branch --show-current)'),
+    ('allow', 'git push origin feat/main-menu'),
+    ('allow', 'git checkout feat && cat .claude/settings.json'),
+    ('allow', 'node -e 1 && cat .claude/settings.json'),
+    ('allow', 'cp .claude/settings.json /tmp/bak'),
+    ('allow', 'cp -r .claude /tmp/backup'),
+    ('allow', 'python3 x.py --out .claude'),
+    ('allow', 'find /tmp/x -name "*.tmp" -delete'),
+    ('allow', 'rm -rf node_modules'),
+    ('allow', 'rm -rf ./build/'),
+    ('ask', "git push origin 'main'"),
+    ('ask', 'git push origin feat:"main"'),
+    ('ask', 'git push origin +feat:refs/heads/master'),
+    ('deny', 'cp x ./.claude/settings.json'),
+    ('deny', 'cp x "$PWD/.claude/settings.json"'),
+    ('deny', 'cp x .claude/settings.json 2>/dev/null'),
+    ('deny', 'cp -t .claude/hooks evil.py'),
+    ('deny', 'echo x >| .claude/settings.json'),
+    ('allow', 'npm test 2>&1 | tail -5'),
+    ('deny', "python3 - <<X\nimport os\nos.remove(\".claude/settings.json\")\nX"),
+    # Windows (cmd and PowerShell)
+    ('deny', 'Remove-Item -Recurse -Force C:\\'),
+    ('deny', 'Remove-Item C:\\Users -Recurse'),
+    ('deny', 'Remove-Item -Path "C:\\Program Files" -Recurse -Force'),
+    ('deny', 'Remove-Item -Recurse -Force $env:USERPROFILE'),
+    ('deny', 'Remove-Item -Recurse $HOME\\*'),
+    ('deny', 'rm -r -fo C:\\Windows'),
+    ('deny', 'rd /s /q C:\\'),
+    ('deny', 'rmdir /s /q D:\\'),
+    ('deny', 'del /s /q C:\\*'),
+    ('deny', 'format D: /q'),
+    ('deny', 'Format-Volume -DriveLetter D'),
+    ('deny', 'Get-Disk 1 | Clear-Disk -RemoveData'),
+    ('deny', 'vssadmin delete shadows /all /quiet'),
+    ('deny', 'Remove-Item .claude\\hooks\\gate-guard.py'),
+    ('deny', 'Set-Content .claude\\settings.json "{}"'),
+    ('deny', 'Move-Item .claude .c2'),
+    ('deny', 'Copy-Item evil.json -Destination .claude\\settings.json'),
+    ('deny', 'echo {} > .claude\\settings.local.json'),
+    ('deny', 'pwsh -c "Remove-Item .claude/hooks -Recurse"'),
+    ('allow', 'Remove-Item -Recurse -Force .\\build'),
+    ('allow', 'Remove-Item -Recurse node_modules'),
+    ('allow', 'rd /s /q dist'),
+    ('allow', 'Get-Content .claude\\settings.json'),
+    ('allow', 'Copy-Item .claude\\settings.json C:\\backup\\settings.json'),
+    ('allow', 'git log --format=%H -n 1'),
+    ('ask', 'git push origin main'),
+    # macOS and Linux disks
+    ('deny', 'diskutil eraseDisk APFS Empty disk2'),
+    ('deny', 'sudo diskutil eraseVolume JHFS+ x /Volumes/USB'),
+    ('deny', 'sudo rm -rf /'),
+    ('deny', 'mkfs.ext4 /dev/sdb1'),
+    ('deny', 'dd if=/dev/zero of=/dev/disk2 bs=1m'),
+    ('allow', 'diskutil list'),
+    ('allow', 'dd if=/dev/zero of=./blank.img bs=1m count=1'),
+    # Exchange gates are an opt-in preset now: off by default.
+    ('allow', 'node bot.js --live'),
+    ('allow', 'HL_ENV=mainnet node exec.js'),
+]
+
+TRADING = [
+    ('ask', 'node bot.js --live'),
+    ('ask', 'python bot.py place_order BTC'),
+    ('deny', 'HL_ENV=mainnet node exec.js'),
+    ('deny', 'node exec.js --mainnet --live'),
+    ('deny', 'export NET=mainnet && node bot.js --live'),
+    ('deny', 'rm -rf /'),
+    ('allow', 'npm test'),
+]
+
+
+class GateScenarios(unittest.TestCase):
+    def test_scenarios(self):
+        for expected, command in SCENARIOS:
+            with self.subTest(command=command):
+                self.assertEqual(decision(command), expected)
+
+    def test_powershell_tool_is_checked(self):
+        self.assertEqual(decision("Remove-Item -Recurse -Force C:\\", tool="PowerShell"), "deny")
+        self.assertEqual(decision("git push origin main", tool="PowerShell"), "ask")
+
+    def test_other_tools_are_ignored(self):
+        self.assertEqual(decision("rm -rf /", tool="Read"), "allow")
+
+    def test_reason_names_the_group(self):
+        out = run_gate("rm -rf /").stdout
+        self.assertIn("GATE [deletion]", out)
+
+    def test_pathological_input_is_fast(self):
+        # ReDoS guard: a long run of flag-like tokens must not hang the hook.
+        pad = "--a " * 400
+        for command in ("rm " + pad + "x", "Remove-Item " + pad + "x", "del " + " " * 2000 + "x"):
+            start = time.monotonic()
+            self.assertEqual(decision(command), "allow")
+            self.assertLess(time.monotonic() - start, 2.0, command[:20])
+
+
+class GatePolicy(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.policy = os.path.join(self.tmp, "gate-policy.json")
+        shutil.copytree(os.path.join(HOOKS, "policies"), os.path.join(self.tmp, "policies"))
+        with open(POLICY, encoding="utf-8") as handle:
+            self.data = json.load(handle)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def write(self, data=None, text=None):
+        with open(self.policy, "w", encoding="utf-8") as handle:
+            handle.write(text if text is not None else json.dumps(data))
+
+    def test_default_policy_has_no_presets(self):
+        self.assertEqual(self.data["presets"], [])
+
+    def test_trading_preset(self):
+        self.data["presets"] = ["trading"]
+        self.write(self.data)
+        for expected, command in TRADING:
+            with self.subTest(command=command):
+                self.assertEqual(decision(command, policy=self.policy), expected)
+
+    def assertFailsClosed(self):
+        result = run_gate("ls", policy=self.policy)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("GATE [policy]", out["permissionDecisionReason"])
+
+    def test_missing_policy_fails_closed(self):
+        self.assertFailsClosed()
+
+    def test_broken_json_fails_closed(self):
+        self.write(text="{not json")
+        self.assertFailsClosed()
+
+    def test_bad_regex_fails_closed(self):
+        self.data["ask"].append({"group": "x", "pattern": "("})
+        self.write(self.data)
+        self.assertFailsClosed()
+
+    def test_unknown_preset_fails_closed(self):
+        self.data["presets"] = ["nope"]
+        self.write(self.data)
+        self.assertFailsClosed()
+
+    def test_preset_name_cannot_escape(self):
+        self.data["presets"] = ["../../x"]
+        self.write(self.data)
+        self.assertFailsClosed()
+
+    def test_empty_deny_list_fails_closed(self):
+        self.data["deny"] = []
+        self.write(self.data)
+        self.assertFailsClosed()
+
+    def test_unreadable_input_fails_open(self):
+        result = run_gate(None, raw="not json")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, ""))
+
+
+class PythonFinder(unittest.TestCase):
+    """py.sh (macOS, Linux, Git Bash) and run-hook.cmd (Windows) must run the script with a
+    working Python, pass its exit code through, and fail closed when there is none."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.script = os.path.join(self.tmp, "exit3.py")
+        with open(self.script, "w", encoding="utf-8") as handle:
+            handle.write("import sys\nprint(sys.stdin.read().strip())\nsys.exit(3)\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def wrapper(self):
+        if WINDOWS:
+            return ["cmd", "/d", "/c", os.path.join(HOOKS, "run-hook.cmd")]
+        return [shutil.which("bash") or "/bin/bash", os.path.join(HOOKS, "py.sh")]
+
+    def test_runs_script_and_passes_exit_code(self):
+        result = subprocess.run(self.wrapper() + [self.script], input="hello",
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual(result.stdout.strip(), "hello")
+
+    @unittest.skipIf(WINDOWS, "the polyglot's Unix half")
+    def test_polyglot_runs_on_unix(self):
+        result = subprocess.run(["bash", os.path.join(HOOKS, "run-hook.cmd"), self.script],
+                                input="hi", capture_output=True, text=True, timeout=60)
+        self.assertEqual((result.returncode, result.stdout.strip()), (3, "hi"), result.stderr)
+
+    def test_no_python_fails_closed(self):
+        env = dict(os.environ, PY_SH_ON_MISSING="2")
+        empty = os.path.join(self.tmp, "empty")
+        os.mkdir(empty)
+        env["PATH"] = empty
+        cmd = self.wrapper()
+        if WINDOWS:
+            cmd[0] = os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe")
+        result = subprocess.run(cmd + [self.script], input="", capture_output=True,
+                                text=True, timeout=60, env=env)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("no working Python 3.8+", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
