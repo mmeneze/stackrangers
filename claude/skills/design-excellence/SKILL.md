@@ -2,7 +2,7 @@
 name: design-excellence
 description: >
   Raises the visual and usability standard of any interface (web, mobile, TUI). Use whenever
-  you create or change UI, even without an explicit request. The design-reviewer audits
+  you create or change UI, even without an explicit request. The ranger-design-reviewer audits
   adherence to this skill before readiness.
 ---
 
@@ -40,4 +40,4 @@ Full keyboard navigation; labels on inputs; `alt` on images; AA contrast; **visi
 - **Empty state without guidance**: a blank screen that does not say what to do.
 - **Error without a next step**: a message that does not say how to fix it.
 
-The `design-reviewer` subagent audits each item above when the diff touches the interface.
+The `ranger-design-reviewer` subagent audits each item above when the diff touches the interface.

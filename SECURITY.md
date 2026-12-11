@@ -15,12 +15,15 @@ Bash and PowerShell command in the projects that install it.
   interpreter for the hook. They must keep failing **closed** (exit 2 for the gate hook) when
   no working Python 3 is found, pass the hook's exit code through, and never run a program
   from the current folder.
-- **`claude/settings.json`** defines the permission allowlist that runs without prompts.
+- **`claude/settings.json`** (copy mode) defines the permission allowlist that runs without
+  prompts; **`claude/hooks/hooks.json`** wires the same gate into the plugin, where it also
+  checks file edits against the guardrails.
 - **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
 
 The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
-patterns, and lets a command through on unreadable hook input so a broken harness cannot
-lock the session. Keep running untrusted work in an isolated environment.
+patterns. It fails closed: unreadable hook input, a broken policy or an error in the hook
+deny the call instead of letting it through. Keep running untrusted work in an isolated
+environment.
 
 ## Reporting a vulnerability
 

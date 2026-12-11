@@ -32,7 +32,7 @@ For a trivial change, skip this skill.
 
 ## Checkable acceptance criteria (required)
 Each acceptance criterion is a checklist item that describes the **observable behavior** and
-keeps the **command/objective check** that proves it; `/skr:build` derives the goal (stop
+keeps the **command/objective check** that proves it; `/ranger-build` derives the goal (stop
 condition) from these:
 
 ```
@@ -58,7 +58,7 @@ The specs tell the history of changes; the **behavior map** says what the produc
   observable effect (refactor, tooling, docs) sets `no_behavior_change: true` and lists no
   items; never invent behavior to fill the section.
 - **Creating a capability:** the first Added item of a capability creates its file.
-- **Consolidation** happens in `/skr:build`, in the same PR as the code and before readiness;
+- **Consolidation** happens in `/ranger-build`, in the same PR as the code and before readiness;
   the map never waits for "later".
 
 ## Validator
@@ -66,7 +66,7 @@ The specs tell the history of changes; the **behavior map** says what the produc
 `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py`) checks the
 frontmatter, the file name, the criteria format, the Behavior change section and its links to
 `docs/behavior/`, and the `specs/INDEX.md` row. It runs in readiness, in the Stop hook (warns
-only) and in `/skr:daily-check`. It checks structure, not truth: it does not replace the
+only) and in `/ranger-daily-check`. It checks structure, not truth: it does not replace the
 reviewers or the tests behind each criterion.
 
 ## Resuming across sessions (long-running harness)
@@ -138,11 +138,11 @@ The keys keep their original names for compatibility with existing products' che
 ### `specs/INDEX.md` (keep it up to date)
 Create `specs/INDEX.md` if it does not exist yet: a table with exactly these columns,
 `id | repo | theme | phase | description | status | note`. When saving a new spec, add a
-row. `/skr:build` updates the row to `done` when it archives the spec (see the `/skr:build`
+row. `/ranger-build` updates the row to `done` when it archives the spec (see the `/ranger-build`
 command); this skill is only responsible for the initial row, `status: draft` or `approved`.
 
 > The previous convention (`specs/<YYYY-MM-DD>-<slug>.md`) still exists in older specs; do not
 > rename the history, this rule applies only to new specs from now on.
 
-Active specs live in `specs/`. When `/skr:build` finishes executing a spec (readiness GO), the
-file is moved to `specs/done/`; see the `/skr:build` command.
+Active specs live in `specs/`. When `/ranger-build` finishes executing a spec (readiness GO), the
+file is moved to `specs/done/`; see the `/ranger-build` command.

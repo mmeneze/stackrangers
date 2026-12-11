@@ -24,4 +24,4 @@ Record the decision in a short format:
 - **Blast radius** — how far the damage reaches in the worst case.
 - **Reversibility** — can it be undone? If not, it becomes a human gate.
 
-The `architect-reviewer` subagent validates this design before implementation.
+The `ranger-architect-reviewer` subagent validates this design before implementation.

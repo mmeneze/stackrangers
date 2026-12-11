@@ -1,9 +1,9 @@
 # CLAUDE.md — How the team operates
 
-> Template from **StackRangers**. Copy it to your repo's root as `CLAUDE.md` (the installer does
-> this when there is no `CLAUDE.md` yet) and fill in "What this project is". The team lives in
-> `.claude/`; its version is in `.claude/VERSION` and `.claude/CHANGELOG.md`.
-> Update it by running the installer again.
+> Template from **StackRangers**. `/ranger-setup` (or the installer) copies it to your repo's
+> root as `CLAUDE.md` when there is none yet; fill in "What this project is". The team comes
+> from the `ranger` plugin (update it with `/plugin update`) or from a copy in `.claude/`
+> (update it by running the installer again; its version is in `.claude/VERSION`).
 
 ## What this project is
 <describe the project in 2-3 lines: what it is, its goal, its main stack>
@@ -16,13 +16,13 @@ step in only at the gates (see below).
 **The inner loop (until green):**
 1. **Spec & Plan** — for a non-trivial change, draft a short design doc (skill `spec-writing`);
    if it affects structure or technology choices, record an ADR (skill `architecture-design`).
-   The `architect-reviewer` subagent validates the plan/ADR BEFORE implementing. Trivial changes
+   The `ranger-architect-reviewer` subagent validates the plan/ADR BEFORE implementing. Trivial changes
    skip this.
 2. **Implement** — write the change in the main session.
-3. **Verify** — run `test-runner`; in parallel, `code-reviewer` + `security-auditor`.
-   If the change touches AI behavior, also run `eval-runner`; if it touches **UI**, also run
-   `design-reviewer`. New error paths follow the `observability` skill (structured events,
-   nothing swallowed); `code-reviewer` checks it.
+3. **Verify** — run `ranger-test-runner`; in parallel, `ranger-code-reviewer` + `ranger-security-auditor`.
+   If the change touches AI behavior, also run `ranger-eval-runner`; if it touches **UI**, also run
+   `ranger-design-reviewer`. New error paths follow the `observability` skill (structured events,
+   nothing swallowed); `ranger-code-reviewer` checks it.
 4. **Fix & repeat** — on a failure, an eval regression or a BLOCKER, fix it and go back to step 3.
    A re-review covers only the delta, and only by the reviewer whose finding was fixed.
 5. **Consolidate behavior** — apply the spec's Behavior change section to the behavior map
@@ -31,9 +31,9 @@ step in only at the gates (see below).
    re-verifies) until 100%; it is the verifiable stop condition, not a one-pass report.
 7. **STOP at the gate** — the loop stops and prints the next command for the human to paste.
 
-Use `/skr:build <description>` to start this loop. For an **idea that has no spec yet**, start
-with `/skr:idea <description>`: it produces the PRD (skill `product-discovery`), the reviews and the
-spec queue, then stops; each spec in the queue later becomes a `/skr:build`. Use `/skr:repo-setup`
+Use `/ranger-build <description>` to start this loop. For an **idea that has no spec yet**, start
+with `/ranger-idea <description>`: it produces the PRD (skill `product-discovery`), the reviews and the
+spec queue, then stops; each spec in the queue later becomes a `/ranger-build`. Use `/ranger-repo-setup`
 to standardize a new repository or audit existing ones against the ecosystem standard.
 
 ## AI cost
@@ -41,31 +41,31 @@ AI cost (tokens, inference) is a first-class variable cost. An AI feature with n
 (budget per call or per eval case) is a BLOCKER.
 
 ### Native loops (/goal, /loop, worktrees)
-- **Native verifier**: in step 0, `/skr:build` prints the stop condition as a verifiable goal.
+- **Native verifier**: in step 0, `/ranger-build` prints the stop condition as a verifiable goal.
   Paste that exact line as `/goal <condition>` so a fast model judges, every turn, whether the
   condition was met. Headless: `claude -p "/goal <condition>"`.
 - **Routines with `/loop`**: recurring tasks run on a time interval, e.g.
-  `/loop 24h /skr:daily-check`. On a usage-capped plan, run the routine by hand once a day.
-- **Parallelism**: independent features can run in separate **git worktrees**, one `/skr:build`
+  `/loop 24h /ranger-daily-check`. On a usage-capped plan, run the routine by hand once a day.
+- **Parallelism**: independent features can run in separate **git worktrees**, one `/ranger-build`
   per worktree; **never** two sessions in the same directory.
 - **Continuous improvement**: every repeated correction becomes a durable instruction through
-  `/skr:retro`: lesson → CLAUDE.md (one imperative line), skill, hook or eval. CLAUDE.md stays lean
+  `/ranger-retro`: lesson → CLAUDE.md (one imperative line), skill, hook or eval. CLAUDE.md stays lean
   (long lessons become skills); team-wide lessons go upstream to StackRangers as a PR citing the retro.
 
 ### Cadence and budget (usage-capped plan)
 On a capped plan (e.g. Pro) the cost is not money per token, it is **quota** (5h windows plus
 a weekly limit). Rules to stay within it without losing the method:
-- **One `/skr:build` per usage window**; no parallel worktrees while the plan is capped.
+- **One `/ranger-build` per usage window**; no parallel worktrees while the plan is capped.
 - **Every goal has a turn ceiling** ("or stop after 20 turns").
-- **Reviewers** (`code-reviewer`, `security-auditor`, `design-reviewer`) run **once** over the
+- **Reviewers** (`ranger-code-reviewer`, `ranger-security-auditor`, `ranger-design-reviewer`) run **once** over the
   accumulated diff when tests are green, not after every micro-fix. Exception: new auth/payment
-  code calls `security-auditor` right away.
-- **`test-runner` and `eval-runner` are cheap** (they run commands): use them freely.
+  code calls `ranger-security-auditor` right away.
+- **`ranger-test-runner` and `ranger-eval-runner` are cheap** (they run commands): use them freely.
 - **Ran out of window mid-loop? Stop without worry**: the spec keeps the state (Log +
   checkboxes); the next session resumes from the first unchecked criterion.
-- **`/skr:daily-check`**: by hand, once a day. Scheduled `/loop` and parallelism: once there is revenue.
+- **`/ranger-daily-check`**: by hand, once a day. Scheduled `/loop` and parallelism: once there is revenue.
 - **When moving to a bigger plan**: re-pin `model: opus` on the critical reviewers
-  (`architect-reviewer`, `security-auditor`) and turn on `/loop`. These are
+  (`ranger-architect-reviewer`, `ranger-security-auditor`) and turn on `/loop`. These are
   one-line changes.
 
 ## Specs: where they live and their lifecycle
@@ -73,8 +73,8 @@ a weekly limit). Rules to stay within it without losing the method:
   creates the folder on first run. One spec per file: `specs/<id>-<repo>-<short-description>.md`
   (see the skill for the full rule, including one file per phase), with frontmatter
   `status: draft | approved | done`. `specs/INDEX.md` lists every spec.
-- Lifecycle: `draft` → `approved` (after `architect-reviewer`) → **`done`**. When a spec's
-  execution finishes (readiness GO), `/skr:build` **moves the file to `specs/done/`** (created if
+- Lifecycle: `draft` → `approved` (after `ranger-architect-reviewer`) → **`done`**. When a spec's
+  execution finishes (readiness GO), `/ranger-build` **moves the file to `specs/done/`** (created if
   missing) and updates its row in `specs/INDEX.md`.
 - Architecture ADRs live in `docs/adr/` (skill `architecture-design`).
 - **Behavior map:** `docs/behavior/<capability>.md` says what the product does **today**, one
@@ -91,7 +91,7 @@ a weekly limit). Rules to stay within it without losing the method:
 ## Why there is no "Dev agent" or "Architecture agent"
 Building is the main session's job: that is where the loop's context lives. Architecture and
 planning are METHODOLOGY: they are skills (`spec-writing`, `architecture-design`) that the main
-session applies, plus a single verification subagent (`architect-reviewer`).
+session applies, plus a single verification subagent (`ranger-architect-reviewer`).
 Subagents only verify, audit and research; they never build.
 
 ## Gate policy (layered approval, non-negotiable)
@@ -105,7 +105,7 @@ terminal), not the **whether**. Three layers:
   the container is the isolation). Run `/fewer-permission-prompts` from time to time so the
   allowlist learns from real use.
 - **Layer 2 — decisions: a question in the chat.** Ambiguous architecture (an
-  `architect-reviewer` BLOCKER with more than one defensible way out), scope or policy become a
+  `ranger-architect-reviewer` BLOCKER with more than one defensible way out), scope or policy become a
   **question to the human in the chat**; the loop does not decide them.
 - **Layer 3 — gates: one-tap approval, the agent runs it.** Deploy, production migration,
   moving money and permission changes go through: **final report → explicit
@@ -132,11 +132,11 @@ terminal), not the **whether**. Three layers:
 - **Separation of duties**: the main session builds; subagents only verify.
 - **Eval-driven for AI**: versioned evals are the behavior's test suite; a regression blocks merge.
 - **Failures leave a trace**: every error path either recovers with a structured event or
-  re-throws with context (`observability` skill); `/skr:instrument` audits an existing project.
+  re-throws with context (`observability` skill); `/ranger-instrument` audits an existing project.
 - **Design is a requirement, not decoration**: interfaces go through `design-excellence` and
-  `design-reviewer` the way code goes through `code-reviewer`.
+  `ranger-design-reviewer` the way code goes through `ranger-code-reviewer`.
 - **Standardization is verifiable**: a new repository is born audited, and the standard is
-  re-checked with `/skr:repo-setup audit`, not from memory.
+  re-checked with `/ranger-repo-setup audit`, not from memory.
 
 ## How the team is loaded
 The team lives in `.claude/` (installed from StackRangers). When a session opens in this repo,

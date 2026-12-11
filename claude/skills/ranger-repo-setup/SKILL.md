@@ -1,27 +1,29 @@
 ---
+name: ranger-repo-setup
 description: Standardizes a new repository or audits existing ones against the ecosystem standard.
 argument-hint: <new <name> | audit [repo…]>
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task
+disable-model-invocation: true
 ---
 
 You will run **repo setup**: it applies or audits the ecosystem's repository standard
-(`repo-standards` skill), using the `repo-auditor` subagent for verification. With no
+(`repo-standards` skill), using the `ranger-repo-auditor` subagent for verification. With no
 argument, assume `audit` mode on the current repo.
 
 ## `audit [repo…]` mode (default when there is no argument)
-1. Run the `repo-auditor` subagent on each target repo.
+1. Run the `ranger-repo-auditor` subagent on each target repo.
 2. Consolidate into a prioritized **P0/P1/P2** report, one line per item with its source repo.
 3. **STOP and present the report.** Do not fix anything without approval: this mode is
-   diagnostic, like `/skr:daily-check`.
+   diagnostic, like `/ranger-daily-check`.
 4. Ask which items to apply; once approved, move on to the **Apply phase** below.
 
 ## `new <name>` mode
 1. Apply the `repo-standards` skill to generate the initial content (`CLAUDE.md` from the
    template, `.gitignore`, CI, `CODEOWNERS`, PR/issue templates, `README.md`, `docs/adr/`,
    `specs/`).
-2. Run the `architect-reviewer` subagent on the repo plan (stack, structure); a BLOCKER goes
+2. Run the `ranger-architect-reviewer` subagent on the repo plan (stack, structure); a BLOCKER goes
    back to step 1.
-3. Run the `repo-auditor` subagent on the result and iterate until there are zero P0 items.
+3. Run the `ranger-repo-auditor` subagent on the result and iterate until there are zero P0 items.
 4. **STOP at the gate:** present what will be created/changed and what needs human action.
 
 ## Apply phase (shared by both modes)
@@ -32,7 +34,7 @@ argument, assume `audit` mode on the current repo.
   with the report up front and explicit approval per action.
 - **Deleting anything stays `deny`.** This command never removes a repository, a protected
   branch or a file outside the standard's scope.
-- At the end, run `repo-auditor` again and print the verdict. Do not declare "standardized"
+- At the end, run `ranger-repo-auditor` again and print the verdict. Do not declare "standardized"
   without a green second pass.
 
 ## Batch apply

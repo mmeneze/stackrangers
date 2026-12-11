@@ -33,7 +33,8 @@ jobs:
           pip install --quiet pyyaml
           python - <<'PY'
           import glob, json, yaml
-          for f in ['claude/settings.json', 'claude/hooks/gate-policy.json',
+          for f in ['claude/settings.json', 'claude/hooks/gate-policy.json', 'claude/hooks/hooks.json',
+                    'claude/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json',
                     'claude/skills/eval-harness/resources/example-task.json',
                     *glob.glob('claude/hooks/policies/*.json')]:
               json.load(open(f, encoding='utf-8'))
@@ -47,6 +48,12 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Spec validator on this repository
         run: python claude/skills/spec-writing/scripts/validate_specs.py --root .
+      - name: Plugin and marketplace manifests
+        if: runner.os == 'Linux'
+        run: |
+          npm install --global --silent @anthropic-ai/claude-code
+          claude plugin validate ./claude
+          claude plugin validate .
 
   # Single required status for branch protection: green only when every OS is green.
   checks:
