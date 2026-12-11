@@ -3,6 +3,16 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.1.1 — fixes from the Windows smoke test
+- `install.py` downloaded into a project used a stray `claude/` folder of a parent folder as the
+  payload and stopped ("older than 2.1.0"). It now uses a local payload only when it runs from
+  `scripts/` of a StackRangers checkout, and `--ref` always clones.
+- Kiro hook: the command is written for the system it is installed on. On Windows it is
+  `.\.kiro\hooks\stackrangers\run-hook.cmd ...`, which runs in cmd and PowerShell (the old
+  `./...` form failed in cmd). A team on both systems keeps that file out of git and runs the
+  installer on each machine; the installer says so.
+- Kiro block messages are plain ASCII (the Windows console garbled the dash).
+
 ## v2.1.0 — GitHub Copilot and Kiro
 Pilot release for teams that mix Claude Code, GitHub Copilot (VS Code) and Kiro, on macOS and
 Windows.

@@ -8,7 +8,7 @@ irreversible stops at a human gate that a deterministic hook enforces.
 /ranger-build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. v2.1.0.
+> Built by MnzAI Labs. v2.1.1.
 
 ---
 

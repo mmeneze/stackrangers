@@ -119,6 +119,9 @@ How the gate behaves there:
   that times out (30 s) lets the call through.
 - **Kiro** has no approval prompt from a hook: a non-zero exit blocks the call. So sensitive
   commands are blocked too, and the agent is told to show you the exact command for you to run.
+  Kiro runs the hook command in the system shell, so the installer writes it for the system it
+  runs on (`./...` on macOS/Linux, `.\...` on Windows). On a team with both, keep
+  `.kiro/hooks/stackrangers-gate.json` out of git and run the installer on each machine.
 - Copilot also runs the hooks in `.claude/settings.json`. If the project has the copied Claude
   team (`install.sh`), its hook only works in bash with Claude Code's variables, and on Windows
   Copilot would block every command. In a project that uses both, install StackRangers in
