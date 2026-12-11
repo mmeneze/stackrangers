@@ -33,6 +33,13 @@ File edits: the plugin cannot ship permission rules, so the hook also denies Edi
 guardrails themselves (the hooks folder, settings files, the installed plugins and this
 plugin's own folder). Every other edit passes.
 
+Other coding agents: `--agent copilot` (GitHub Copilot in VS Code and the Copilot CLI) and
+`--agent kiro` read the same policy. Their tool names differ, so a call is classified by its
+name when known and otherwise by the shape of its input (a "command" string is a shell call;
+a path or a patch is a file edit). Copilot gets the decision as JSON on stdout (it supports
+"ask"). Kiro has no "ask": a non-zero exit blocks the call and stderr goes to the agent, so
+both "ask" and "deny" block there, and the reason tells the agent to hand the command to you.
+
 This is a conservative starting point, not a complete security scanner.
 """
 
@@ -51,9 +58,26 @@ SHELL_TOOLS = {"Bash", "PowerShell"}
 FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 # Guardrail paths, as lower-case, forward-slash paths. Matched anywhere in the path, so they
-# cover the project's .claude/ folder and the user's ~/.claude/ folder alike.
+# cover the project's folders and the user's home folders alike (.claude, .github, .copilot,
+# .kiro).
 PROTECTED_PATH = re.compile(
-    r"(?:^|/)\.claude/(?:hooks(?:/|$)|plugins(?:/|$)|settings(?:\.local)?\.json$)")
+    r"(?:^|/)(?:\.claude/(?:hooks(?:/|$)|plugins(?:/|$)|settings(?:\.local)?\.json$)"
+    r"|\.github/hooks(?:/|$)|\.github/copilot/settings(?:\.local)?\.json$"
+    r"|\.copilot/(?:hooks(?:/|$)|settings\.json$)"
+    r"|\.kiro/hooks(?:/|$))")
+
+AGENTS = ("claude", "copilot", "kiro")
+# Tool names of other agents, lower-case. Unknown names fall back to the shape of the input.
+OTHER_SHELL_TOOLS = {"bash", "powershell", "shell", "run_in_terminal", "runinterminal",
+                     "execute_bash", "executebash", "execute_command", "run_command",
+                     "runcommand", "terminal", "execute"}
+OTHER_READ_ONLY_TOOLS = {"read", "view", "grep", "glob", "rg", "ls", "readfile", "read_file",
+                         "fsread", "fs_read", "listdirectory", "list_dir", "search",
+                         "web_fetch", "web_search", "webfetch", "websearch"}
+PATH_KEYS = ("file_path", "filePath", "notebook_path", "path", "target_file", "targetFile",
+             "file", "filename", "uri")
+PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$|^\*\*\* Move to: (.+?)\s*$",
+                        re.M)
 
 LISTS = ("deny", "deny_whole", "ask")
 
@@ -170,15 +194,19 @@ def _normalize(path, cwd):
     return os.path.normpath(path).replace("\\", "/").lower()
 
 
-def file_decision(tool_input, cwd):
-    """Returns ("deny", reason) when an Edit/Write targets a guardrail, else (None, None)."""
-    raw = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    if not isinstance(raw, str) or not raw:
-        return None, None
-    path = _normalize(raw, cwd)
+def file_decision(tool_input, cwd, paths=None):
+    """Returns ("deny", reason) when an edit targets a guardrail, else (None, None)."""
+    if paths is None:
+        raw = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
+        paths = [raw] if isinstance(raw, str) and raw else []
     roots = [os.environ.get("CLAUDE_PLUGIN_ROOT", "")]
-    hit = PROTECTED_PATH.search(path) or any(
-        r and (path + "/").startswith(_normalize(r, cwd).rstrip("/") + "/") for r in roots)
+    hit = False
+    for raw in paths:
+        path = _normalize(raw, cwd)
+        if PROTECTED_PATH.search(path) or any(
+                r and (path + "/").startswith(_normalize(r, cwd).rstrip("/") + "/") for r in roots):
+            hit = True
+            break
     if hit:
         return "deny", ("GATE [self-protect]: this file is part of the guardrails (gate hook, "
                         "settings or installed plugins). The agent does not change it; edit it "
@@ -186,14 +214,85 @@ def file_decision(tool_input, cwd):
     return None, None
 
 
+def _paths_in(value, found, depth=0):
+    """Collects file paths from another agent's tool input: path keys and patch headers."""
+    if depth > 4:
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in PATH_KEYS and isinstance(item, str) and item:
+                found.append(item[7:] if item.startswith("file://") else item)
+            else:
+                _paths_in(item, found, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            _paths_in(item, found, depth + 1)
+    elif isinstance(value, str) and "*** " in value:
+        for match in PATCH_FILE.finditer(value):
+            found.append(match.group(1) or match.group(2))
+
+
+def classify(data, agent):
+    """Returns (kind, command, paths, cwd): kind is "shell", "file" or None (not guarded)."""
+    cwd = data.get("cwd") or ""
+    if agent == "claude":
+        tool = data.get("tool_name")
+        tool_input = data.get("tool_input") or {}
+        if tool in FILE_TOOLS:
+            return "file", "", None, cwd
+        if tool in SHELL_TOOLS:
+            return "shell", tool_input.get("command", "") or "", None, cwd
+        return None, "", None, cwd
+    # Copilot sends toolName/toolArgs (toolArgs may be a JSON string); the PascalCase
+    # alias and Kiro send tool_name/tool_input.
+    tool = data.get("tool_name") or data.get("toolName") or ""
+    tool_input = data.get("tool_input", data.get("toolArgs"))
+    if isinstance(tool_input, str):
+        try:
+            tool_input = json.loads(tool_input)
+        except ValueError:
+            tool_input = {"command": tool_input} if tool.lower() in OTHER_SHELL_TOOLS else {}
+    if not isinstance(tool_input, dict):
+        tool_input = {}
+    name = tool.lower()
+    if name in {t.lower() for t in SHELL_TOOLS} or name in OTHER_SHELL_TOOLS:
+        command = tool_input.get("command") or tool_input.get("cmd") or ""
+        return "shell", command if isinstance(command, str) else "", None, cwd
+    if name in OTHER_READ_ONLY_TOOLS or name in {"read", "grep", "glob"}:
+        return None, "", None, cwd
+    paths = []
+    _paths_in(tool_input, paths)
+    if paths:
+        return "file", "", paths, cwd
+    command = tool_input.get("command")
+    if isinstance(command, str) and command:
+        return "shell", command, None, cwd
+    return None, "", None, cwd
+
+
+AGENT = "claude"
+
+
 def _emit(decision, reason):
-    print(json.dumps({
+    if AGENT == "kiro":
+        # Kiro has no "ask": a non-zero exit blocks the call and stderr reaches the agent.
+        if decision == "ask":
+            reason = reason.replace(" Approve to run it, or deny.", "") + (
+                " This agent cannot ask for approval from a hook, so the call is blocked: show "
+                "the user the exact command and let them run it.")
+        sys.stderr.write(reason + "\n")
+        raise SystemExit(2)
+    payload = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": decision,
             "permissionDecisionReason": reason,
         }
-    }))
+    }
+    if AGENT == "copilot":
+        payload["permissionDecision"] = decision
+        payload["permissionDecisionReason"] = reason
+    print(json.dumps(payload))
 
 
 def _reason(decision, group):
@@ -213,9 +312,22 @@ def _reason(decision, group):
 
 
 def main(argv):
+    global AGENT
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     policy_path = DEFAULT_POLICY
-    if len(argv) == 2 and argv[0] == "--policy":
-        policy_path = argv[1]
+    args = list(argv)
+    while args:
+        flag = args.pop(0)
+        if flag == "--policy" and args:
+            policy_path = args.pop(0)
+        elif flag == "--agent" and args and args[0] in AGENTS:
+            AGENT = args.pop(0)
+        else:
+            _emit("deny", f"GATE [policy]: unknown gate option {flag!r}. Nothing runs until "
+                          f"the hook command is fixed by hand.")
+            return 0
 
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
@@ -228,25 +340,28 @@ def main(argv):
                       f"Nothing runs until the hook receives valid JSON.")
         return 0
 
-    tool = data.get("tool_name")
-    if tool in FILE_TOOLS:
+    try:
+        kind, command, paths, cwd = classify(data, AGENT)
+    except Exception as exc:  # fail closed
+        _emit("deny", f"GATE [input]: the gate could not read this tool call ({exc}).")
+        return 0
+    if kind == "file":
         try:
-            decision, reason = file_decision(data.get("tool_input") or {}, data.get("cwd") or "")
+            decision, reason = file_decision(data.get("tool_input") or {}, cwd, paths)
         except Exception as exc:  # fail closed
             decision, reason = "deny", f"GATE [policy]: the gate could not check this edit ({exc})."
         if decision:
             _emit(decision, reason)
         return 0
-    if tool not in SHELL_TOOLS:
+    if kind != "shell":
         return 0
-    command = (data.get("tool_input") or {}).get("command", "") or ""
 
     try:
         policy = load_policy(policy_path)
         decision, group = decide(command, policy)
     except Exception as exc:  # fail closed: a broken gate must not let commands through
         _emit("deny", f"GATE [policy]: the gate could not check this command ({exc}). "
-                      f"Nothing runs until .claude/hooks/gate-policy.json is fixed by hand.")
+                      f"Nothing runs until gate-policy.json (next to the gate hook) is fixed by hand.")
         return 0
     if decision:
         _emit(decision, _reason(decision, group))

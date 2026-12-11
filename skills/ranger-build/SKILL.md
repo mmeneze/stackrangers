@@ -33,6 +33,11 @@ loop runs on self-discipline, as described below. In headless mode, the equivale
 check (tests, readiness) and leave its output visible before declaring yourself done. Never
 claim a criterion passed without the evidence of its execution in the transcript.
 
+**Reviewers in other coding agents**: each `ranger-*` reviewer below is a subagent. If your tool
+has no subagent with that name, start a general-purpose subagent with the instructions in
+`reviewers/<name>.md` next to this skill (or, with no subagents at all, do that review yourself
+in a separate pass), and hand it the diff as a file (`git diff > <tmp>/review.diff`), not pasted.
+
 ## Loop
 1. **Spec & Plan** — use the Plan/Explore subagent to gather context. Read the behavior map
    files (`docs/behavior/<capability>.md`) of the capabilities the change touches. For a

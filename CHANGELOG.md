@@ -3,6 +3,33 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.1.0 — GitHub Copilot and Kiro
+Pilot release for teams that mix Claude Code, GitHub Copilot (VS Code) and Kiro, on macOS and
+Windows.
+
+- **New installer for other agents**: `python install.py --target copilot|kiro` (stdlib Python,
+  runs the same on macOS, Linux and Windows). Copilot gets the skills in `.github/skills/`, the
+  reviewers as custom agents in `.github/agents/*.agent.md` and the gate in
+  `.github/hooks/stackrangers.json` (a `bash` command for macOS/Linux and a `powershell` one for
+  Windows). Kiro gets `.kiro/skills/` and a `PreToolUse` hook in
+  `.kiro/hooks/stackrangers-gate.json`. Both get `AGENTS.md` from the template when the project
+  has none. Paths inside the skills point at the right folders.
+- **The gate speaks Copilot and Kiro**: `gate-guard.py --agent copilot|kiro` reads each agent's
+  hook input (Copilot's `toolName`/`toolArgs`, the `PreToolUse` alias, Kiro's `tool_name`), knows
+  their shell and edit tools (`bash`, `powershell`, `run_in_terminal`, `executeBash`, `create`,
+  `apply_patch`, `fsWrite`...) and falls back to the shape of the input for tools it does not
+  know. Copilot gets the decision as JSON and keeps "ask". Kiro has no "ask" from a hook, so
+  "ask" blocks there too (exit 2), with a reason that tells the agent to hand you the command.
+- **Self-protection covers the new homes**: `.github/hooks/`, `.github/copilot/settings*.json`,
+  `~/.copilot/hooks|settings.json` and `.kiro/hooks/`, for shell commands and file edits
+  (including paths inside an `apply_patch`).
+- **Portable reviewers**: `/ranger-build` says what to do when a `ranger-*` reviewer is not a
+  subagent of the tool in use: run a general subagent with `reviewers/<name>.md` (installed next
+  to the skill), and hand it the diff as a file.
+- The installer warns when `.claude/settings.json` holds the copied Claude gate: Copilot runs
+  those hooks too, and on Windows they would block every command. Use the Claude Code plugin in
+  projects that also use Copilot.
+
 ## v2.0.0 — Claude Code plugin and the `ranger` prefix
 **Breaking:** the commands and agents are renamed.
 
