@@ -5,16 +5,16 @@ plans, implements and tests it in a loop; read-only reviewers check every change
 irreversible stops at a human gate that a deterministic hook enforces.
 
 ```
-/skr:build add CSV export to the reports page
+/ranger-build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. Status: pre-release (v1.2.0).
+> Built by MnzAI Labs. v2.0.0.
 
 ---
 
 ## Why StackRangers
 
-- **One command builds the whole feature.** `/skr:build` writes a short spec with checkable
+- **One command builds the whole feature.** `/ranger-build` writes a short spec with checkable
   acceptance criteria, implements it, runs the tests and the reviewers, fixes what they find and
   stops only when a verifiable condition is met, or at a gate.
 - **Reviewers that only review.** Seven read-only subagents (architecture, security, code,
@@ -25,7 +25,7 @@ irreversible stops at a human gate that a deterministic hook enforces.
   catastrophic commands (`rm -rf /`, `Remove-Item -Recurse C:\`, `DROP TABLE`, disk wipes) are
   always denied. It fails closed if Python is missing or the policy is broken.
 - **Failures leave a trace.** The `observability` skill and the reviewers make every error path
-  emit a structured event; `/skr:instrument` audits an existing project.
+  emit a structured event; `/ranger-instrument` audits an existing project.
 - **Evals for AI features.** A stdlib-only eval runner with baselines: an AI behavior regression
   blocks the merge, like a failing test.
 - **Specs are memory.** A session can die midway; the next one resumes from the spec's progress
@@ -38,21 +38,31 @@ irreversible stops at a human gate that a deterministic hook enforces.
 
 ## Quick start
 
-Requirements: [Claude Code](https://code.claude.com), `git`, `bash` and Python 3.8+ (no pip
-packages). Tested on macOS, Linux and Windows (Git Bash).
+Requirements: [Claude Code](https://code.claude.com), `git` and Python 3.8+ (no pip
+packages). Tested on macOS, Linux and Windows.
 
-From your project's root:
+In Claude Code, install the plugin from this repository's marketplace:
+
+```
+/plugin install ranger --marketplace mmeneze/stackrangers
+```
+
+Then, in your project, run `/ranger-setup` once: it checks Python for the gate, creates
+`CLAUDE.md` from the template and shows the optional allowlist. Fill in "What this project is"
+and start:
+
+```
+/ranger-build <what you want to build>
+```
+
+Prefer a copy inside the project (pinned to a version, no plugin)? From your project's root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.sh | bash
 ```
 
-This copies the team into `.claude/` and creates `CLAUDE.md` from the template if you do not
-have one. Fill in its "What this project is" section, open Claude Code and run:
-
-```
-/skr:build <what you want to build>
-```
+This copies the team into `.claude/` and creates `CLAUDE.md` if you do not have one. Use one
+way or the other, not both: the gate would run twice.
 
 Read the [manual](docs/manual.md) for the full walkthrough.
 
@@ -62,24 +72,25 @@ Read the [manual](docs/manual.md) for the full walkthrough.
 
 | Command | What it does |
 |---|---|
-| `/skr:build <description>` | Builds a feature end to end: goal → spec & plan → implement → verify → fix & repeat → readiness → stop at the gate. |
-| `/skr:idea <description>` | Turns an idea into a lean PRD, an architecture review and a queue of specs ready for `/skr:build`. Implements nothing. |
-| `/skr:instrument [area]` | Audits error handling and logging and proposes a plan of log points. Changes nothing. |
-| `/skr:retro [scope]` | Turns a repeated correction or surprise into a durable instruction (CLAUDE.md line, skill, hook or eval). |
-| `/skr:daily-check` | Diagnosis-only maintenance: triage, dependency health, evals, with a P0/P1/P2 report. |
-| `/skr:repo-setup <new <name> \| audit [repo…]>` | Sets up a new repository to the standard, or audits existing ones. |
+| `/ranger-build <description>` | Builds a feature end to end: goal → spec & plan → implement → verify → fix & repeat → readiness → stop at the gate. |
+| `/ranger-idea <description>` | Turns an idea into a lean PRD, an architecture review and a queue of specs ready for `/ranger-build`. Implements nothing. |
+| `/ranger-instrument [area]` | Audits error handling and logging and proposes a plan of log points. Changes nothing. |
+| `/ranger-retro [scope]` | Turns a repeated correction or surprise into a durable instruction (CLAUDE.md line, skill, hook or eval). |
+| `/ranger-daily-check` | Diagnosis-only maintenance: triage, dependency health, evals, with a P0/P1/P2 report. |
+| `/ranger-repo-setup <new <name> \| audit [repo…]>` | Sets up a new repository to the standard, or audits existing ones. |
+| `/ranger-setup` | Sets StackRangers up in a project: Python check, `CLAUDE.md`, optional allowlist. |
 
 ## Agents (read-only)
 
 | Agent | Runs when | Returns |
 |---|---|---|
-| `architect-reviewer` | before a non-trivial change (plan/ADR) | `BLOCKER / WARN / OK` |
-| `security-auditor` | diffs touching auth, secrets, input, deps, network | `BLOCKER / WARN / OK` |
-| `code-reviewer` | every diff, before commit/readiness | `BLOCKER / WARN / OK` |
-| `design-reviewer` | diffs touching UI | `BLOCKER / WARN / OK` |
-| `test-runner` | after any code change | failures only + `SUMMARY` |
-| `eval-runner` | changes touching AI behavior | regressions only + `SUMMARY` |
-| `repo-auditor` | `/skr:repo-setup` | `BLOCKER / WARN / N/A / NOT VERIFIED / OK` |
+| `ranger-architect-reviewer` | before a non-trivial change (plan/ADR) | `BLOCKER / WARN / OK` |
+| `ranger-security-auditor` | diffs touching auth, secrets, input, deps, network | `BLOCKER / WARN / OK` |
+| `ranger-code-reviewer` | every diff, before commit/readiness | `BLOCKER / WARN / OK` |
+| `ranger-design-reviewer` | diffs touching UI | `BLOCKER / WARN / OK` |
+| `ranger-test-runner` | after any code change | failures only + `SUMMARY` |
+| `ranger-eval-runner` | changes touching AI behavior | regressions only + `SUMMARY` |
+| `ranger-repo-auditor` | `/ranger-repo-setup` | `BLOCKER / WARN / N/A / NOT VERIFIED / OK` |
 
 ## Skills
 
@@ -118,17 +129,19 @@ shipped none, at a higher token cost. v1.0.0 includes the changes made to cut th
 ## Repository layout
 
 ```
-claude/              # the payload: becomes your project's .claude/ (published to the dist branch)
-  agents/            # 7 read-only subagents
-  commands/skr/      # the /skr:* commands
-  skills/            # 9 skills
+.claude-plugin/marketplace.json      # the "stackrangers" marketplace, listing the plugin
+claude/              # the payload: the "ranger" plugin, or your project's .claude/ when copied
+  .claude-plugin/    # plugin.json
+  agents/            # 7 read-only subagents (ranger-*)
+  skills/            # 7 ranger-* commands + 9 methodology skills
+                     # (ranger-setup/resources/CLAUDE.template.md: the operating contract)
   hooks/             # gate-guard.py + gate-policy.json (patterns) + policies/ (presets)
                      # + py.sh and run-hook.cmd (Python finders, fail closed)
-  settings.json      # permission allowlist + hooks
-  CLAUDE.template.md # the operating contract your CLAUDE.md starts from
+                     # + hooks.json (plugin hooks)
+  settings.json      # copy mode: permission allowlist + hooks
   CHANGELOG.md, VERSION
 docs/manual.md       # user manual
-scripts/install.sh   # installer
+scripts/install.sh   # copy-mode installer
 tests/               # gate and spec validator tests (CI on Linux, macOS and Windows)
 .github/workflows/publish-dist.yml   # publishes claude/ to the dist branch
 ```

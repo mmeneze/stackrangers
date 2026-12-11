@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Layered gates: routine work (git/test/lint) runs without prompts through the allowlist. Sensitive gates (deploy, production migration, money/exchange, permissions) become a ONE-TAP prompt: approve and the agent runs it. Only the catastrophic (rm -rf of root, DROP/TRUNCATE, dropdb, project deletion) stays blocked (deny) for you to run by hand.'"
+            "command": "echo 'StackRangers gates: routine work runs without prompts. Sensitive commands (deploy, push to main, production migration, permissions) become a ONE-TAP prompt: approve and the agent runs it. The catastrophic (deleting a root, home or drive, disk wipes, DROP/TRUNCATE, dropdb, project deletion, changes to the guardrails) stays blocked (deny) for you to run by hand.'"
           }
         ]
       }

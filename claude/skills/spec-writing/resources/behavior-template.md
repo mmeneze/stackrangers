@@ -11,7 +11,7 @@ specs: [<id>]          # every spec that created or changed this capability
 > - Describe observable behavior, not implementation.
 > - MUST = required, MUST NOT = forbidden, MAY = optional.
 > - A B-n is never reused: a removed behavior leaves the file and its number stays vacant.
-> - Changed only in the same PR as the code, while `/skr:build` consolidates the spec's
+> - Changed only in the same PR as the code, while `/ranger-build` consolidates the spec's
 >   Behavior change section. `validate_specs.py` checks the links.
 
 ## Purpose

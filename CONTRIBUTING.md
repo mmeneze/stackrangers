@@ -15,7 +15,9 @@ Thanks for helping. A few rules keep the team coherent.
 ## Workflow
 1. Fork and branch from `main`.
 2. Edit under `claude/` (the payload), `docs/` or `scripts/`.
-3. Bump the version in `claude/VERSION` and add an entry to `claude/CHANGELOG.md`.
+3. Bump the version in `claude/VERSION`, `claude/.claude-plugin/plugin.json` and
+   `.claude-plugin/marketplace.json` (a test checks they match) and add an entry to
+   `claude/CHANGELOG.md`.
 4. Check locally:
    ```bash
    python3 -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py \
@@ -27,5 +29,5 @@ Thanks for helping. A few rules keep the team coherent.
 5. Open a PR. When it merges, `publish-dist` republishes the `dist` branch.
 
 ## Lessons from your projects
-`/skr:retro` can turn a lesson into a team change. If it is useful beyond your project, open a
+`/ranger-retro` can turn a lesson into a team change. If it is useful beyond your project, open a
 PR here citing the situation that produced it.

@@ -1,0 +1,26 @@
+{
+  "name": "stackrangers",
+  "owner": {
+    "name": "MnzAI Labs"
+  },
+  "metadata": {
+    "description": "StackRangers: spec tools tell your agent what to build; StackRangers checks what it built."
+  },
+  "plugins": [
+    {
+      "name": "ranger",
+      "source": "./claude",
+      "description": "An agentic engineering team for coding agents: one command builds the feature, read-only reviewers check it, deterministic gates guard anything irreversible.",
+      "version": "2.0.0",
+      "homepage": "https://github.com/mmeneze/stackrangers",
+      "license": "Apache-2.0",
+      "keywords": [
+        "code-review",
+        "guardrails",
+        "spec-driven-development",
+        "llm-evals",
+        "agentic-coding"
+      ]
+    }
+  ]
+}

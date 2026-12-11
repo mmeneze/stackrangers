@@ -20,10 +20,13 @@ POLICY = os.path.join(HOOKS, "gate-policy.json")
 WINDOWS = os.name == "nt"
 
 
-def run_gate(command, tool="Bash", policy=None, raw=None):
+def run_gate(command, tool="Bash", policy=None, raw=None, tool_input=None, cwd="/work/app", env=None):
     args = [sys.executable, GATE] + (["--policy", policy] if policy else [])
-    stdin = raw if raw is not None else json.dumps({"tool_name": tool, "tool_input": {"command": command}})
-    result = subprocess.run(args, input=stdin, capture_output=True, text=True, timeout=30)
+    payload = {"tool_name": tool, "cwd": cwd,
+               "tool_input": tool_input if tool_input is not None else {"command": command}}
+    stdin = raw if raw is not None else json.dumps(payload)
+    result = subprocess.run(args, input=stdin, capture_output=True, text=True, timeout=30,
+                            env=dict(os.environ, **(env or {})))
     return result
 
 
@@ -138,6 +141,13 @@ SCENARIOS = [
     ('deny', 'dd if=/dev/zero of=/dev/disk2 bs=1m'),
     ('allow', 'diskutil list'),
     ('allow', 'dd if=/dev/zero of=./blank.img bs=1m count=1'),
+    # The plugin: installed plugins and turning the plugin off
+    ('deny', 'rm -rf ~/.claude/plugins/cache/stackrangers'),
+    ('deny', 'echo x > ~/.claude/plugins/cache/stackrangers/ranger/2.0.0/hooks/gate-policy.json'),
+    ('deny', 'claude plugin disable ranger'),
+    ('deny', 'claude plugins uninstall ranger@stackrangers'),
+    ('allow', 'claude plugin list'),
+    ('allow', 'ls ~/.claude/plugins'),
     # Exchange gates are an opt-in preset now: off by default.
     ('allow', 'node bot.js --live'),
     ('allow', 'HL_ENV=mainnet node exec.js'),
@@ -178,6 +188,39 @@ class GateScenarios(unittest.TestCase):
             start = time.monotonic()
             self.assertEqual(decision(command), "allow")
             self.assertLess(time.monotonic() - start, 2.0, command[:20])
+
+
+class FileEdits(unittest.TestCase):
+    """Edit/Write on the guardrails is denied (the plugin cannot ship permission rules)."""
+
+    def edit(self, path, tool="Edit", cwd="/work/app", env=None):
+        key = "notebook_path" if tool == "NotebookEdit" else "file_path"
+        return decision(None, tool=tool, tool_input={key: path}, cwd=cwd, env=env)
+
+    def test_guardrails_are_denied(self):
+        for path in (".claude/settings.json", ".claude/settings.local.json",
+                     ".claude/hooks/gate-guard.py", ".claude/hooks/gate-policy.json",
+                     "/work/app/.claude/hooks/py.sh", "/home/me/.claude/settings.json",
+                     "/home/me/.claude/plugins/cache/stackrangers/ranger/2.0.0/hooks/hooks.json",
+                     "C:\\Users\\me\\.claude\\settings.json",
+                     "/work/app/.Claude/Settings.json"):
+            for tool in ("Edit", "Write", "MultiEdit"):
+                with self.subTest(path=path, tool=tool):
+                    self.assertEqual(self.edit(path, tool), "deny")
+
+    def test_plugin_root_is_denied(self):
+        env = {"CLAUDE_PLUGIN_ROOT": "/opt/plugins/ranger"}
+        self.assertEqual(self.edit("/opt/plugins/ranger/hooks/gate-policy.json", env=env), "deny")
+        self.assertEqual(self.edit("/opt/plugins/ranger-other/x.md", env=env), "allow")
+
+    def test_routine_edits_pass(self):
+        for path in ("src/app.py", "CLAUDE.md", ".claude/agents/mine.md", ".claude/skills/x/SKILL.md",
+                     "docs/settings.json", "/work/app/.claude/CLAUDE.template.md"):
+            with self.subTest(path=path):
+                self.assertEqual(self.edit(path, "Write"), "allow")
+
+    def test_notebook(self):
+        self.assertEqual(self.edit(".claude/hooks/x.ipynb", "NotebookEdit"), "deny")
 
 
 class GatePolicy(unittest.TestCase):

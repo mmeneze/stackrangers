@@ -9,18 +9,18 @@ description: >
 
 # Repository standard
 
-The standard is a list of verifiable items, each with a severity. The `repo-auditor` subagent
-audits a repo against this list (read-only); the `/skr:repo-setup` command applies the file
+The standard is a list of verifiable items, each with a severity. The `ranger-repo-auditor` subagent
+audits a repo against this list (read-only); the `/ranger-repo-setup` command applies the file
 fixes in the main session.
 
 ## P0 — blocks (the repo is not considered standardized)
-1. `CLAUDE.md` at the root, derived from `CLAUDE.template.md`, with the "What this project is"
+1. `CLAUDE.md` at the root, derived from the `ranger-setup` template (`CLAUDE.template.md`), with the "What this project is"
    section filled in (it cannot still hold the template placeholder).
 2. `.claude/` present **and on the team's current version**: compare `.claude/CHANGELOG.md`
    with the latest StackRangers release. An outdated version is P0 because it means outdated gates.
 3. `.gitignore` covering, at minimum: `.env`, `.env.*` (with `!.env.example`), credentials,
    build artifacts and `node_modules/`/`build/`/`dist/` depending on the stack.
-4. No committed secrets: run the available secret check (the `security-auditor` covers the
+4. No committed secrets: run the available secret check (the `ranger-security-auditor` covers the
    diff; here it is the whole repo).
 5. CI that runs lint + tests on PRs (`.github/workflows/`), if the repo has executable code.
 
@@ -47,7 +47,7 @@ fixes in the main session.
 For each item in FAIL, generate the minimal change that fixes it. Items that require a GitHub
 API call (permissions, branch protection, repo creation) **are not applied directly**: they fall
 in the `gate-guard`'s `permissions` group (`ask`), with the report up front and explicit
-approval per action. The `repo-auditor` only verifies; it never writes.
+approval per action. The `ranger-repo-auditor` only verifies; it never writes.
 
 ## Detecting how `.claude/` is installed
 The ecosystem can have more than one convention side by side (e.g. files committed directly,

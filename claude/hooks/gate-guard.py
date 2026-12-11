@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-gate-guard.py — PreToolUse hook (matcher: Bash|PowerShell) of StackRangers.
+gate-guard.py — PreToolUse hook of StackRangers (matcher: Bash|PowerShell, and in the plugin
+also Edit|Write|MultiEdit|NotebookEdit).
 
 DETERMINISTIC backstop for the gate policy (layered approval) in CLAUDE.md.
 When a shell command matches a pattern of the policy, the hook picks one of two levels:
@@ -28,6 +29,10 @@ Fails CLOSED: if the policy cannot be loaded or the hook itself breaks, every sh
 command is denied with the reason, instead of running unchecked. The one exception is
 unreadable hook input (not JSON), which only a broken harness sends.
 
+File edits: the plugin cannot ship permission rules, so the hook also denies Edit/Write on the
+guardrails themselves (the hooks folder, settings files, the installed plugins and this
+plugin's own folder). Every other edit passes.
+
 This is a conservative starting point, not a complete security scanner.
 """
 
@@ -42,6 +47,13 @@ DEFAULT_POLICY = os.path.join(HERE, "gate-policy.json")
 
 # Tools whose input is a shell command. Claude Code calls them Bash and PowerShell.
 SHELL_TOOLS = {"Bash", "PowerShell"}
+# Tools that write a file: their path is checked against the guardrails.
+FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+
+# Guardrail paths, as lower-case, forward-slash paths. Matched anywhere in the path, so they
+# cover the project's .claude/ folder and the user's ~/.claude/ folder alike.
+PROTECTED_PATH = re.compile(
+    r"(?:^|/)\.claude/(?:hooks(?:/|$)|plugins(?:/|$)|settings(?:\.local)?\.json$)")
 
 LISTS = ("deny", "deny_whole", "ask")
 
@@ -151,6 +163,27 @@ def decide(command, policy):
     return None, None
 
 
+def _normalize(path, cwd):
+    path = os.path.join(cwd, path) if cwd and not os.path.isabs(path) else path
+    return os.path.normpath(path).replace("\\", "/").lower()
+
+
+def file_decision(tool_input, cwd):
+    """Returns ("deny", reason) when an Edit/Write targets a guardrail, else (None, None)."""
+    raw = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
+    if not isinstance(raw, str) or not raw:
+        return None, None
+    path = _normalize(raw, cwd)
+    roots = [os.environ.get("CLAUDE_PLUGIN_ROOT", "")]
+    hit = PROTECTED_PATH.search(path) or any(
+        r and (path + "/").startswith(_normalize(r, cwd).rstrip("/") + "/") for r in roots)
+    if hit:
+        return "deny", ("GATE [self-protect]: this file is part of the guardrails (gate hook, "
+                        "settings or installed plugins). The agent does not change it; edit it "
+                        "yourself, by hand, if you mean to.")
+    return None, None
+
+
 def _emit(decision, reason):
     print(json.dumps({
         "hookSpecificOutput": {
@@ -186,7 +219,18 @@ def main(argv):
         # up. Claude Code always sends valid JSON; this only guards against a broken harness.
         return 0
 
-    if not isinstance(data, dict) or data.get("tool_name") not in SHELL_TOOLS:
+    if not isinstance(data, dict):
+        return 0
+    tool = data.get("tool_name")
+    if tool in FILE_TOOLS:
+        try:
+            decision, reason = file_decision(data.get("tool_input") or {}, data.get("cwd") or "")
+        except Exception as exc:  # fail closed
+            decision, reason = "deny", f"GATE [policy]: the gate could not check this edit ({exc})."
+        if decision:
+            _emit(decision, reason)
+        return 0
+    if tool not in SHELL_TOOLS:
         return 0
     command = (data.get("tool_input") or {}).get("command", "") or ""
 

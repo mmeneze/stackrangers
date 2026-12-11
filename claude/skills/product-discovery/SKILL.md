@@ -3,7 +3,7 @@ name: product-discovery
 description: >
   Turns a product/app IDEA, or a large feature that has no spec yet, into a lean PRD and a
   queue of executable specs. Use whenever an idea arrives without a spec, even without an
-  explicit request. The PRD is reviewed by architect-reviewer before it becomes work.
+  explicit request. The PRD is reviewed by ranger-architect-reviewer before it becomes work.
 ---
 
 # Product discovery (idea → PRD → spec queue)
@@ -42,7 +42,7 @@ executable today, without waiting for the others.
 
 ## Wrap-up
 When the PRD is done, point to the reviews:
-- **`architect-reviewer`** on the PRD: technical feasibility, stack, risks.
+- **`ranger-architect-reviewer`** on the PRD: technical feasibility, stack, risks.
 - Any extra PRD reviewer the project defines (e.g. a business reviewer).
 
-The `/skr:idea` command chains all of this automatically.
+The `/ranger-idea` command chains all of this automatically.

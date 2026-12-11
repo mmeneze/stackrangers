@@ -2,7 +2,7 @@
 name: retrospective
 description: |
   Short retrospective: captures lessons from the session/build and saves them as durable
-  instructions (CLAUDE.md, skill, hook or eval). Use at the end of every /skr:build, after an
+  instructions (CLAUDE.md, skill, hook or eval). Use at the end of every /ranger-build, after an
   incident, or when the human corrects the agent for the second time for the SAME reason,
   even without an explicit request.
 trigger: none
@@ -68,7 +68,7 @@ threshold).
 
 If the lesson belongs to the team (not to a product):
 1. Open a branch in your StackRangers fork: `lesson/<topic>`
-2. Save the lesson in the right destination (`claude/CLAUDE.template.md`, skill, hook, etc.)
+2. Save the lesson in the right destination (`claude/skills/ranger-setup/resources/CLAUDE.template.md`, skill, hook, etc.)
 3. Commit: `chore: team lesson — <summary of the lesson>`
 4. Push and open a PR citing the retro that produced it (cite the commit hash of the session
    that became the lesson)
@@ -76,7 +76,7 @@ If the lesson belongs to the team (not to a product):
 
 ---
 
-## Execution flow (comes from `/skr:retro`)
+## Execution flow (comes from `/ranger-retro`)
 
 1. Read the retro (recent conversation/build)
 2. List the lessons (steps 1-2 above)

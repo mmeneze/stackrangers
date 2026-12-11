@@ -28,7 +28,7 @@ Policy (non-negotiable):
   - kind=capability measures progress; a regression is reported but does not change the exit code.
   - A blown budget (budget.max_seconds) counts as a task FAILURE.
   - llm_judge: this runner does NOT call any API. It queues the case in
-    pending-judgement.json; the agent (eval-runner subagent) judges it, fills in "pass"
+    pending-judgement.json; the agent (ranger-eval-runner subagent) judges it, fills in "pass"
     on each entry and runs again with --judgements evals/results/pending-judgement.json.
 
 --update-baseline: promotes the current results to the baseline. AN ACTION THAT NEEDS HUMAN

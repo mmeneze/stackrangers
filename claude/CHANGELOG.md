@@ -3,6 +3,37 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.0.0 — Claude Code plugin and the `ranger` prefix
+**Breaking:** the commands and agents are renamed.
+
+- **Claude Code plugin**: the payload is now a plugin named `ranger`, listed in the repository's
+  own marketplace (`stackrangers`). Install with
+  `/plugin install ranger --marketplace mmeneze/stackrangers`. The plugin brings the skills,
+  the agents and the hooks (`hooks/hooks.json`, with `${CLAUDE_PLUGIN_ROOT}`). Copying with
+  `install.sh` still works.
+- **`ranger-` prefix, with a hyphen**: `/skr:build` → `/ranger-build`, and the same for `idea`,
+  `instrument`, `retro`, `daily-check` and `repo-setup`. The commands are now skills (the Agent
+  Skills format other coding agents read too), user-invoked only. The seven agents are
+  `ranger-architect-reviewer`, `ranger-code-reviewer`, `ranger-design-reviewer`,
+  `ranger-eval-runner`, `ranger-repo-auditor`, `ranger-security-auditor`, `ranger-test-runner`.
+- **New `/ranger-setup`**: checks Python for the gate, creates `CLAUDE.md` from the template
+  (now in `skills/ranger-setup/resources/`), warns when the plugin and a copied team are both
+  installed, and prints the optional allowlist (plugins cannot set permissions).
+- **Gate on file edits**: plugins cannot ship `permissions.deny`, so in the plugin the gate also
+  checks Edit, Write, MultiEdit and NotebookEdit and denies changes to the guardrails: any
+  `.claude/hooks/`, `.claude/settings.json`, `.claude/settings.local.json`, the installed
+  plugins (`~/.claude/plugins/`) and the plugin's own folder.
+- **Self-protection** in the shell also covers `~/.claude/plugins/` and denies
+  `claude plugin disable|uninstall`.
+- The installer removes the v1 leftovers (`.claude/commands/skr/`, the unprefixed agents) and
+  leaves the plugin manifest out of a copied team.
+- Tests check that the version matches in `VERSION`, `plugin.json` and `marketplace.json`, that
+  every hook points at a file that exists, and that skills stay under 20,000 characters.
+
+**Upgrading:** in Claude Code, install the plugin and run `/ranger-setup`; if you had copied the
+team before, remove the copy (`/ranger-setup` explains how) so the gate does not run twice. To
+stay on the copy instead, run the installer again: it removes the old `/skr:*` files.
+
 ## v1.2.0 — portable gate: policy as data, Windows and macOS
 - **Gate policy as data**: the patterns moved from `gate-guard.py` to
   `hooks/gate-policy.json` (`deny`, `deny_whole`, `ask`, shared macros). The engine fails

@@ -51,7 +51,7 @@ spec_version: 3
 ## Acceptance criteria
 > Each item is a **scenario plus the check that proves it**: "When <action or condition>, then
 > <observable result>" ("Given <context>," at the start is optional), followed by the command or
-> objective check. `/skr:build` derives the goal (stop condition) from here. Mark `[x]` only
+> objective check. `/ranger-build` derives the goal (stop condition) from here. Mark `[x]` only
 > with the evidence of the execution visible in the transcript.
 
 - [ ] AC-1: When <action or condition>, then <observable result> — check: `<command>`

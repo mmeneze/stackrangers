@@ -1,5 +1,5 @@
 ---
-name: architect-reviewer
+name: ranger-architect-reviewer
 description: >
   Read-only architecture reviewer. MUST BE USED on the plan/design doc/ADR BEFORE implementing
   any non-trivial change. Validates the design against scale, cost, failure and reversibility

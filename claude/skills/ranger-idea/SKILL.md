@@ -1,13 +1,15 @@
 ---
-description: From idea to an executable plan — PRD, architecture review and a queue of specs ready for /skr:build.
+name: ranger-idea
+description: From idea to an executable plan — PRD, architecture review and a queue of specs ready for /ranger-build.
 argument-hint: <idea description>
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task
+disable-model-invocation: true
 ---
 
 You will turn this idea into an executable plan: **$ARGUMENTS**
 
 **This command does NOT implement anything**: it produces the PRD, the reviews and the spec
-queue, and stops. Implementation happens later, spec by spec, through `/skr:build`.
+queue, and stops. Implementation happens later, spec by spec, through `/ranger-build`.
 
 ## Steps
 
@@ -15,7 +17,7 @@ queue, and stops. Implementation happens later, spec by spec, through `/skr:buil
    value proposition, MVP cut, metrics and spec queue. Save the PRD to `specs/PRD-<slug>.md`.
    **If there are validation questions, STOP and ask the human** before moving on; do not make
    up the answers.
-2. **Architecture review** — run the `architect-reviewer` subagent on the PRD (stack,
+2. **Architecture review** — run the `ranger-architect-reviewer` subagent on the PRD (stack,
    feasibility, risks). **BLOCKER ⇒ go back to step 1**, adjust the PRD and review again.
 3. **Extra reviews (optional)** — if the project defines other PRD reviewers in
    `.claude/agents/` (e.g. a business or compliance reviewer), run them too. **BLOCKER ⇒ go
@@ -26,7 +28,7 @@ queue, and stops. Implementation happens later, spec by spec, through `/skr:buil
    - the PRD path and a one-screen summary;
    - each reviewer's verdict;
    - the ordered spec queue;
-   - the suggested next command: `/skr:build <first spec in the queue>`.
+   - the suggested next command: `/ranger-build <first spec in the queue>`.
 
 Do not implement code, do not create a feature branch, do not deploy: this command ends at
 the plan.

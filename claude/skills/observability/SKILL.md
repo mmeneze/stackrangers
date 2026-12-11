@@ -4,9 +4,9 @@ description: >
   Error handling and event logging conventions, so failures can be tracked in production.
   Use when a change adds or touches error paths, external calls (HTTP, DB, queues, LLM APIs),
   background jobs, request handlers or anything that can fail silently, when writing the
-  "Observability" section of a spec, and when /skr:instrument audits a project. Defines what an
+  "Observability" section of a spec, and when /ranger-instrument audits a project. Defines what an
   error event must contain, where to emit it, what never goes into it, and how to classify
-  errors. Applied by the main session; code-reviewer checks it.
+  errors. Applied by the main session; ranger-code-reviewer checks it.
 ---
 
 # Observability: errors you can track
@@ -79,7 +79,7 @@ from, and how someone would find a failure of this change in production (query, 
 alert). An acceptance criterion should prove at least one failure path emits its event, e.g.
 a test that forces the dependency to fail and asserts the event was written.
 
-## 6. Checklist (used by code-reviewer and /skr:instrument)
+## 6. Checklist (used by ranger-code-reviewer and /ranger-instrument)
 
 - [ ] Every new `catch`/`except`/error branch either recovers **with an event** or re-throws with context.
 - [ ] External calls have a timeout and log the final failure with dependency name and duration.

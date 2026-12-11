@@ -1,5 +1,5 @@
 ---
-name: security-auditor
+name: ranger-security-auditor
 description: >
   Read-only security auditor. MUST BE USED whenever a diff touches authentication,
   authorization, secret handling, user input, dependencies, or any network-exposed surface,

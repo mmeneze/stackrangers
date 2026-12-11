@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# StackRangers installer: copies the team payload (the `dist` branch or a release tag)
-# into the .claude/ folder of the current git repository.
+# StackRangers installer (copy mode): copies the team payload (the `dist` branch or a release
+# tag) into the .claude/ folder of the current git repository. In Claude Code, the plugin is the
+# simpler way: /plugin install ranger --marketplace mmeneze/stackrangers
 #
 # Usage (from inside your project):
 #   curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.sh | bash
@@ -73,11 +74,27 @@ main() {
     echo "              Re-apply your own patterns or presets there by hand if you had any."
   fi
 
+  # Plugin-only files stay out of the copy: a project's .claude/ is not a plugin.
+  rm -rf "$tmp/payload/.claude-plugin" "$tmp/payload/hooks/hooks.json"
+
+  # v1 (skr) leftovers: the commands became ranger-* skills and the agents got a ranger- prefix.
+  # Remove the old team files so the old and new names do not both show up.
+  if [ -d .claude/commands/skr ]; then
+    rm -rf .claude/commands/skr
+    rmdir .claude/commands 2>/dev/null || true
+    echo "StackRangers: removed the old /skr:* commands (now /ranger-build, /ranger-idea, ...)."
+  fi
+  local old
+  for old in architect-reviewer code-reviewer design-reviewer eval-runner repo-auditor security-auditor test-runner; do
+    rm -f ".claude/agents/$old.md"
+  done
+  rm -f .claude/CLAUDE.template.md
+
   cp -R "$tmp/payload/." .claude/
   chmod +x .claude/hooks/py.sh .claude/hooks/gate-guard.py .claude/hooks/run-hook.cmd 2>/dev/null || true
 
   if [ ! -f CLAUDE.md ]; then
-    cp .claude/CLAUDE.template.md CLAUDE.md
+    cp .claude/skills/ranger-setup/resources/CLAUDE.template.md CLAUDE.md
     echo "StackRangers: created CLAUDE.md. Fill in the \"What this project is\" section."
   fi
 
@@ -88,7 +105,7 @@ main() {
   fi
 
   echo "StackRangers $(cat .claude/VERSION 2>/dev/null || echo '?') installed in $root/.claude/."
-  echo "Open Claude Code in this folder and try: /skr:build <what you want to build>"
+  echo "Open Claude Code in this folder and try: /ranger-build <what you want to build>"
 }
 
 main "$@"

@@ -6,7 +6,7 @@ your project. For a one-page overview, see the [README](../README.md).
 ## Contents
 1. [Concepts](#1-concepts)
 2. [Install](#2-install)
-3. [Your first feature with /skr:build](#3-your-first-feature-with-skrbuild)
+3. [Your first feature with /ranger-build](#3-your-first-feature-with-ranger-build)
 4. [Commands](#4-commands)
 5. [Agents](#5-agents)
 6. [Skills](#6-skills)
@@ -42,8 +42,27 @@ criterion.
 
 ## 2. Install
 
-Requirements: Claude Code, `git`, `bash`, Python 3.8+ (stdlib only). On Windows, use Git Bash
-or WSL; see [Troubleshooting](#14-troubleshooting) for the Microsoft Store Python shortcut.
+Requirements: Claude Code, `git`, Python 3.8+ (stdlib only). Works on macOS, Linux and Windows;
+see [Troubleshooting](#14-troubleshooting) for the Microsoft Store and Xcode Python shortcuts.
+
+### As a plugin (recommended)
+
+In Claude Code:
+
+```
+/plugin install ranger --marketplace mmeneze/stackrangers
+```
+
+(or `/plugin marketplace add mmeneze/stackrangers` and then `/plugin install ranger@stackrangers`).
+Then, inside your project, run `/ranger-setup` once. It checks that the gate can find Python,
+creates `CLAUDE.md` from the template when there is none, and prints the optional allowlist to
+add to `.claude/settings.json` (plugins cannot set permissions). Update with `/plugin update`.
+
+In the plugin, the gate also checks the agent's file edits (Edit, Write) and denies changes to
+the guardrails: `.claude/hooks/`, the settings files, the installed plugins and the plugin
+itself.
+
+### As a copy in the project
 
 From your project's root:
 
@@ -55,40 +74,41 @@ Or, from a clone of this repository:
 
 ```bash
 bash /path/to/stackrangers/scripts/install.sh            # installs the dist branch
-bash /path/to/stackrangers/scripts/install.sh --ref v1.1.0  # a specific release tag
+bash /path/to/stackrangers/scripts/install.sh --ref v2.0.0  # a specific release tag
 ```
 
 What the installer does:
 - copies the payload (the `dist` branch) into `.claude/`, keeping any other files you have there;
 - never overwrites a `.claude/settings.json` you wrote yourself: it saves the StackRangers
   version as `.claude/settings.stackrangers.json` and asks you to merge `permissions` and `hooks`;
-- creates `CLAUDE.md` from `.claude/CLAUDE.template.md` if you do not have one;
+- creates `CLAUDE.md` from the template if you do not have one;
+- removes the files of v1 (`.claude/commands/skr/`, the agents without the `ranger-` prefix);
 - warns you if no working Python is found (the gate hook would then block Bash).
 
 Then fill in the **"What this project is"** section of `CLAUDE.md`: two or three lines on what
 the project is, its goal and its stack. Commit `CLAUDE.md`. Whether you commit `.claude/` is up
 to you: committing it pins the version for everyone; gitignoring it and re-running the installer
-keeps the repository clean.
+keeps the repository clean. Use the plugin or the copy, not both: the gate would run twice.
 
-## 3. Your first feature with /skr:build
+## 3. Your first feature with /ranger-build
 
 ```
-/skr:build add a CSV export button to the reports page
+/ranger-build add a CSV export button to the reports page
 ```
 
 What happens:
 
 0. **Goal.** The agent prints the stop condition, e.g. *"All acceptance criteria in
-   `specs/004-app-csv-export.md` are checked; `npm test` exits 0; code-reviewer and
-   security-auditor have no BLOCKER; release-readiness returned GO; or stop after 30 turns."*
+   `specs/004-app-csv-export.md` are checked; `npm test` exits 0; ranger-code-reviewer and
+   ranger-security-auditor have no BLOCKER; release-readiness returned GO; or stop after 30 turns."*
    If your Claude Code supports `/goal`, paste that line as `/goal <condition>` so a fast model
    checks it after every turn.
 1. **Spec & Plan.** It writes the spec in `specs/` (and an ADR in `docs/adr/` if the change
-   affects architecture) and runs `architect-reviewer` on it. A BLOCKER sends it back to the plan.
+   affects architecture) and runs `ranger-architect-reviewer` on it. A BLOCKER sends it back to the plan.
 2. **Implement.** One acceptance criterion at a time: implement, run the criterion's check, mark
    `[x]`, log it, commit per cohesive group.
-3. **Verify.** `test-runner` every cycle. With the suite green, `code-reviewer` and
-   `security-auditor` (and `design-reviewer` for UI, `eval-runner` for AI behavior) review the
+3. **Verify.** `ranger-test-runner` every cycle. With the suite green, `ranger-code-reviewer` and
+   `ranger-security-auditor` (and `ranger-design-reviewer` for UI, `ranger-eval-runner` for AI behavior) review the
    accumulated diff once.
 4. **Fix & repeat.** Findings are fixed; only the reviewer whose finding was fixed re-reviews,
    and only the delta.
@@ -101,19 +121,19 @@ Tips:
 - Give the goal, not the steps. Add constraints that matter ("no new dependencies", "keep the
   public API").
 - If the loop asks you a question, it is a real decision (ambiguous scope or architecture).
-- If your usage window runs out mid-loop, just stop. Next time, run `/skr:build` with the same
+- If your usage window runs out mid-loop, just stop. Next time, run `/ranger-build` with the same
   description: it resumes the existing spec.
 
 ## 4. Commands
 
 | Command | Use it for |
 |---|---|
-| `/skr:build <description>` | Building a feature or fix end to end (above). |
-| `/skr:idea <description>` | An idea with no spec yet: lean PRD (`specs/PRD-<slug>.md`), validation questions for you, architecture review, and an ordered queue of specs. Then run `/skr:build` on the first spec. |
-| `/skr:instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
-| `/skr:retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
-| `/skr:daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /skr:daily-check`, or run by hand once a day on a capped plan. |
-| `/skr:repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`repo-standards` skill) or auditing existing ones. GitHub settings always go through a gate. |
+| `/ranger-build <description>` | Building a feature or fix end to end (above). |
+| `/ranger-idea <description>` | An idea with no spec yet: lean PRD (`specs/PRD-<slug>.md`), validation questions for you, architecture review, and an ordered queue of specs. Then run `/ranger-build` on the first spec. |
+| `/ranger-instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
+| `/ranger-retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
+| `/ranger-daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /ranger-daily-check`, or run by hand once a day on a capped plan. |
+| `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`repo-standards` skill) or auditing existing ones. GitHub settings always go through a gate. |
 
 ## 5. Agents
 
@@ -123,16 +143,16 @@ finding. A `BLOCKER` stops the loop until fixed. In **delta mode** (re-review), 
 
 | Agent | Model | Checks |
 |---|---|---|
-| `architect-reviewer` | inherit | the plan/ADR: complexity, trade-offs, scale, cost, failure modes, reversibility |
-| `security-auditor` | inherit | STRIDE + AppSec: authz/IDOR, secrets, injection, XSS, path traversal, vulnerable deps, prompt injection |
-| `code-reviewer` | sonnet | correctness, error handling and events, clarity, conventions, thresholds vs. real data, coverage, scope |
-| `design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |
-| `test-runner` | sonnet | runs the relevant tests; reports failures only |
-| `eval-runner` | sonnet | runs the eval harness, judges queued cases, reports regressions only |
-| `repo-auditor` | sonnet | a repository against `repo-standards` |
+| `ranger-architect-reviewer` | inherit | the plan/ADR: complexity, trade-offs, scale, cost, failure modes, reversibility |
+| `ranger-security-auditor` | inherit | STRIDE + AppSec: authz/IDOR, secrets, injection, XSS, path traversal, vulnerable deps, prompt injection |
+| `ranger-code-reviewer` | sonnet | correctness, error handling and events, clarity, conventions, thresholds vs. real data, coverage, scope |
+| `ranger-design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |
+| `ranger-test-runner` | sonnet | runs the relevant tests; reports failures only |
+| `ranger-eval-runner` | sonnet | runs the eval harness, judges queued cases, reports regressions only |
+| `ranger-repo-auditor` | sonnet | a repository against `repo-standards` |
 
 `inherit` uses your session's model. If you have budget, pin `model: opus` on
-`architect-reviewer` and `security-auditor`.
+`ranger-architect-reviewer` and `ranger-security-auditor`.
 
 ## 6. Skills
 
@@ -178,7 +198,7 @@ Every v3 spec has a **Behavior change** section:
 - checkout B-4: gift wrap is discontinued
 ```
 
-A refactor or tooling change sets `no_behavior_change: true` instead. `/skr:build` reads the
+A refactor or tooling change sets `no_behavior_change: true` instead. `/ranger-build` reads the
 map before writing the spec and consolidates the section into the map before readiness, in the
 same PR as the code. A capability of another repository is written `billing:invoices B-3: …`.
 
@@ -192,7 +212,7 @@ python3 .claude/skills/spec-writing/scripts/validate_specs.py --spec specs/012-a
 It checks file names, frontmatter, the `— check:` on every criterion, the Behavior change
 format, the spec ↔ map links and the `specs/INDEX.md` rows. Exit 1 on any error. Older spec
 names (`YYYY-MM-DD-*.md`) are reported as legacy and ignored. It runs in `release-readiness`, in
-`/skr:daily-check` and in the Stop hook, where it only shows errors and never blocks. It checks
+`/ranger-daily-check` and in the Stop hook, where it only shows errors and never blocks. It checks
 structure, not truth: the reviewers and tests still own that.
 
 In a **hub + satellites** setup (one product split across repositories), satellites save their
@@ -255,9 +275,9 @@ event or re-throws with context**. Events have `event` (`<area>.<action>.<outcom
 
 Where it shows up:
 - **Specs** have an Observability section listing the events a change emits.
-- **`code-reviewer`** flags empty catches, swallowed errors and data in logs.
+- **`ranger-code-reviewer`** flags empty catches, swallowed errors and data in logs.
 - **`release-readiness`** requires at least one test proving a failure path emits its event.
-- **`/skr:instrument`** audits an existing codebase and writes a log-point plan.
+- **`/ranger-instrument`** audits an existing codebase and writes a log-point plan.
 
 You choose the sink (stdout JSON lines, a table, Sentry, OpenTelemetry). The skill's
 `resources/event-examples.md` has small helpers for JavaScript and Python.
@@ -274,7 +294,7 @@ evals/results/<ts>.json   # each run
 
 Run: `bash .claude/hooks/py.sh .claude/skills/eval-harness/scripts/run_evals.py`. Graders:
 `exact`, `contains`, `regex`, `command` (exit 0 passes) and `llm_judge` (queued in
-`pending-judgement.json`, judged by `eval-runner`). A regression in a `regression` task exits 1
+`pending-judgement.json`, judged by `ranger-eval-runner`). A regression in a `regression` task exits 1
 and blocks the merge. Updating the baseline (`--update-baseline`) is always a human decision.
 See `.claude/skills/eval-harness/resources/tasks-schema.md`.
 
@@ -284,7 +304,7 @@ See `.claude/skills/eval-harness/resources/tasks-schema.md`.
 - Reviewers run once on the accumulated diff with green tests; re-reviews cover only the delta.
 - `release-readiness` reuses evidence already gathered on the current commit.
 - Every goal has a turn ceiling (30, or 20 on a capped plan).
-- On a capped plan: one `/skr:build` per usage window, no parallel worktrees, `/skr:daily-check`
+- On a capped plan: one `/ranger-build` per usage window, no parallel worktrees, `/ranger-daily-check`
   by hand.
 
 ## 12. Customizing
@@ -293,14 +313,14 @@ See `.claude/skills/eval-harness/resources/tasks-schema.md`.
 - **Allowlist**: add your test/lint/build commands to `permissions.allow` in `settings.json`;
   `/fewer-permission-prompts` suggests entries from real use.
 - **Extra PRD reviewers**: any agent you add to `.claude/agents/` that reviews PRDs (business,
-  compliance…) is run by `/skr:idea`.
+  compliance…) is run by `/ranger-idea`.
 - **Your own skills and commands** can live next to the team's in `.claude/`; the installer
-  leaves them alone. Avoid the `skr` folder name in `commands/`.
+  leaves them alone. Avoid the `ranger-` prefix for your own names.
 
 ## 13. Updating
 
-Run the installer again. It replaces the team's files and keeps yours; check
-`.claude/CHANGELOG.md` for what changed and any upgrade notes.
+Plugin: `/plugin update`. Copy: run the installer again; it replaces the team's files and keeps
+yours. Check the CHANGELOG for what changed and any upgrade notes.
 
 ## 14. Troubleshooting
 
@@ -321,7 +341,11 @@ preset it names) is missing or invalid. Fix it by hand, or run the installer aga
 `GATE [<group>]`).
 
 **The loop stopped before finishing.** It hit the turn ceiling or a question. Run the same
-`/skr:build` again; it resumes from the spec's first unchecked criterion.
+`/ranger-build` again; it resumes from the spec's first unchecked criterion.
 
-**`/skr:*` commands do not show up.** Check that `.claude/commands/skr/` exists and restart
-Claude Code in the project root.
+**`/ranger-*` commands do not show up.** Plugin: check `/plugin` lists `ranger` as enabled
+(in the plugin they may also show as `/ranger:ranger-build`). Copy: check that
+`.claude/skills/ranger-build/` exists. Then restart Claude Code in the project root.
+
+**Two prompts for the same command.** The plugin and a copied team are both installed, so the
+gate runs twice. `/ranger-setup` explains which files to remove.
