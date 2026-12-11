@@ -280,7 +280,8 @@ def _emit(decision, reason):
             reason = reason.replace(" Approve to run it, or deny.", "") + (
                 " This agent cannot ask for approval from a hook, so the call is blocked: show "
                 "the user the exact command and let them run it.")
-        sys.stderr.write(reason + "\n")
+        # Plain ASCII: the Windows console code page garbles anything else.
+        sys.stderr.write(reason.replace("\u2014", "-") + "\n")
         raise SystemExit(2)
     payload = {
         "hookSpecificOutput": {
