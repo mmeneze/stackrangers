@@ -1,5 +1,5 @@
 ---
-name: repo-auditor
+name: ranger-repo-auditor
 description: >
   Read-only repository standards auditor. MUST BE USED when the user asks for a repo audit,
   when creating a new repository, or before standardizing an existing one, even without an

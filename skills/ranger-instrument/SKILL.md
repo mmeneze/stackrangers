@@ -1,7 +1,9 @@
 ---
+name: ranger-instrument
 description: Audits error handling and logging in the current project and proposes a plan of log points (diagnosis only; changes nothing).
 argument-hint: "[path or area, empty for the whole project]"
 allowed-tools: Read, Grep, Glob, Bash
+disable-model-invocation: true
 ---
 
 You will audit how **$ARGUMENTS** (or the whole project, if empty) handles and records
@@ -24,4 +26,4 @@ code, do not add dependencies, do not create files except the report.
    - a **log-point plan**: a table `location | event name | level | error_code | context fields`;
    - if there is no helper, a recommendation of sink + helper (see the skill's examples).
 5. **STOP** and print the P0/P1 count, the report path and the suggested next command:
-   `/skr:build instrument <area> following docs/observability-audit.md`.
+   `/ranger-build instrument <area> following docs/observability-audit.md`.

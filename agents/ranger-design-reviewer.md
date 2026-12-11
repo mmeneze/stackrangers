@@ -1,5 +1,5 @@
 ---
-name: design-reviewer
+name: ranger-design-reviewer
 description: >
   Read-only UI/UX reviewer. MUST BE USED when the diff touches the interface, before
   readiness, even without an explicit request. Assesses hierarchy, consistency, states,

@@ -35,7 +35,7 @@ explicit request. A regression in the regression set **blocks the merge**.
   exit 1 ⇒ merge blocked. `kind: capability` measures progress and does not block.
 - **Graders per dimension**: code (`exact`/`contains`/`regex`/`command`) for the objective;
   `llm_judge` for the subjective (the runner **does not call any API**: it queues entries in
-  `pending-judgement.json` and the `eval-runner` subagent judges them); pairwise, comparing two
+  `pending-judgement.json` and the `ranger-eval-runner` subagent judges them); pairwise, comparing two
   `results/<timestamp>.json`, to compare versions; a **human** for the ambiguous.
 - **Cost/latency per case**: `budget.max_seconds` (and `max_tokens` in judging); a blown
   budget = failure.
@@ -48,5 +48,5 @@ explicit request. A regression in the regression set **blocks the merge**.
 - **The result feeds readiness**: the `release-readiness` checklist requires green evals and
   an intact baseline before any GO.
 
-Run the evals through the `eval-runner` subagent (it runs the runner, judges the `llm_judge`
+Run the evals through the `ranger-eval-runner` subagent (it runs the runner, judges the `llm_judge`
 queue and reports only the regressions).

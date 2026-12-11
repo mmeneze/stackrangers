@@ -34,9 +34,9 @@ evals/
   behavior. `command` is how you plug in the real product (CLI, script, a call to the app's API).
 - **LLM-as-judge** (`llm_judge`) for the subjective: tone, usefulness, coverage of a summary.
   The runner **does not call any API**: it queues the entry in `pending-judgement.json` and the
-  `eval-runner` subagent judges it against the `criteria` and writes the verdict.
+  `ranger-eval-runner` subagent judges it against the `criteria` and writes the verdict.
 - **Pairwise** to compare versions: run the runner on each version and compare the
-  `results/<timestamp>.json` files (the `eval-runner` reports the delta).
+  `results/<timestamp>.json` files (the `ranger-eval-runner` reports the delta).
 - **A human** for the ambiguous: if two experts would disagree on the verdict, the task does
   not belong in the harness; refine it or leave it out.
 

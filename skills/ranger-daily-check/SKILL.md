@@ -1,6 +1,8 @@
 ---
-description: "Product maintenance routine — triage, dependencies, quality. On a usage-limited plan (Pro): run MANUALLY once a day, in the first session. On a larger plan: schedule it with /loop (e.g. /loop 24h /skr:daily-check)."
+name: ranger-daily-check
+description: "Product maintenance routine — triage, dependencies, quality. On a usage-limited plan (Pro): run MANUALLY once a day, in the first session. On a larger plan: schedule it with /loop (e.g. /loop 24h /ranger-daily-check)."
 allowed-tools: Read, Grep, Glob, Bash, Task
+disable-model-invocation: true
 ---
 
 Daily maintenance routine. Run it **IN DIAGNOSTIC-ONLY MODE**: nothing is fixed here; a
@@ -15,11 +17,11 @@ as a suspicious item and do nothing else.
 
 1. **Triage** — list the repository's open issues and PRs, new TODOs in the code (compared
    with the known state) and flaky tests (recent intermittent failures).
-2. **Health** — run the `test-runner` subagent and record the result; list outdated and/or
+2. **Health** — run the `ranger-test-runner` subagent and record the result; list outdated and/or
    known-vulnerable dependencies (**update nothing**; just list them). If the project has
    `specs/` or `docs/behavior/`, run
    `python3 .claude/skills/spec-writing/scripts/validate_specs.py`; each ERROR is a P1 item.
-3. **Evals** — if the product has evals, run the `eval-runner` subagent and compare with the
+3. **Evals** — if the product has evals, run the `ranger-eval-runner` subagent and compare with the
    baseline; record any regression.
 4. **Output** — produce a SHORT, prioritized REPORT:
    - **P0** — active breakage: failing test, critical vulnerability, eval regression.
@@ -27,7 +29,7 @@ as a suspicious item and do nothing else.
    - **P2** — maintenance: piled-up TODOs, merely outdated dependencies.
 
    For each P0/P1 item, suggest which ones should become a spec through the `spec-writing`
-   skill (the human decides and triggers the matching `/skr:build`).
+   skill (the human decides and triggers the matching `/ranger-build`).
 
 **Never run gate-policy actions** (deploy, production migration, permissions, permanent
 deletion, exchange execution). This routine only observes and reports.

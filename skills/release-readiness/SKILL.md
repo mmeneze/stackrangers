@@ -3,7 +3,7 @@ name: release-readiness
 description: >
   Launch readiness review checklist that serves as the loop's VERIFIABLE STOP CONDITION before
   any deploy. Use whenever the user talks about "ship", "deploy", "release", "go live",
-  "launch", or at the end of any /skr:build, even if no review is explicitly requested. It
+  "launch", or at the end of any /ranger-build, even if no review is explicitly requested. It
   ALWAYS ends by requiring human approval; it never deploys.
 ---
 
@@ -12,17 +12,17 @@ description: >
 This skill is the loop's **oracle** and runs **in a cycle, not in a single pass**. The agent
 may only declare a change "ready to ship" when **all** items below are satisfied. While any
 item is in FAIL, the loop goes back, fixes and re-verifies: there is no deploy while any item
-is red. This holds both inside `/skr:build` (Option A) and when the skill is invoked on its own
+is red. This holds both inside `/ranger-build` (Option A) and when the skill is invoked on its own
 (Option B): in both, on a FAIL the skill **drives the loop back** until GO, instead of just
 reporting NO-GO and stopping.
 
 ## Checklist (all required)
-- [ ] **Green tests** — the suite passes (run it through `test-runner`); no skipped tests
+- [ ] **Green tests** — the suite passes (run it through `ranger-test-runner`); no skipped tests
       without justification.
 - [ ] **Green evals** (when the change touches AI) — `run_evals.py` with no regression in the
       regression set; **baseline intact** (not updated without human approval). Run it through
-      `eval-runner`.
-- [ ] **No BLOCKER** — `code-reviewer` and `security-auditor` returned with no open BLOCKER.
+      `ranger-eval-runner`.
+- [ ] **No BLOCKER** — `ranger-code-reviewer` and `ranger-security-auditor` returned with no open BLOCKER.
 - [ ] **Specs and behavior map valid** — `validate_specs.py --spec <active spec>` exits 0 with
       no S8 warning left, and the Behavior change section is consolidated into
       `docs/behavior/` (or the spec sets `no_behavior_change: true`). N/A when the change has
@@ -40,7 +40,7 @@ reporting NO-GO and stopping.
       the right level (exchange, not process).
 
 ## Reuse the evidence (token savings)
-If an item was already verified **on the current HEAD** within this loop (e.g. `test-runner`
+If an item was already verified **on the current HEAD** within this loop (e.g. `ranger-test-runner`
 green and reviewers without a BLOCKER after the last commit), mark it PASS citing that
 evidence from the transcript, without running it again. Only re-verify what changed since the
 last verification. The honesty rule still holds: PASS requires visible evidence, from now or
@@ -52,9 +52,9 @@ While **any** item is in FAIL:
    - wrong/incomplete scope, design or acceptance criterion → go back to the **spec** in
      `specs/`, adjust it (keep `status: draft`/`approved`) and record what changed;
    - implementation or test bug → fix the **code**;
-   - eval regression → adjust and re-measure with `eval-runner`.
-2. **Re-run only what the fix affects**: implement, run `test-runner` and, in delta mode, only
-   the reviewer (`code-reviewer`, `security-auditor`, `eval-runner`) whose area the fix touched.
+   - eval regression → adjust and re-measure with `ranger-eval-runner`.
+2. **Re-run only what the fix affects**: implement, run `ranger-test-runner` and, in delta mode, only
+   the reviewer (`ranger-code-reviewer`, `ranger-security-auditor`, `ranger-eval-runner`) whose area the fix touched.
 3. **Run this checklist again.**
 
 Repeat the cycle until all items are PASS/N/A. Do not move on to the gate with an item in

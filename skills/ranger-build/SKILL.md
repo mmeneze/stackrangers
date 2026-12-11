@@ -1,7 +1,9 @@
 ---
+name: ranger-build
 description: Builds a feature end to end — you describe it, the agent plans, implements, tests and reviews it until green, then stops at the human gate (deploy approval).
 argument-hint: <feature description>
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, Task
+disable-model-invocation: true
 ---
 
 You will deliver the feature: **$ARGUMENTS**
@@ -15,7 +17,7 @@ derived from the spec's acceptance criteria (if the spec does not exist yet, der
 the request and refine it in step 1). Use this template:
 
 > All acceptance criteria in `specs/<file>` are checked [x]; `<project test command>` exits 0;
-> code-reviewer and security-auditor have no BLOCKER; release-readiness returned GO; or stop
+> ranger-code-reviewer and ranger-security-auditor have no BLOCKER; release-readiness returned GO; or stop
 > after N turns.
 
 Default N: **30**; on a usage-limited plan, **20**. The turn cap is the loop's cost brake.
@@ -36,7 +38,7 @@ claim a criterion passed without the evidence of its execution in the transcript
    files (`docs/behavior/<capability>.md`) of the capabilities the change touches. For a
    non-trivial change, draft and **save** a design doc in the project's `specs/`, in the v3
    template (the `spec-writing` skill handles the file and creates `specs/` if missing) and, if it affects architecture, an ADR
-   (`architecture-design` skill). Run the `architect-reviewer` subagent on the plan/ADR; if it
+   (`architecture-design` skill). Run the `ranger-architect-reviewer` subagent on the plan/ADR; if it
    returns a BLOCKER, adjust the design before implementing. If the feature is ambiguous or
    touches the CLAUDE.md gate policy, stop and ask me.
    **Resuming:** if a spec for this work already exists in `specs/`, **RESUME IT**: read the
@@ -49,15 +51,15 @@ claim a criterion passed without the evidence of its execution in the transcript
    for each AC: every commit costs loop turns), carrying the `[x]` marks and the log with it,
    and always before a long step (reviewers, readiness). That way, if the session dies midway,
    the next one resumes from the first unchecked item.
-3. **Verify** — run the `test-runner` subagent on every cycle (it is cheap). `code-reviewer`
-   and `security-auditor` (and `design-reviewer`, if there is UI) run **once on the accumulated
+3. **Verify** — run the `ranger-test-runner` subagent on every cycle (it is cheap). `ranger-code-reviewer`
+   and `ranger-security-auditor` (and `ranger-design-reviewer`, if there is UI) run **once on the accumulated
    diff when the suite is green**, not on every micro-fix. Note the reviewed commit.
    **Economical re-review:** after fixing findings, call again **only the reviewer whose
    finding was fixed**, in delta mode (pass the reviewed commit and the list of findings; it
    reviews only `git diff <commit>..HEAD`). A reviewer that returned `OK` only runs again if the
-   fix touches its area (e.g. auth, input or secrets for the `security-auditor`). Exception: new
-   auth/payment code calls the `security-auditor` immediately. If the change touches AI
-   behavior, also run `eval-runner`.
+   fix touches its area (e.g. auth, input or secrets for the `ranger-security-auditor`). Exception: new
+   auth/payment code calls the `ranger-security-auditor` immediately. If the change touches AI
+   behavior, also run `ranger-eval-runner`.
 4. **Fix & repeat** — if a test fails, an eval regresses or there is any BLOCKER, fix it and
    go back to step 3. Only move on when everything is green and there is no BLOCKER.
 5. **Consolidate behavior** — apply the spec's Behavior change section to the behavior map,

@@ -1,5 +1,5 @@
 ---
-name: eval-runner
+name: ranger-eval-runner
 description: >
   Runs the AI eval set and reports ONLY the regressions against the baseline. Use as part of
   the loop whenever the change touches AI behavior (prompts, models, RAG, agent loop). It
