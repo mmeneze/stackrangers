@@ -1,0 +1,36 @@
+{
+  "description": "Optional preset for projects that trade on exchanges. Enable it with \"presets\": [\"trading\"] in gate-policy.json. Testnet execution asks; mainnet (real money) is always denied.",
+  "deny": [],
+  "deny_whole": [
+    {
+      "group": "mainnet-execution",
+      "pattern": "\\bHL_ENV\\s*=\\s*mainnet\\b"
+    },
+    {
+      "group": "mainnet-execution",
+      "pattern": "--mainnet\\b"
+    },
+    {
+      "group": "mainnet-execution",
+      "pattern": "\\bmainnet\\b[^|]*\\b(order|exec|execute|trade|live|hyperliquid|place_order|submit_order)\\b"
+    },
+    {
+      "group": "mainnet-execution",
+      "pattern": "\\b(order|exec|execute|trade|live|hyperliquid|place_order|submit_order)\\b[^|]*\\bmainnet\\b"
+    }
+  ],
+  "ask": [
+    {
+      "group": "exchange-execution",
+      "pattern": "--live\\b"
+    },
+    {
+      "group": "exchange-execution",
+      "pattern": "\\bhyperliquid\\b.*\\b(order|exec|execute|trade|live)\\b"
+    },
+    {
+      "group": "exchange-execution",
+      "pattern": "\\b(place|submit)_order\\b"
+    }
+  ]
+}
