@@ -212,22 +212,31 @@ specs in the hub's `specs/`, so everything is tracked in one place.
 |---|---|---|
 | `deploy` | ask | `render deploy`, `fly deploy`, `vercel --prod`, `npm publish`, force push, push to `main`/`master`, push with no explicit branch, remote branch deletion, `--mirror`/`--all`/`--tags` |
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade`, `flyway migrate` |
-| `exchange-execution` | ask | `--live`, `hyperliquid … order/exec/trade`, `place_order`, `submit_order` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `gh … collaborator/permission`, `chmod -R`, `chown` |
-| `deletion` | deny | `rm -rf /`, `~`, `$HOME` (any flag form); `find / -delete`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete`; `gh repo delete`; `terraform destroy` (and `kubectl delete` as ask) |
-| `mainnet-execution` | deny | `HL_ENV=mainnet`, `--mainnet`, mainnet + order/trade words |
-| `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder |
+| `deletion` | deny | `rm -rf /`, `~`, `$HOME` (any flag form); `find / -delete`; Windows: `Remove-Item -Recurse`, `rd /s`, `del /s` of a drive root, `Windows`, `Users`, `Program Files` or the profile, `format D:`, `Format-Volume`, `Clear-Disk`, `vssadmin delete shadows`; macOS and Linux: `diskutil eraseDisk/eraseVolume`, `mkfs`, `dd of=/dev/<disk>`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete`; `gh repo delete`; `terraform destroy` (and `kubectl delete` as ask) |
+| `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects and the PowerShell equivalents (`Remove-Item`, `Move-Item`, `Set-Content`, `Copy-Item -Destination`, `pwsh -c` …) targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder, with `/` or `\` |
+
+Optional presets (off by default):
+
+| Preset | Group | Level | Matches |
+|---|---|---|---|
+| `trading` | `exchange-execution` | ask | `--live`, `hyperliquid … order/exec/trade`, `place_order`, `submit_order` |
+| `trading` | `mainnet-execution` | deny | `HL_ENV=mainnet`, `--mainnet`, mainnet + order/trade words |
 
 `deny` wins over `ask`. Edits to the hook and settings through Claude's Edit/Write tools are
 also denied in `settings.json`, so the agent cannot switch its own gates off.
 
 ### Tuning
-Edit `PATTERNS_ASK` and `PATTERNS_DENY` in `.claude/hooks/gate-guard.py` (you, by hand: the
-agent is blocked from it). Each entry is `(label, regex)`, matched case-insensitively against the
-full command. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
+Edit `.claude/hooks/gate-policy.json` (you, by hand: the agent is blocked from it). It has three
+lists: `deny` and `ask` are matched against each segment of the command (split on `;`, `&`, `|`
+and newlines), `deny_whole` against the whole command; each entry is
+`{"group": …, "pattern": …}`, a Python regex matched case-insensitively, and `{PROTECTED}` or
+`{GIT_PUSH}` expand to the shared macros. Turn a preset on with `"presets": ["trading"]`. If the
+file is missing or broken, the hook denies every shell command and says why (it fails closed).
+Re-running the installer replaces the policy with the new version and keeps a backup of yours. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
 manual even on testnet).
 
-The hook is a conservative backstop, not a sandbox. It sees Bash commands only, matches
+The hook is a conservative backstop, not a sandbox. It sees Bash and PowerShell commands only, matches
 patterns, and lets a command through if the harness ever sends it unreadable input (so a
 broken hook cannot lock the session). Run untrusted work in an isolated environment, and pin
 installs to a release tag (`--ref v1.1.0`) when you need reproducibility.
@@ -299,7 +308,13 @@ Run the installer again. It replaces the team's files and keeps yours; check
 find Python and fails closed on purpose. Install Python 3.8+ and make sure `python3`, `python`
 or `py -3` runs. On Windows, `python3` is often the Microsoft Store shortcut: install Python
 from python.org and turn the shortcut off in *Settings → Apps → Advanced app settings → App
-execution aliases*.
+execution aliases*. On macOS, `/usr/bin/python3` may only offer to install the Xcode Command
+Line Tools: install them (`xcode-select --install`) or Python from python.org. Where a hook
+runs through PowerShell or cmd instead of bash, `.claude/hooks/run-hook.cmd` finds Python the
+same way.
+
+**Every Bash command is blocked with "GATE [policy]".** `.claude/hooks/gate-policy.json` (or a
+preset it names) is missing or invalid. Fix it by hand, or run the installer again.
 
 **A routine command keeps asking for approval.** Add it to `permissions.allow` in
 `.claude/settings.json`, or check whether it matches a gate pattern (the prompt shows

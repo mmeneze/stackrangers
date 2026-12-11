@@ -8,7 +8,7 @@ irreversible stops at a human gate that a deterministic hook enforces.
 /skr:build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. Status: pre-release (v1.1.0).
+> Built by MnzAI Labs. Status: pre-release (v1.2.0).
 
 ---
 
@@ -20,10 +20,10 @@ irreversible stops at a human gate that a deterministic hook enforces.
 - **Reviewers that only review.** Seven read-only subagents (architecture, security, code,
   design, tests, AI evals, repo standards) run in isolated contexts and return short verdicts.
   They never edit code, so the main session stays the single builder.
-- **Gates in code, not in prose.** The `gate-guard` hook inspects every Bash command. Deploys,
-  production migrations, money movement and permission changes need a one-tap approval;
-  catastrophic commands (`rm -rf /`, `DROP TABLE`, mainnet trades) are always denied. It fails
-  closed if Python is missing.
+- **Gates in code, not in prose.** The `gate-guard` hook inspects every Bash and PowerShell
+  command. Deploys, production migrations and permission changes need a one-tap approval;
+  catastrophic commands (`rm -rf /`, `Remove-Item -Recurse C:\`, `DROP TABLE`, disk wipes) are
+  always denied. It fails closed if Python is missing or the policy is broken.
 - **Failures leave a trace.** The `observability` skill and the reviewers make every error path
   emit a structured event; `/skr:instrument` audits an existing project.
 - **Evals for AI features.** A stdlib-only eval runner with baselines: an AI behavior regression
@@ -39,7 +39,7 @@ irreversible stops at a human gate that a deterministic hook enforces.
 ## Quick start
 
 Requirements: [Claude Code](https://code.claude.com), `git`, `bash` and Python 3.8+ (no pip
-packages). On Windows, use Git Bash or WSL.
+packages). Tested on macOS, Linux and Windows (Git Bash).
 
 From your project's root:
 
@@ -93,14 +93,13 @@ methodology the main session applies; they trigger on their own or as `/<skill-n
 |---|---|---|
 | `deploy` | ask | `git push` to `main` or with no explicit branch, force push, `npm publish`, `vercel --prod`, `fly deploy` |
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade` |
-| `exchange-execution` | ask | `--live`, `place_order`, `submit_order` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `chmod -R`, `chown` |
-| `deletion` | deny | `rm -rf /`, `find / -delete`, `dropdb`, `DROP TABLE`, `TRUNCATE`, `gh repo delete`, `terraform destroy` |
-| `mainnet-execution` | deny | `--mainnet`, `HL_ENV=mainnet` |
-| `self-protect` | deny | shell writes to `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder |
+| `deletion` | deny | `rm -rf /` or `~`, `Remove-Item -Recurse C:\`, `rd /s /q C:\`, `format D:`, `diskutil eraseDisk`, `find / -delete`, `dropdb`, `DROP TABLE`, `TRUNCATE`, `gh repo delete`, `terraform destroy` |
+| `self-protect` | deny | shell or PowerShell writes to `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder |
 
-Patterns live in [`claude/hooks/gate-guard.py`](claude/hooks/gate-guard.py); tune them per
-project. Details in the [manual](docs/manual.md#gates).
+Patterns live in [`claude/hooks/gate-policy.json`](claude/hooks/gate-policy.json); tune them per
+project. Optional presets add groups: `trading` asks before exchange execution and denies
+mainnet (real-money) orders. Details in the [manual](docs/manual.md#gates).
 
 ---
 
@@ -123,13 +122,14 @@ claude/              # the payload: becomes your project's .claude/ (published t
   agents/            # 7 read-only subagents
   commands/skr/      # the /skr:* commands
   skills/            # 9 skills
-  hooks/             # gate-guard.py + py.sh (Python finder, fails closed)
+  hooks/             # gate-guard.py + gate-policy.json (patterns) + policies/ (presets)
+                     # + py.sh and run-hook.cmd (Python finders, fail closed)
   settings.json      # permission allowlist + hooks
   CLAUDE.template.md # the operating contract your CLAUDE.md starts from
   CHANGELOG.md, VERSION
 docs/manual.md       # user manual
 scripts/install.sh   # installer
-tests/               # gate scenarios + spec validator tests (run in CI)
+tests/               # gate and spec validator tests (CI on Linux, macOS and Windows)
 .github/workflows/publish-dist.yml   # publishes claude/ to the dist branch
 ```
 

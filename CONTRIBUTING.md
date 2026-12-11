@@ -5,9 +5,10 @@ Thanks for helping. A few rules keep the team coherent.
 ## Principles
 - **The main session builds; subagents only verify.** A new agent must be read-only and
   return a short verdict. Methodology the main session applies belongs in a skill.
-- **Gates are security code.** Changes to `claude/hooks/gate-guard.py`, `claude/hooks/py.sh` or
-  `claude/settings.json` need a test scenario in the PR description (command → expected
-  `ask`/`deny`/allowed) and a maintainer review.
+- **Gates are security code.** Changes to `claude/hooks/` (the engine, `gate-policy.json`, the
+  presets, `py.sh`, `run-hook.cmd`) or `claude/settings.json` need a scenario in
+  `tests/test_gate_guard.py` (command → expected `ask`/`deny`/`allow`) and a maintainer review.
+  Cover Windows and PowerShell forms when the command has one. CI runs on Linux, macOS and Windows.
 - **Keep prompts short.** Every line in an agent or skill is read on every call. Prefer a
   checklist item to a paragraph.
 
@@ -19,10 +20,9 @@ Thanks for helping. A few rules keep the team coherent.
    ```bash
    python3 -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py \
      claude/skills/spec-writing/scripts/validate_specs.py
-   bash -n claude/hooks/py.sh scripts/install.sh
-   python3 -c "import json; json.load(open('claude/settings.json'))"
-   bash tests/gate_guard_test.sh
-   python3 -m unittest discover -s tests
+   bash -n claude/hooks/py.sh claude/hooks/run-hook.cmd scripts/install.sh
+   python3 -c "import json; json.load(open('claude/settings.json')); json.load(open('claude/hooks/gate-policy.json'))"
+   python3 -m unittest discover -s tests -v
    ```
 5. Open a PR. When it merges, `publish-dist` republishes the `dist` branch.
 

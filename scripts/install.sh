@@ -63,8 +63,18 @@ main() {
     rm "$tmp/payload/settings.json"
   fi
 
+  # gate-policy.json: projects tune it by hand. Replace it with the new version (new
+  # protections matter more than old tweaks), but keep a backup and say so.
+  if [ -f .claude/hooks/gate-policy.json ] && ! cmp -s .claude/hooks/gate-policy.json "$tmp/payload/hooks/gate-policy.json"; then
+    local policy_backup
+    policy_backup=".claude/hooks/gate-policy.json.bak-$(date +%Y%m%d%H%M%S)"
+    cp .claude/hooks/gate-policy.json "$policy_backup"
+    echo "StackRangers: replaced .claude/hooks/gate-policy.json (your previous copy is in $policy_backup)."
+    echo "              Re-apply your own patterns or presets there by hand if you had any."
+  fi
+
   cp -R "$tmp/payload/." .claude/
-  chmod +x .claude/hooks/py.sh .claude/hooks/gate-guard.py 2>/dev/null || true
+  chmod +x .claude/hooks/py.sh .claude/hooks/gate-guard.py .claude/hooks/run-hook.cmd 2>/dev/null || true
 
   if [ ! -f CLAUDE.md ]; then
     cp .claude/CLAUDE.template.md CLAUDE.md

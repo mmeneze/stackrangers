@@ -3,6 +3,33 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v1.2.0 — portable gate: policy as data, Windows and macOS
+- **Gate policy as data**: the patterns moved from `gate-guard.py` to
+  `hooks/gate-policy.json` (`deny`, `deny_whole`, `ask`, shared macros). The engine fails
+  **closed** when the policy is missing, invalid or names an unknown preset, and also when the
+  hook itself breaks: every shell command is denied with the reason, instead of running
+  unchecked.
+- **Presets**: `exchange-execution` (ask) and `mainnet-execution` (deny) moved to the optional
+  `trading` preset (`hooks/policies/trading.json`), off by default.
+- **Windows and PowerShell**: the hook now also checks Claude Code's PowerShell tool (matcher
+  `Bash|PowerShell`). New deny patterns for `Remove-Item -Recurse`, `rd /s`, `del /s` of a drive
+  root, `Windows`, `Users`, `Program Files` or the profile, `format D:`, `Format-Volume`,
+  `Clear-Disk`, `vssadmin delete shadows`. Self-protection covers PowerShell verbs and `\` paths.
+- **macOS and Linux disks**: `diskutil eraseDisk/eraseVolume`, `mkfs`, `dd of=/dev/<disk>` are
+  denied.
+- **`hooks/run-hook.cmd`**: a cmd/bash polyglot that finds Python 3.8+ on Windows without bash
+  (for harnesses that run hooks through PowerShell or cmd), never from the current folder,
+  passes the script's exit code through and fails closed like `py.sh`.
+- **Tests**: the gate scenarios moved to `tests/test_gate_guard.py` (stdlib unittest), with the
+  new Windows and macOS cases, the policy failure cases and the Python finders. CI runs on
+  Linux, macOS and Windows; the required `checks` status waits for all three.
+- The installer backs up a `gate-policy.json` you changed before replacing it.
+
+**Upgrading:** run the installer again. If your project used the exchange gates, add
+`"presets": ["trading"]` to `.claude/hooks/gate-policy.json` by hand. If you keep your own
+`settings.json`, change the gate hook's matcher from `Bash` to `Bash|PowerShell`. If you had
+edited the patterns in `gate-guard.py`, move them into `gate-policy.json`.
+
 ## v1.1.0 — living behavior map and spec validator
 - **Behavior map**: `docs/behavior/<capability>.md` says how the product behaves today, one file
   per durable capability, with numbered behaviors (`B-n`, never reused) written as

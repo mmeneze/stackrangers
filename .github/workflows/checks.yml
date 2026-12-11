@@ -9,8 +9,16 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    runs-on: ubuntu-latest
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -19,23 +27,32 @@ jobs:
       - name: Compile Python
         run: python -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py claude/skills/spec-writing/scripts/validate_specs.py
       - name: Shell syntax
-        run: bash -n claude/hooks/py.sh scripts/install.sh tests/gate_guard_test.sh
+        run: bash -n claude/hooks/py.sh claude/hooks/run-hook.cmd scripts/install.sh
       - name: JSON and frontmatter
         run: |
           pip install --quiet pyyaml
           python - <<'PY'
           import glob, json, yaml
-          json.load(open('claude/settings.json'))
-          json.load(open('claude/skills/eval-harness/resources/example-task.json'))
+          for f in ['claude/settings.json', 'claude/hooks/gate-policy.json',
+                    'claude/skills/eval-harness/resources/example-task.json',
+                    *glob.glob('claude/hooks/policies/*.json')]:
+              json.load(open(f, encoding='utf-8'))
           for f in glob.glob('claude/**/*.md', recursive=True):
-              s = open(f).read()
+              s = open(f, encoding='utf-8').read()
               if s.startswith('---'):
                   yaml.safe_load(s.split('---')[1])
           print('ok')
           PY
-      - name: Gate scenarios
-        run: bash tests/gate_guard_test.sh
-      - name: Spec validator tests
+      - name: Gate and spec validator tests
         run: python -m unittest discover -s tests -v
       - name: Spec validator on this repository
         run: python claude/skills/spec-writing/scripts/validate_specs.py --root .
+
+  # Single required status for branch protection: green only when every OS is green.
+  checks:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All operating systems passed
+        run: test "${{ needs.test.result }}" = "success"
