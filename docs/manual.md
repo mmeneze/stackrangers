@@ -149,6 +149,10 @@ To remove StackRangers for one agent, run `python3 install.py --uninstall --targ
 (or `kiro`, `codex` or `cursor`), with `--dest` if the project is not the current folder. It
 removes only the files the installer wrote for that agent: the `ranger-*` and methodology
 skills, the `ranger-*.agent.md` reviewers, the `stackrangers` hook folder and the hook config.
+A skill folder is removed only when it carries the marker the installer wrote into it, so your
+own skill with a generic name (such as `spec-writing`) stays. Codex and Cursor share
+`.agents/skills/`, so uninstalling one keeps those skills while the other still has StackRangers
+hooks installed; uninstall the second one to remove them.
 In the shared `.codex/hooks.json` and `.cursor/hooks.json` it removes only StackRangers' own
 entries and keeps the other tools' hooks (the file goes away when nothing else is left in it).
 `AGENTS.md` is never removed, your own skills and agents stay, and running it again changes

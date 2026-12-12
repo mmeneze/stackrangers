@@ -38,7 +38,9 @@ next to this script is used; if there is none, the `dist` branch (or --ref) is c
 Installing again replaces only StackRangers' own files and keeps a changed gate-policy.json
 (the new one is written next to it as gate-policy.json.new).
 With --uninstall it removes only those files again (no payload is fetched), strips only
-StackRangers' entries from a shared hook config and never removes AGENTS.md.
+StackRangers' entries from a shared hook config and never removes AGENTS.md. A skill folder
+is removed only when it carries the marker install() wrote into it, and the shared
+.agents/skills/ folders are kept while the other of Codex/Cursor is still installed.
 """
 
 import argparse
@@ -56,11 +58,32 @@ TARGETS = ("copilot", "kiro", "codex", "cursor")
 SHARED_CONFIGS = ("codex", "cursor")
 HOOK_FILES = ("gate-guard.py", "gate-policy.json", "py.sh", "run-hook.cmd")
 # The methodology skills the installer copies next to the ranger-* commands (everything in
-# claude/skills/ except ranger-setup). --uninstall removes them by name, so it needs no
-# payload; a test keeps this list in sync with claude/skills/.
+# claude/skills/ except ranger-setup). These names are generic, so a name alone is not proof
+# StackRangers wrote a folder: --uninstall only removes a candidate skill folder that carries
+# SKILL_MARKER (written by install() into every skill it copies). A test keeps this list in
+# sync with claude/skills/.
 METHODOLOGY_SKILLS = ("architecture-design", "design-excellence", "eval-harness", "observability",
                       "product-discovery", "release-readiness", "repo-standards", "retrospective",
                       "spec-writing")
+SKILL_MARKER = ".stackrangers-installed"
+
+
+def _skill_marker_text(skill):
+    return f"StackRangers skill '{skill}' installed by install.py\n"
+
+
+def _is_stackrangers_skill(path, name):
+    """True only when install() provably wrote this skill folder: it is a folder carrying
+    SKILL_MARKER with exactly the text install() writes for that skill name."""
+    if not os.path.isdir(path) or os.path.islink(path):
+        return False
+    marker = os.path.join(path, SKILL_MARKER)
+    if not os.path.isfile(marker) or os.path.islink(marker):
+        return False
+    try:
+        return read(marker) == _skill_marker_text(name)
+    except OSError:
+        return False
 
 # Claude tool names in agent frontmatter -> Copilot custom-agent tool aliases.
 COPILOT_TOOLS = {"read": "read", "grep": "search", "glob": "search", "bash": "execute",
@@ -300,6 +323,10 @@ def install(payload, dest, target, log=print, dry_run=False):
                 # Codex: a /ranger-* command runs only when you call it ($ranger-build).
                 write(os.path.join(dest, paths["skills"], skill, "agents", "openai.yaml"),
                       "policy:\n  allow_implicit_invocation: false\n", dry_run=dry_run, report=report)
+            # Proof for --uninstall that this folder is StackRangers', not the user's own
+            # skill that happens to share a generic name (e.g. spec-writing).
+            write(os.path.join(dest, paths["skills"], skill, SKILL_MARKER),
+                  _skill_marker_text(skill), dry_run=dry_run, report=report)
     reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
     for name in agent_files:
         _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
@@ -431,12 +458,40 @@ def _prune_empty(path, stop):
         path = os.path.dirname(path)
 
 
+def _other_shared_target_installed(dest, target):
+    """Codex and Cursor share .agents/skills/. Returns the other shared target when it still
+    looks installed in this project -- its hook config still has StackRangers entries, its
+    stackrangers hook folder is still there, or its hook config cannot be read (be
+    conservative: keeping skills costs nothing, deleting the other agent's skills does) --
+    else None."""
+    if target not in SHARED_CONFIGS:
+        return None
+    for other in SHARED_CONFIGS:
+        if other == target:
+            continue
+        other_paths = layout(other)
+        config_path = os.path.join(dest, other_paths["hook_config"])
+        if os.path.isfile(config_path):
+            try:
+                existing = json.loads(read(config_path))
+            except (OSError, ValueError):
+                return other
+            if isinstance(existing, dict) and _ours(existing.get("hooks")):
+                return other
+        if os.path.isdir(os.path.join(dest, other_paths["hooks"])):
+            return other
+    return None
+
+
 def uninstall(dest, target, log=print):
-    """Removes only what install() wrote for target: the ranger-* and methodology skills,
-    the ranger-*.agent.md reviewers, the stackrangers hook folder and StackRangers' hook
-    config (only its entries when the config is shared). AGENTS.md is never touched, and
-    running it again (or on a project that has none of this) is a no-op. Returns 2, changing
-    nothing, when a shared hook config cannot be read."""
+    """Removes only what install() wrote for target: the ranger-* and methodology skills
+    (only folders carrying the marker install() wrote, so a user's own same-named skill
+    survives), the ranger-*.agent.md reviewers, the stackrangers hook folder and
+    StackRangers' hook config (only its entries when the config is shared). The shared
+    .agents/skills/ folders are kept while the other of Codex/Cursor is still installed.
+    AGENTS.md is never touched, and running it again (or on a project that has none of
+    this) is a no-op. Returns 2, changing nothing, when a shared hook config cannot be
+    read."""
     paths = layout(target)
     config_path = os.path.join(dest, paths["hook_config"])
     existing = None
@@ -454,13 +509,24 @@ def uninstall(dest, target, log=print):
 
     skills_dir = os.path.join(dest, paths["skills"])
     if os.path.isdir(skills_dir):
-        names = [name for name in sorted(os.listdir(skills_dir))
-                 if name.startswith("ranger-") or name in METHODOLOGY_SKILLS]
-        for name in names:
-            _remove(os.path.join(skills_dir, name))
-        if names:
-            removed = True
-            log(f"skills removed from {paths['skills']}/")
+        other = _other_shared_target_installed(dest, target)
+        if other:
+            log(f"skills kept in {paths['skills']}/: {other} still uses the shared skills "
+                f"(its StackRangers hooks are still installed); uninstall {other} to remove them")
+        else:
+            candidates = [name for name in sorted(os.listdir(skills_dir))
+                          if name.startswith("ranger-") or name in METHODOLOGY_SKILLS]
+            names = [name for name in candidates
+                     if _is_stackrangers_skill(os.path.join(skills_dir, name), name)]
+            kept = [name for name in candidates if name not in names]
+            for name in names:
+                _remove(os.path.join(skills_dir, name))
+            if names:
+                removed = True
+                log(f"skills removed from {paths['skills']}/")
+            if kept:
+                log(f"kept skill folders not written by StackRangers in {paths['skills']}/: "
+                    f"{', '.join(kept)}")
 
     if paths["agents"]:
         agents_dir = os.path.join(dest, paths["agents"])
