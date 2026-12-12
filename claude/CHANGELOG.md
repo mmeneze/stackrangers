@@ -3,6 +3,17 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.4.0 — install.py --uninstall
+- **`install.py --uninstall --target copilot|kiro|codex|cursor`**: removes only StackRangers'
+  own files for that agent (the `ranger-*` and methodology skills, `ranger-*.agent.md`, the
+  `stackrangers` hook folder and its hook config), keeps other tools' hooks in the shared
+  `.codex/hooks.json` and `.cursor/hooks.json` (deleting the file when nothing else is left
+  in it) and never removes `AGENTS.md`. It needs no payload, so a downloaded `install.py`
+  can uninstall, and running it twice is a no-op. Codex and Cursor share `.agents/skills/`:
+  uninstalling one keeps those skills while the other still has StackRangers hook entries.
+  A skill folder is removed only when it carries the marker `install()` wrote into it, so a
+  user's own skill with a generic name (e.g. `spec-writing`) is kept.
+
 ## v2.3.0 — install.py --dry-run
 - **`install.py --dry-run`**: prints every file that would be created, replaced or merged
   (skills, reviewers, gate hook files and policies, the hook config, and `AGENTS.md`), shows
