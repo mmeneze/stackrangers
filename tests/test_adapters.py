@@ -158,6 +158,12 @@ class Installer(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+    def run_dry_run(self, target):
+        result = subprocess.run([sys.executable, INSTALL, "--target", target, "--dest", self.dest,
+                                 "--dry-run"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
     def path(self, *parts):
         return os.path.join(self.dest, *parts)
 
@@ -219,6 +225,37 @@ class Installer(unittest.TestCase):
         with open(self.path("AGENTS.md"), encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "mine\n")
         self.assertIn("kept your changed", out)
+
+    def test_dry_run_writes_nothing(self):
+        out = self.run_dry_run("copilot")
+        self.assertEqual(os.listdir(self.dest), [])
+        for expected in (".github/skills/ranger-build/SKILL.md",
+                         ".github/skills/ranger-build/reviewers/ranger-code-reviewer.md",
+                         ".github/agents/ranger-code-reviewer.agent.md",
+                         ".github/hooks/stackrangers/gate-guard.py",
+                         ".github/hooks/stackrangers/gate-policy.json",
+                         ".github/hooks/stackrangers/policies/trading.json",
+                         ".github/hooks/stackrangers.json",
+                         "AGENTS.md"):
+            self.assertIn(expected, out)
+        self.assertIn("--agent copilot", out)   # the hook config that would be written
+        self.assertIn("nothing was written", out)
+
+    def test_dry_run_shows_the_merged_hook_config_and_changes_nothing(self):
+        os.makedirs(self.path(".cursor"))
+        mine = {"version": 1, "hooks": {"beforeShellExecution": [{"command": "./audit.sh"}]}}
+        before = json.dumps(mine)
+        with open(self.path(".cursor", "hooks.json"), "w", encoding="utf-8") as handle:
+            handle.write(before)
+        out = self.run_dry_run("cursor")
+        self.assertIn("merge .cursor/hooks.json", out)
+        self.assertIn("./audit.sh", out)
+        self.assertIn("--agent cursor", out)
+        with open(self.path(".cursor", "hooks.json"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), before)
+        found = [os.path.relpath(os.path.join(root, name), self.dest).replace("\\", "/")
+                 for root, _dirs, files in os.walk(self.dest) for name in files]
+        self.assertEqual(found, [".cursor/hooks.json"])
 
     def test_warns_about_a_copied_claude_gate(self):
         os.makedirs(self.path(".claude"))

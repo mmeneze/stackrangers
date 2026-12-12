@@ -5,10 +5,13 @@ Installs the skills, the reviewers and the gate hook into a project, in the layo
 reads. Claude Code uses the plugin instead (`/plugin install ranger --marketplace
 mmeneze/stackrangers`).
 
-  python install.py --target copilot [--dest <project>] [--source <payload>] [--ref <tag>]
-  python install.py --target kiro    [--dest <project>] [--source <payload>] [--ref <tag>]
+  python install.py --target copilot [--dest <project>] [--source <payload>] [--ref <tag>] [--dry-run]
+  python install.py --target kiro    [--dest <project>] [--source <payload>] [--ref <tag>] [--dry-run]
   python install.py --target codex   [...]
   python install.py --target cursor  [...]
+
+With --dry-run, prints every file that would be created, replaced or merged (and the merged
+hook config) and writes nothing.
 
 copilot (GitHub Copilot in VS Code and the Copilot CLI):
   .github/skills/<skill>/            skills (the ranger-* ones are /ranger-* commands)
@@ -193,7 +196,11 @@ def merge_config(existing, ours):
     return merged
 
 
-def write(path, text):
+def write(path, text, dry_run=False, report=None):
+    if dry_run:
+        if report is not None:
+            report(path)
+        return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
@@ -204,7 +211,15 @@ def read(path):
         return handle.read()
 
 
-def copy_tree_rewritten(src, dst, target):
+def copy_tree_rewritten(src, dst, target, dry_run=False, report=None):
+    if dry_run:
+        for folder, dirs, files in os.walk(src):
+            dirs.sort()
+            rel = os.path.relpath(folder, src)
+            for name in sorted(files):
+                if report is not None:
+                    report(os.path.normpath(os.path.join(dst, rel, name)))
+        return
     if os.path.isdir(dst):
         shutil.rmtree(dst)
     for folder, _dirs, files in os.walk(src):
@@ -219,53 +234,87 @@ def copy_tree_rewritten(src, dst, target):
                 shutil.copy2(source, dest)
 
 
-def install(payload, dest, target, log=print):
+def install(payload, dest, target, log=print, dry_run=False):
     paths = layout(target)
     agent_files = sorted(f for f in os.listdir(os.path.join(payload, "agents")) if f.endswith(".md"))
+
+    def report(path, verb=None):
+        try:
+            shown = os.path.relpath(path, dest)
+        except ValueError:
+            shown = path
+        shown = shown.replace("\\", "/")
+        if verb is None:
+            verb = "replace" if os.path.exists(path) else "create"
+        log(f"  {verb} {shown}")
+
+    suffix = " would be written" if dry_run else ""
 
     # Skills
     for skill in sorted(os.listdir(os.path.join(payload, "skills"))):
         src = os.path.join(payload, "skills", skill)
         # ranger-setup sets up the Claude Code plugin; here the installer does that job.
         if skill != "ranger-setup" and os.path.isfile(os.path.join(src, "SKILL.md")):
-            copy_tree_rewritten(src, os.path.join(dest, paths["skills"], skill), target)
+            copy_tree_rewritten(src, os.path.join(dest, paths["skills"], skill), target,
+                                dry_run=dry_run, report=report)
             if paths["skills"] == ".agents/skills" and \
                     "disable-model-invocation: true" in read(os.path.join(src, "SKILL.md")):
                 # Codex: a /ranger-* command runs only when you call it ($ranger-build).
                 write(os.path.join(dest, paths["skills"], skill, "agents", "openai.yaml"),
-                      "policy:\n  allow_implicit_invocation: false\n")
+                      "policy:\n  allow_implicit_invocation: false\n", dry_run=dry_run, report=report)
     reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
     for name in agent_files:
         _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
-        write(os.path.join(reviewers, name), rewrite(body.lstrip("\n"), target))
-    log(f"skills -> {paths['skills']}/ (reviewer instructions in ranger-build/reviewers/)")
+        write(os.path.join(reviewers, name), rewrite(body.lstrip("\n"), target),
+              dry_run=dry_run, report=report)
+    log(f"skills -> {paths['skills']}/ (reviewer instructions in ranger-build/reviewers/){suffix}")
 
     # Reviewers as custom agents (Copilot)
     if paths["agents"]:
         for name in agent_files:
             text = rewrite(copilot_agent(read(os.path.join(payload, "agents", name))), target)
-            write(os.path.join(dest, paths["agents"], name[:-3] + ".agent.md"), text)
-        log(f"reviewers -> {paths['agents']}/*.agent.md")
+            write(os.path.join(dest, paths["agents"], name[:-3] + ".agent.md"), text,
+                  dry_run=dry_run, report=report)
+        log(f"reviewers -> {paths['agents']}/*.agent.md{suffix}")
 
     # Gate hook
     hooks_dst = os.path.join(dest, paths["hooks"])
-    os.makedirs(hooks_dst, exist_ok=True)
+    if not dry_run:
+        os.makedirs(hooks_dst, exist_ok=True)
     for name in HOOK_FILES:
         source = os.path.join(payload, "hooks", name)
         target_file = os.path.join(hooks_dst, name)
         if name == "gate-policy.json" and os.path.exists(target_file) and read(target_file) != read(source):
-            shutil.copy2(source, target_file + ".new")
-            log(f"kept your changed {paths['hooks']}/gate-policy.json; the new one is gate-policy.json.new")
+            if dry_run:
+                report(target_file, "keep")
+                report(target_file + ".new")
+            else:
+                shutil.copy2(source, target_file + ".new")
+            log(f"kept your changed {paths['hooks']}/gate-policy.json; the new one "
+                f"{'would be' if dry_run else 'is'} gate-policy.json.new")
             continue
-        shutil.copy2(source, target_file)
-    if os.path.isdir(os.path.join(hooks_dst, "policies")):
-        shutil.rmtree(os.path.join(hooks_dst, "policies"))
-    shutil.copytree(os.path.join(payload, "hooks", "policies"), os.path.join(hooks_dst, "policies"))
-    for name in ("py.sh", "run-hook.cmd"):
-        path = os.path.join(hooks_dst, name)
-        os.chmod(path, os.stat(path).st_mode | 0o111)
+        if dry_run:
+            report(target_file)
+        else:
+            shutil.copy2(source, target_file)
+    policies_src = os.path.join(payload, "hooks", "policies")
+    policies_dst = os.path.join(hooks_dst, "policies")
+    if dry_run:
+        for folder, dirs, files in os.walk(policies_src):
+            dirs.sort()
+            rel = os.path.relpath(folder, policies_src)
+            for name in sorted(files):
+                report(os.path.normpath(os.path.join(policies_dst, rel, name)))
+    else:
+        if os.path.isdir(policies_dst):
+            shutil.rmtree(policies_dst)
+        shutil.copytree(policies_src, policies_dst)
+        for name in ("py.sh", "run-hook.cmd"):
+            path = os.path.join(hooks_dst, name)
+            os.chmod(path, os.stat(path).st_mode | 0o111)
     config_path = os.path.join(dest, paths["hook_config"])
     config = hook_config(target)
+    merged = False
     if target in SHARED_CONFIGS and os.path.exists(config_path):
         try:
             existing = json.loads(read(config_path))
@@ -276,18 +325,27 @@ def install(payload, dest, target, log=print):
                 f"Nothing was changed there: add the StackRangers entries by hand.")
             return 2
         config = merge_config(existing, config)
-    write(config_path, json.dumps(config, indent=2) + "\n")
-    log(f"gate -> {paths['hook_config']} + {paths['hooks']}/")
+        merged = True
+    if dry_run:
+        report(config_path, "merge" if merged else None)
+        log(json.dumps(config, indent=2))
+    else:
+        write(config_path, json.dumps(config, indent=2) + "\n")
+    log(f"gate -> {paths['hook_config']} + {paths['hooks']}/{suffix}")
 
     # Instructions file
     agents_md = os.path.join(dest, "AGENTS.md")
     if os.path.exists(agents_md):
+        if dry_run:
+            report(agents_md, "keep")
         log("AGENTS.md exists: left as is (StackRangers' template: claude/skills/ranger-setup/"
             "resources/CLAUDE.template.md in the repository)")
     else:
         template = read(os.path.join(payload, "skills", "ranger-setup", "resources", "CLAUDE.template.md"))
-        write(agents_md, rewrite(template, target).replace("CLAUDE.md", "AGENTS.md"))
-        log("AGENTS.md created from the template: fill in 'What this project is'")
+        write(agents_md, rewrite(template, target).replace("CLAUDE.md", "AGENTS.md"),
+              dry_run=dry_run, report=report)
+        log(f"AGENTS.md {'would be created' if dry_run else 'created'} from the template: "
+            "fill in 'What this project is'")
 
     # Warnings
     if target == "codex":
@@ -308,6 +366,8 @@ def install(payload, dest, target, log=print):
             "hooks in that file, and its command only works in bash with Claude Code's variables: "
             "on Windows it would block every command. Use the Claude Code plugin instead of the "
             "copied team (see /ranger-setup), then remove those hooks from .claude/settings.json.")
+    if dry_run:
+        log("dry-run: nothing was written.")
     return 0
 
 
@@ -342,6 +402,9 @@ def main(argv=None):
     parser.add_argument("--dest", default=".", help="project root (default: current folder)")
     parser.add_argument("--source", help="payload folder (the claude/ folder of a checkout)")
     parser.add_argument("--ref", help="branch or tag to clone (default: dist)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="print every file that would be created, replaced or merged "
+                             "(including the merged hook config) and write nothing")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -371,8 +434,9 @@ def main(argv=None):
             print(f"StackRangers: the payload ({version}) is older than 2.1.0 and its gate does not "
                   f"know {args.target}. Use --ref v2.1.0 or later.", file=sys.stderr)
             return 2
-        print(f"StackRangers {version} -> {dest} ({args.target})")
-        return install(payload, dest, args.target)
+        print(f"StackRangers {version} -> {dest} ({args.target})"
+              f"{' (dry-run)' if args.dry_run else ''}")
+        return install(payload, dest, args.target, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":
