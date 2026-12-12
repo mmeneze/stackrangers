@@ -152,8 +152,9 @@ class Installer(unittest.TestCase):
         self.dest = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dest, ignore_errors=True)
 
-    def run_install(self, target):
-        result = subprocess.run([sys.executable, INSTALL, "--target", target, "--dest", self.dest],
+    def run_install(self, target, dest=None):
+        result = subprocess.run([sys.executable, INSTALL, "--target", target,
+                                 "--dest", dest or self.dest],
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
@@ -163,6 +164,45 @@ class Installer(unittest.TestCase):
                                  "--dry-run"], capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
+
+    def run_uninstall(self, target, dest=None, script=None):
+        result = subprocess.run([sys.executable, script or INSTALL, "--uninstall",
+                                 "--target", target, "--dest", dest or self.dest],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def write_file(self, path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def assert_hook_denies(self, dest, target):
+        """Runs target's installed hook command as the agent would; a push must be denied."""
+        paths = install.layout(target)
+        with open(os.path.join(dest, paths["hook_config"]), encoding="utf-8") as handle:
+            config = json.load(handle)
+        if target == "cursor":
+            command = config["hooks"]["beforeShellExecution"][0]["command"]
+            payload = {"command": "git push origin main"}
+        else:
+            entry = config["hooks"]["PreToolUse"][0]["hooks"][0]
+            command = entry["commandWindows"] if sys.platform == "win32" else entry["command"]
+            payload = {"tool_name": "Bash", "tool_input": {"command": "git push origin main"}}
+        if sys.platform == "win32":
+            argv = ["powershell", "-NoProfile", "-NonInteractive", "-Command", command]
+        elif target == "cursor":
+            argv = ["sh", "-c", command]
+        else:
+            argv = ["bash", "-c", command]
+        if target == "codex":
+            subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+        result = subprocess.run(argv, cwd=dest, input=json.dumps(payload).encode("utf-8"),
+                                capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        got = data["permission"] if target == "cursor" else data["hookSpecificOutput"]["permissionDecision"]
+        self.assertEqual(got, "deny", target)
 
     def path(self, *parts):
         return os.path.join(self.dest, *parts)
@@ -382,6 +422,199 @@ class Installer(unittest.TestCase):
             data = json.loads(result.stdout)
             got = data["permission"] if agent == "cursor" else data["hookSpecificOutput"]["permissionDecision"]
             self.assertEqual(got, "deny", agent)
+
+    def test_uninstall_copilot_removes_only_stackrangers_files(self):
+        self.run_install("copilot")
+        skills = self.path(".github", "skills")
+        installed = sorted(os.listdir(skills))
+        self.write_file(self.path(".github", "skills", "my-skill", "SKILL.md"), "name: my-skill\n")
+        self.write_file(self.path(".github", "agents", "my-agent.agent.md"), "mine\n")
+        self.write_file(self.path(".github", "hooks", "my-hook.txt"), "mine\n")
+        self.write_file(self.path("AGENTS.md"), "mine\n")
+        out = self.run_uninstall("copilot")
+        self.assertIn("skills removed from .github/skills/", out)
+        for name in installed:   # ranger-* commands and the methodology skills alike
+            self.assertFalse(os.path.exists(os.path.join(skills, name)), name)
+        self.assertTrue(os.path.isfile(self.path(".github", "skills", "my-skill", "SKILL.md")))
+        self.assertFalse(os.path.exists(self.path(".github", "agents", "ranger-code-reviewer.agent.md")))
+        self.assertTrue(os.path.isfile(self.path(".github", "agents", "my-agent.agent.md")))
+        self.assertFalse(os.path.exists(self.path(".github", "hooks", "stackrangers")))
+        self.assertFalse(os.path.exists(self.path(".github", "hooks", "stackrangers.json")))
+        self.assertTrue(os.path.isfile(self.path(".github", "hooks", "my-hook.txt")))
+        with open(self.path("AGENTS.md"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "mine\n")
+
+    def test_uninstall_kiro_removes_only_its_files(self):
+        self.run_install("kiro")
+        self.write_file(self.path(".kiro", "skills", "my-skill", "SKILL.md"), "name: my-skill\n")
+        self.write_file(self.path("AGENTS.md"), "mine\n")
+        self.run_uninstall("kiro")
+        self.assertFalse(os.path.exists(self.path(".kiro", "skills", "ranger-build")))
+        self.assertFalse(os.path.exists(self.path(".kiro", "skills", "spec-writing")))
+        self.assertTrue(os.path.isfile(self.path(".kiro", "skills", "my-skill", "SKILL.md")))
+        self.assertFalse(os.path.exists(self.path(".kiro", "hooks", "stackrangers")))
+        self.assertFalse(os.path.exists(self.path(".kiro", "hooks", "stackrangers-gate.json")))
+        with open(self.path("AGENTS.md"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "mine\n")
+
+    def test_uninstall_leaves_other_targets_alone(self):
+        self.run_install("copilot")
+        self.run_install("kiro")
+        self.run_uninstall("copilot")
+        self.assertFalse(os.path.exists(self.path(".github", "skills", "ranger-build")))
+        self.assertTrue(os.path.isfile(self.path(".kiro", "skills", "ranger-build", "SKILL.md")))
+        self.assertTrue(os.path.isdir(self.path(".kiro", "hooks", "stackrangers")))
+        self.assertTrue(os.path.isfile(self.path(".kiro", "hooks", "stackrangers-gate.json")))
+
+    def test_uninstall_codex_keeps_other_tools_hooks(self):
+        mine = {"hooks": {"PreToolUse": [{"matcher": "Bash",
+                                           "hooks": [{"type": "command", "command": "./audit.sh"}]}],
+                          "SessionStart": [{"hooks": [{"type": "command", "command": "./notify.sh"}]}]}}
+        self.write_file(self.path(".codex", "hooks.json"), json.dumps(mine))
+        self.run_install("codex")
+        self.write_file(self.path(".agents", "skills", "my-skill", "SKILL.md"), "name: my-skill\n")
+        self.run_uninstall("codex")
+        with open(self.path(".codex", "hooks.json"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertEqual(json.loads(text)["hooks"], mine["hooks"])
+        self.assertNotIn("stackrangers", text)
+        self.assertFalse(os.path.exists(self.path(".codex", "hooks", "stackrangers")))
+        self.assertFalse(os.path.exists(self.path(".agents", "skills", "ranger-build")))
+        self.assertFalse(os.path.exists(self.path(".agents", "skills", "spec-writing")))
+        self.assertTrue(os.path.isfile(self.path(".agents", "skills", "my-skill", "SKILL.md")))
+        self.assertTrue(os.path.isfile(self.path("AGENTS.md")))
+
+    def test_uninstall_cursor_keeps_other_tools_hooks(self):
+        mine = {"version": 1, "hooks": {"beforeShellExecution": [{"command": "./audit.sh"}],
+                                         "stop": [{"command": "./notify.sh"}]}}
+        self.write_file(self.path(".cursor", "hooks.json"), json.dumps(mine))
+        self.run_install("cursor")
+        self.run_uninstall("cursor")
+        with open(self.path(".cursor", "hooks.json"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertEqual(json.loads(text)["hooks"], mine["hooks"])
+        self.assertNotIn("stackrangers", text)
+        self.assertFalse(os.path.exists(self.path(".cursor", "hooks", "stackrangers")))
+        self.assertTrue(os.path.isfile(self.path("AGENTS.md")))
+
+    def test_uninstall_removes_shared_config_when_no_other_hooks_left(self):
+        for target, config in (("codex", ".codex/hooks.json"), ("cursor", ".cursor/hooks.json")):
+            with self.subTest(target=target):
+                dest = os.path.join(self.dest, target)
+                os.makedirs(dest)
+                self.run_install(target, dest=dest)
+                self.assertTrue(os.path.isfile(os.path.join(dest, config)))
+                self.run_uninstall(target, dest=dest)
+                self.assertFalse(os.path.exists(os.path.join(dest, config)))
+                hooks = install.layout(target)["hooks"].split("/")
+                self.assertFalse(os.path.exists(os.path.join(dest, *hooks)))
+                self.assertTrue(os.path.isfile(os.path.join(dest, "AGENTS.md")))
+
+    def test_uninstall_one_shared_target_keeps_skills_for_the_other(self):
+        # Codex and Cursor share .agents/skills/: uninstalling one must not pull the
+        # skills (or the gate) out from under the other, in either order.
+        for first, second in (("codex", "cursor"), ("cursor", "codex")):
+            with self.subTest(first=first, second=second):
+                dest = os.path.join(self.dest, first + "-then-" + second)
+                os.makedirs(dest)
+                self.run_install(first, dest=dest)
+                self.run_install(second, dest=dest)
+                out = self.run_uninstall(first, dest=dest)
+                self.assertIn("skills kept in .agents/skills/", out)
+                self.assertIn(second + " still uses the shared skills", out)
+                self.assertTrue(os.path.isfile(os.path.join(
+                    dest, ".agents", "skills", "ranger-build", "SKILL.md")))
+                self.assertTrue(os.path.isfile(os.path.join(
+                    dest, ".agents", "skills", "spec-writing", "SKILL.md")))
+                second_paths = install.layout(second)
+                self.assertTrue(os.path.isdir(os.path.join(dest, second_paths["hooks"])))
+                with open(os.path.join(dest, second_paths["hook_config"]),
+                          encoding="utf-8") as handle:
+                    second_config = handle.read()
+                self.assertIn("stackrangers", second_config)
+                self.assertIn("--agent " + second, second_config)
+                first_paths = install.layout(first)
+                self.assertFalse(os.path.exists(os.path.join(dest, first_paths["hooks"])))
+                self.assertFalse(os.path.exists(os.path.join(dest, first_paths["hook_config"])))
+                self.assert_hook_denies(dest, second)   # the other target still works
+                self.run_uninstall(second, dest=dest)   # last shared target: skills go now
+                self.assertFalse(os.path.exists(os.path.join(
+                    dest, ".agents", "skills", "ranger-build")))
+                self.assertFalse(os.path.exists(os.path.join(
+                    dest, ".agents", "skills", "spec-writing")))
+
+    def test_uninstall_keeps_a_user_owned_methodology_skill(self):
+        # METHODOLOGY_SKILLS are generic names: a folder is removed only when install()
+        # provably wrote it (the marker), never by name alone.
+        self.run_install("copilot")
+        self.assertTrue(os.path.isfile(self.path(
+            ".github", "skills", "spec-writing", install.SKILL_MARKER)))
+        shutil.rmtree(self.path(".github", "skills", "spec-writing"))
+        mine = "---\nname: spec-writing\ndescription: My own notes\n---\n\nMine.\n"
+        self.write_file(self.path(".github", "skills", "spec-writing", "SKILL.md"), mine)
+        self.write_file(self.path(".github", "skills", "spec-writing", "notes.md"), "mine\n")
+        out = self.run_uninstall("copilot")
+        self.assertIn("kept skill folders not written by StackRangers", out)
+        self.assertIn("spec-writing", out)
+        self.assertFalse(os.path.exists(self.path(".github", "skills", "ranger-build")))
+        with open(self.path(".github", "skills", "spec-writing", "SKILL.md"),
+                  encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), mine)
+        self.assertTrue(os.path.isfile(self.path(".github", "skills", "spec-writing", "notes.md")))
+        self.run_uninstall("copilot")   # again: still kept
+        self.assertTrue(os.path.isfile(self.path(".github", "skills", "spec-writing", "SKILL.md")))
+        # A user skill where StackRangers was never installed survives too.
+        dest = os.path.join(self.dest, "fresh")
+        os.makedirs(dest)
+        self.write_file(os.path.join(dest, ".kiro", "skills", "retrospective", "SKILL.md"),
+                        "name: retrospective\n\nMine.\n")
+        self.run_uninstall("kiro", dest=dest)
+        with open(os.path.join(dest, ".kiro", "skills", "retrospective", "SKILL.md"),
+                  encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "name: retrospective\n\nMine.\n")
+
+    def test_uninstall_is_idempotent_and_needs_no_payload(self):
+        self.assertIn("nothing StackRangers found", self.run_uninstall("copilot"))
+        self.assertFalse(os.path.exists(self.path("AGENTS.md")))
+        # A downloaded copy has no payload next to it: uninstall must not fetch one.
+        script = self.path("tools", "install.py")
+        os.makedirs(os.path.dirname(script))
+        shutil.copy(INSTALL, script)
+        self.assertIn("nothing StackRangers found", self.run_uninstall("cursor", script=script))
+        self.run_install("copilot")
+        self.run_uninstall("copilot")
+        self.assertIn("nothing StackRangers found", self.run_uninstall("copilot"))
+
+    def test_uninstall_leaves_an_unreadable_shared_config_alone(self):
+        self.write_file(self.path(".codex", "hooks.json"), "[not json")
+        self.write_file(self.path(".agents", "skills", "ranger-build", "SKILL.md"),
+                        "name: ranger-build\n")
+        result = subprocess.run([sys.executable, INSTALL, "--uninstall", "--target", "codex",
+                                 "--dest", self.dest], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Nothing was changed", result.stdout)
+        with open(self.path(".codex", "hooks.json"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "[not json")
+        self.assertTrue(os.path.isfile(self.path(".agents", "skills", "ranger-build", "SKILL.md")))
+
+    def test_methodology_skills_match_the_payload(self):
+        payload = set(os.listdir(os.path.join(ROOT, "claude", "skills"))) - {"ranger-setup"}
+        self.assertEqual(set(install.METHODOLOGY_SKILLS),
+                         {name for name in payload if not name.startswith("ranger-")})
+
+    def test_unmerge_config_keeps_other_tools_hooks(self):
+        existing = {"version": 1, "hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [
+                {"command": "./.cursor/hooks/stackrangers/run-hook.cmd gate-guard.py"},
+                {"command": "./audit.sh"}]}],
+            "beforeShellExecution": [{"command": "./.cursor/hooks/stackrangers/run-hook.cmd"}],
+            "stop": [{"command": "./notify.sh"}]}}
+        cleaned = install.unmerge_config(existing)
+        self.assertEqual(cleaned["version"], 1)
+        self.assertEqual(cleaned["hooks"]["PreToolUse"][0]["hooks"], [{"command": "./audit.sh"}])
+        self.assertNotIn("beforeShellExecution", cleaned["hooks"])
+        self.assertEqual(cleaned["hooks"]["stop"], [{"command": "./notify.sh"}])
+        self.assertEqual(len(existing["hooks"]["beforeShellExecution"]), 1)   # input untouched
 
     def test_rewrite(self):
         self.assertEqual(install.rewrite("bash .claude/hooks/py.sh .claude/skills/x", "kiro"),

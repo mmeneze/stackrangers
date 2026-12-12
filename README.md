@@ -11,7 +11,7 @@ Linux and Windows.
 /ranger-build add CSV export to the reports page
 ```
 
-> Built by MnzAI Labs. v2.3.0. Apache-2.0.
+> Built by MnzAI Labs. v2.4.0. Apache-2.0.
 
 ---
 

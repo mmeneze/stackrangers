@@ -9,6 +9,7 @@ mmeneze/stackrangers`).
   python install.py --target kiro    [--dest <project>] [--source <payload>] [--ref <tag>] [--dry-run]
   python install.py --target codex   [...]
   python install.py --target cursor  [...]
+  python install.py --uninstall --target copilot [--dest <project>]
 
 With --dry-run, prints every file that would be created, replaced or merged (and the merged
 hook config) and writes nothing.
@@ -36,6 +37,10 @@ The payload is the `claude/` folder of a StackRangers checkout. Without --source
 next to this script is used; if there is none, the `dist` branch (or --ref) is cloned with git.
 Installing again replaces only StackRangers' own files and keeps a changed gate-policy.json
 (the new one is written next to it as gate-policy.json.new).
+With --uninstall it removes only those files again (no payload is fetched), strips only
+StackRangers' entries from a shared hook config and never removes AGENTS.md. A skill folder
+is removed only when it carries the marker install() wrote into it, and the shared
+.agents/skills/ folders are kept while the other of Codex/Cursor is still installed.
 """
 
 import argparse
@@ -52,6 +57,33 @@ TARGETS = ("copilot", "kiro", "codex", "cursor")
 # Hook configs shared with other tools: StackRangers' entries are merged into them.
 SHARED_CONFIGS = ("codex", "cursor")
 HOOK_FILES = ("gate-guard.py", "gate-policy.json", "py.sh", "run-hook.cmd")
+# The methodology skills the installer copies next to the ranger-* commands (everything in
+# claude/skills/ except ranger-setup). These names are generic, so a name alone is not proof
+# StackRangers wrote a folder: --uninstall only removes a candidate skill folder that carries
+# SKILL_MARKER (written by install() into every skill it copies). A test keeps this list in
+# sync with claude/skills/.
+METHODOLOGY_SKILLS = ("architecture-design", "design-excellence", "eval-harness", "observability",
+                      "product-discovery", "release-readiness", "repo-standards", "retrospective",
+                      "spec-writing")
+SKILL_MARKER = ".stackrangers-installed"
+
+
+def _skill_marker_text(skill):
+    return f"StackRangers skill '{skill}' installed by install.py\n"
+
+
+def _is_stackrangers_skill(path, name):
+    """True only when install() provably wrote this skill folder: it is a folder carrying
+    SKILL_MARKER with exactly the text install() writes for that skill name."""
+    if not os.path.isdir(path) or os.path.islink(path):
+        return False
+    marker = os.path.join(path, SKILL_MARKER)
+    if not os.path.isfile(marker) or os.path.islink(marker):
+        return False
+    try:
+        return read(marker) == _skill_marker_text(name)
+    except OSError:
+        return False
 
 # Claude tool names in agent frontmatter -> Copilot custom-agent tool aliases.
 COPILOT_TOOLS = {"read": "read", "grep": "search", "glob": "search", "bash": "execute",
@@ -196,6 +228,35 @@ def merge_config(existing, ours):
     return merged
 
 
+def unmerge_config(existing):
+    """Inverse of merge_config: drops StackRangers' entries from a shared hook config,
+    keeping every other entry, event and top-level key. An event left with no entries is
+    dropped (unless it was already empty); a group that mixes ours with another tool's
+    inner hooks keeps the group without ours."""
+    cleaned = dict(existing)
+    hooks = {}
+    for event, entries in (existing.get("hooks") or {}).items():
+        if not isinstance(entries, list):
+            hooks[event] = entries
+            continue
+        kept = []
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("hooks"), list):
+                inner = [h for h in entry["hooks"] if not _ours(h)]
+                if not inner:
+                    continue
+                if len(inner) != len(entry["hooks"]):
+                    entry = dict(entry)
+                    entry["hooks"] = inner
+                kept.append(entry)
+            elif not _ours(entry):
+                kept.append(entry)
+        if kept or not entries:
+            hooks[event] = kept
+    cleaned["hooks"] = hooks
+    return cleaned
+
+
 def write(path, text, dry_run=False, report=None):
     if dry_run:
         if report is not None:
@@ -262,6 +323,10 @@ def install(payload, dest, target, log=print, dry_run=False):
                 # Codex: a /ranger-* command runs only when you call it ($ranger-build).
                 write(os.path.join(dest, paths["skills"], skill, "agents", "openai.yaml"),
                       "policy:\n  allow_implicit_invocation: false\n", dry_run=dry_run, report=report)
+            # Proof for --uninstall that this folder is StackRangers', not the user's own
+            # skill that happens to share a generic name (e.g. spec-writing).
+            write(os.path.join(dest, paths["skills"], skill, SKILL_MARKER),
+                  _skill_marker_text(skill), dry_run=dry_run, report=report)
     reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
     for name in agent_files:
         _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
@@ -371,6 +436,141 @@ def install(payload, dest, target, log=print, dry_run=False):
     return 0
 
 
+def _remove(path):
+    """Removes a file, symlink or folder tree; returns whether anything was there."""
+    if os.path.islink(path) or os.path.isfile(path):
+        os.remove(path)
+        return True
+    if os.path.isdir(path):
+        shutil.rmtree(path)
+        return True
+    return False
+
+
+def _prune_empty(path, stop):
+    """Removes path and its parents while they are empty, stopping before stop (the project
+    root itself is never removed). A folder still holding other tools' files stays."""
+    while path != stop and path.startswith(stop + os.sep):
+        try:
+            os.rmdir(path)
+        except OSError:
+            break
+        path = os.path.dirname(path)
+
+
+def _other_shared_target_installed(dest, target):
+    """Codex and Cursor share .agents/skills/. Returns the other shared target when it still
+    looks installed in this project -- its hook config still has StackRangers entries, its
+    stackrangers hook folder is still there, or its hook config cannot be read (be
+    conservative: keeping skills costs nothing, deleting the other agent's skills does) --
+    else None."""
+    if target not in SHARED_CONFIGS:
+        return None
+    for other in SHARED_CONFIGS:
+        if other == target:
+            continue
+        other_paths = layout(other)
+        config_path = os.path.join(dest, other_paths["hook_config"])
+        if os.path.isfile(config_path):
+            try:
+                existing = json.loads(read(config_path))
+            except (OSError, ValueError):
+                return other
+            if isinstance(existing, dict) and _ours(existing.get("hooks")):
+                return other
+        if os.path.isdir(os.path.join(dest, other_paths["hooks"])):
+            return other
+    return None
+
+
+def uninstall(dest, target, log=print):
+    """Removes only what install() wrote for target: the ranger-* and methodology skills
+    (only folders carrying the marker install() wrote, so a user's own same-named skill
+    survives), the ranger-*.agent.md reviewers, the stackrangers hook folder and
+    StackRangers' hook config (only its entries when the config is shared). The shared
+    .agents/skills/ folders are kept while the other of Codex/Cursor is still installed.
+    AGENTS.md is never touched, and running it again (or on a project that has none of
+    this) is a no-op. Returns 2, changing nothing, when a shared hook config cannot be
+    read."""
+    paths = layout(target)
+    config_path = os.path.join(dest, paths["hook_config"])
+    existing = None
+    if target in SHARED_CONFIGS and os.path.exists(config_path):
+        try:
+            existing = json.loads(read(config_path))
+            if not isinstance(existing, dict) or not isinstance(existing.get("hooks", {}), dict):
+                raise ValueError("unexpected shape")
+        except ValueError as exc:
+            log(f"ERROR: {paths['hook_config']} is not a hook config I can read ({exc}). "
+                f"Nothing was changed: fix or remove it, then run --uninstall again.")
+            return 2
+
+    removed = False
+
+    skills_dir = os.path.join(dest, paths["skills"])
+    if os.path.isdir(skills_dir):
+        other = _other_shared_target_installed(dest, target)
+        if other:
+            log(f"skills kept in {paths['skills']}/: {other} still uses the shared skills "
+                f"(its StackRangers hooks are still installed); uninstall {other} to remove them")
+        else:
+            candidates = [name for name in sorted(os.listdir(skills_dir))
+                          if name.startswith("ranger-") or name in METHODOLOGY_SKILLS]
+            names = [name for name in candidates
+                     if _is_stackrangers_skill(os.path.join(skills_dir, name), name)]
+            kept = [name for name in candidates if name not in names]
+            for name in names:
+                _remove(os.path.join(skills_dir, name))
+            if names:
+                removed = True
+                log(f"skills removed from {paths['skills']}/")
+            if kept:
+                log(f"kept skill folders not written by StackRangers in {paths['skills']}/: "
+                    f"{', '.join(kept)}")
+
+    if paths["agents"]:
+        agents_dir = os.path.join(dest, paths["agents"])
+        if os.path.isdir(agents_dir):
+            names = [name for name in sorted(os.listdir(agents_dir))
+                     if name.startswith("ranger-") and name.endswith(".agent.md")]
+            for name in names:
+                _remove(os.path.join(agents_dir, name))
+            if names:
+                removed = True
+                log(f"reviewers removed from {paths['agents']}/")
+
+    if _remove(os.path.join(dest, paths["hooks"])):
+        removed = True
+        log(f"gate hook removed: {paths['hooks']}/")
+
+    if target in SHARED_CONFIGS:
+        if existing is not None:
+            cleaned = unmerge_config(existing)
+            if cleaned != existing:
+                removed = True
+                if not any(cleaned["hooks"].values()) and set(cleaned) <= {"hooks", "version"}:
+                    _remove(config_path)
+                    log(f"gate hook removed: {paths['hook_config']} (no other hooks left in it)")
+                else:
+                    write(config_path, json.dumps(cleaned, indent=2) + "\n")
+                    log(f"removed StackRangers entries from {paths['hook_config']}; "
+                        "the other hooks stay")
+    elif _remove(config_path):
+        removed = True
+        log(f"gate hook removed: {paths['hook_config']}")
+
+    for folder in (paths["skills"], paths["agents"] or "", os.path.dirname(paths["hooks"]),
+                   os.path.dirname(paths["hook_config"])):
+        if folder:
+            _prune_empty(os.path.join(dest, folder), dest)
+
+    if os.path.exists(os.path.join(dest, "AGENTS.md")):
+        log("AGENTS.md left as is")
+    log(f"StackRangers uninstalled ({target})." if removed
+        else f"nothing StackRangers found for {target} in this project.")
+    return 0
+
+
 def local_payload(script):
     """The payload next to this script, only when it runs from scripts/ of a StackRangers
     checkout. A downloaded install.py returns "" and clones the payload instead, even when a
@@ -399,6 +599,8 @@ def fetch_payload(ref, tmp):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--target", choices=TARGETS, required=True)
+    parser.add_argument("--uninstall", action="store_true",
+                        help="remove StackRangers' files for --target (AGENTS.md is kept)")
     parser.add_argument("--dest", default=".", help="project root (default: current folder)")
     parser.add_argument("--source", help="payload folder (the claude/ folder of a checkout)")
     parser.add_argument("--ref", help="branch or tag to clone (default: dist)")
@@ -411,11 +613,16 @@ def main(argv=None):
 
     dest = os.path.abspath(args.dest)
     if os.path.abspath(os.path.expanduser("~")) == dest:
-        print("StackRangers: refusing to install into your home folder.", file=sys.stderr)
+        verb = "uninstall from" if args.uninstall else "install into"
+        print(f"StackRangers: refusing to {verb} your home folder.", file=sys.stderr)
         return 2
     if not os.path.isdir(dest):
         print(f"StackRangers: {dest} is not a folder.", file=sys.stderr)
         return 2
+
+    if args.uninstall:   # no payload is fetched: everything removed is known from the layout
+        print(f"StackRangers: uninstalling ({args.target}) from {dest}")
+        return uninstall(dest, args.target)
 
     here = "" if args.ref else local_payload(globals().get("__file__") or "")
     with tempfile.TemporaryDirectory() as tmp:
