@@ -102,6 +102,7 @@ python3 install.py --target codex        # OpenAI Codex (CLI and IDE extension)
 python3 install.py --target cursor       # Cursor
 python3 install.py --target kiro         # Kiro
 python3 install.py --target copilot --ref v2.1.0   # a specific release tag
+python3 install.py --target copilot --dry-run      # preview only: list the files, write nothing
 ```
 
 On Windows use `python` or `py -3` (not the Microsoft Store `python3` shortcut).
