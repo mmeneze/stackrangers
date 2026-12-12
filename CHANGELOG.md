@@ -3,6 +3,11 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.3.0 — install.py --dry-run
+- **`install.py --dry-run`**: prints every file that would be created, replaced or merged
+  (skills, reviewers, gate hook files and policies, the hook config, and `AGENTS.md`), shows
+  the merged hook config for Codex and Cursor, and writes nothing.
+
 ## v2.2.0 — OpenAI Codex and Cursor
 - **`install.py --target codex|cursor`**: both get the skills in the shared `.agents/skills/`
   folder (Codex calls them as `$ranger-build`, Cursor as `/ranger-build`). The `ranger-*` skills
