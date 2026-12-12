@@ -68,6 +68,34 @@ class Packaging(unittest.TestCase):
             with open(path, encoding="utf-8") as handle:
                 self.assertLess(len(handle.read()), 20000, path)
 
+    def test_skill_metadata_fits_agent_limits(self):
+        paths = sorted(glob.glob(os.path.join(PAYLOAD, "skills", "*", "SKILL.md")))
+        self.assertTrue(paths, "No shipped skills found")
+        for path in paths:
+            with self.subTest(skill=os.path.basename(os.path.dirname(path))):
+                with open(path, encoding="utf-8") as handle:
+                    header = re.match(r"\A---\n(.*?)\n---(?:\n|\Z)", handle.read(), re.DOTALL)
+                self.assertIsNotNone(header, "Missing frontmatter")
+                name = re.search(r"^name:[ \t]*(\S+)[ \t]*$", header[1], re.MULTILINE)
+                self.assertIsNotNone(name, "Missing skill name")
+                self.assertRegex(name[1], r"^[a-z0-9-]{1,64}$")
+                self.assertEqual(name[1], os.path.basename(os.path.dirname(path)))
+                desc = re.search(
+                    r"^description:[ \t]*([^\n]*)(\n(?:[ \t]+[^\n]*(?:\n|$))*)?",
+                    header[1],
+                    re.MULTILINE,
+                )
+                self.assertIsNotNone(desc, "Missing description")
+                style = desc[1].strip()
+                if style in {">", "|"}:
+                    lines = [line.strip() for line in (desc[2] or "").splitlines()[1:]]
+                    separator = " " if style == ">" else "\n"
+                    description = separator.join(lines).strip()
+                else:
+                    description = style
+                self.assertTrue(description, "Description must not be empty")
+                self.assertLessEqual(len(description), 1024, "Description exceeds agent metadata limit")
+
     def test_no_old_prefix(self):
         for path in glob.glob(os.path.join(PAYLOAD, "**", "*.md"), recursive=True):
             if path.endswith("CHANGELOG.md"):

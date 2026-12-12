@@ -11,7 +11,7 @@
       "name": "ranger",
       "source": "./claude",
       "description": "An agentic engineering team for coding agents: one command builds the feature, read-only reviewers check it, deterministic gates guard anything irreversible.",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "homepage": "https://github.com/mmeneze/stackrangers",
       "license": "Apache-2.0",
       "keywords": [

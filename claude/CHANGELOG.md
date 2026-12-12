@@ -3,6 +3,10 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.2.1 — Skill metadata validation
+
+- Check the name and description length of every shipped skill in the packaging tests.
+
 ## v2.2.0 — OpenAI Codex and Cursor
 - **`install.py --target codex|cursor`**: both get the skills in the shared `.agents/skills/`
   folder (Codex calls them as `$ranger-build`, Cursor as `/ranger-build`). The `ranger-*` skills
