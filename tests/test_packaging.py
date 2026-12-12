@@ -5,6 +5,7 @@ import glob
 import json
 import os
 import re
+import tempfile
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -14,6 +15,44 @@ PAYLOAD = os.path.join(ROOT, "claude")
 def load(*parts):
     with open(os.path.join(ROOT, *parts), encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def frontmatter(path):
+    """Read the simple `key: value` / folded-block frontmatter of a SKILL.md (#12)."""
+    with open(path, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    assert lines and lines[0] == "---", f"missing frontmatter: {path}"
+    end = lines.index("---", 1)
+    fields = {}
+    index = 1
+    while index < end:
+        key, _, value = lines[index].partition(":")
+        key, value = key.strip(), value.strip()
+        if value in (">", "|"):
+            folded = []
+            index += 1
+            while index < end and (lines[index].startswith(" ") or not lines[index].strip()):
+                folded.append(lines[index].strip())
+                index += 1
+            fields[key] = " ".join(part for part in folded if part)
+            continue
+        fields[key] = value
+        index += 1
+    return fields
+
+
+def frontmatter_errors(path):
+    """Return every reason a skill's frontmatter would be rejected by an editor (#12)."""
+    fields = frontmatter(path)
+    name = fields.get("name", "")
+    folder = os.path.basename(os.path.dirname(path))
+    description = fields.get("description", "")
+    errors = []
+    if not re.fullmatch(r"[a-z0-9-]{1,64}", name) or name != folder:
+        errors.append(f"name {name!r} must match ^[a-z0-9-]{{1,64}}$ and equal {folder!r}")
+    if len(description) > 1024:
+        errors.append(f"description is {len(description)} characters (limit 1024)")
+    return errors
 
 
 class Packaging(unittest.TestCase):
@@ -67,6 +106,25 @@ class Packaging(unittest.TestCase):
         for path in glob.glob(os.path.join(PAYLOAD, "skills", "*", "SKILL.md")):
             with open(path, encoding="utf-8") as handle:
                 self.assertLess(len(handle.read()), 20000, path)
+
+    def test_skill_frontmatter_fits_editor_limits(self):
+        paths = sorted(glob.glob(os.path.join(PAYLOAD, "skills", "*", "SKILL.md")))
+        self.assertGreaterEqual(len(paths), 10)
+        for path in paths:
+            self.assertEqual(frontmatter_errors(path), [], path)
+
+    def test_frontmatter_guard_rejects_invalid_fixtures(self):
+        # Negative control: the guard must fail on both problems it claims to catch.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "good-folder")
+            os.mkdir(folder)
+            path = os.path.join(folder, "SKILL.md")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("---\nname: Bad_Name\ndescription: >\n  "
+                             + ("x" * 1100) + "\n---\n\n# body\n")
+            errors = frontmatter_errors(path)
+            self.assertTrue(any("name 'Bad_Name'" in error for error in errors), errors)
+            self.assertTrue(any("1100 characters" in error for error in errors), errors)
 
     def test_no_old_prefix(self):
         for path in glob.glob(os.path.join(PAYLOAD, "**", "*.md"), recursive=True):
