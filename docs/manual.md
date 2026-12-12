@@ -403,3 +403,44 @@ preset it names) is missing or invalid. Fix it by hand, or run the installer aga
 
 **Two prompts for the same command.** The plugin and a copied team are both installed, so the
 gate runs twice. `/ranger-setup` explains which files to remove.
+
+### In GitHub Copilot, Codex, Cursor and Kiro
+
+Install for these agents is in [Install](#2-install). In each one a blocked command carries a
+`GATE [<group>]: ...` reason (for example `GATE [deploy]: git push to main or master ...`). What
+differs is how to check that the hook is loaded and what happens next:
+
+**GitHub Copilot** (`.github/hooks/stackrangers.json`, hook files in `.github/hooks/stackrangers/`).
+Open the Copilot hooks view for the workspace and check that the StackRangers `PreToolUse` hook is
+listed and enabled. A sensitive command becomes an approval prompt showing the `GATE [...]` reason
+(approve to run it through the agent); a catastrophic command is denied outright. If every command
+is blocked, see the shared note below.
+
+**Codex** (`.codex/hooks.json`, hook files in `.codex/hooks/stackrangers/`). Run `/hooks` in the
+project: the project must be trusted, and each new or changed hook must be trusted once before it
+runs (look for the "StackRangers gate" `PreToolUse` hook). Codex cannot ask for approval from a
+hook, so a gated command is blocked and the reason tells the agent to hand you the exact command
+to run yourself. If every command is blocked, see the shared note below.
+
+**Cursor** (`.cursor/hooks.json`, hook files in `.cursor/hooks/stackrangers/`). Check Cursor's
+hooks settings for the project: the `beforeShellExecution` and `preToolUse` entries in
+`.cursor/hooks.json`. Cursor's `ask` from a hook is not reliable in every mode, so a gated command
+is blocked with a `GATE [...]` message and handed to you to run. If every command is blocked, see
+the shared note below.
+
+**Kiro** (`.kiro/hooks/stackrangers-gate.json`, hook files in `.kiro/hooks/stackrangers/`). Open
+the Agent Hooks section of the Kiro panel and check that the "StackRangers gate" hook is enabled.
+Kiro has no approval prompt from a hook: a gated command is blocked (the hook exits non-zero and
+the `GATE [...]` reason reaches the agent) and handed to you to run. If every command is blocked,
+see the shared note below.
+
+**Every command blocked in any of them (even `git status`).** Read the reason first. With
+`StackRangers: no working Python 3.8+ found ...` the Python finder next to the gate hook (`py.sh`
+or `run-hook.cmd`) found no usable interpreter and the gate fails closed on purpose: install
+Python 3.8+ and make sure `python3`, `python` or `py -3` runs a real interpreter (on Windows,
+from python.org with the Microsoft Store shortcut off; on macOS, the Xcode Command Line Tools or
+Python from python.org), as in the first entry above. With `GATE [policy]`, the
+`gate-policy.json` next to that agent's gate hook is missing or invalid: fix it by hand or re-run
+the installer for that agent ([Install](#2-install)). In Copilot, also check for a copied Claude
+gate in `.claude/settings.json`: Copilot runs those hooks too, and on Windows they block every
+command (see [Install](#2-install)).
