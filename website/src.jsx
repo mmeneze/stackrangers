@@ -10,9 +10,20 @@ const targets = ['', 'copilot', 'codex', 'cursor', 'kiro']
 
 const translations = {
   en: {
-    nav: ['Workflow', 'Install', 'Docs'], hero: ['One command.', 'A team of reviewers.'],
+    nav: ['Workflow', 'Install', 'Docs', 'Team'], hero: ['One command.', 'A team of reviewers.'],
     intro: 'StackRangers helps your coding agent plan, build, and verify a feature. Specialized reviewers check the work, and sensitive actions stay under human control.',
-    cta: 'Get started', source: 'View on GitHub', imageAlt: 'Three robotic ant engineers reviewing a design around a laptop',
+    cta: 'Get started', source: 'View on GitHub', imageAlt: 'Eight robotic ants working in two rows of interconnected chambers inside an anthill',
+    team: 'Meet the team',
+    roles: [
+      ['Implementation', 'Laptop'],
+      ['Architecture', 'Blueprint'],
+      ['Security', 'Lock and scanner'],
+      ['Code review', 'Magnifier and code monitor'],
+      ['Design', 'Tablet and stylus'],
+      ['Tests', 'Diagnostic instrument'],
+      ['AI evaluations', 'Graph of connected nodes'],
+      ['Repository standards', 'Checklist and document trays'],
+    ],
     workflow: 'From request to release', demo: 'Interactive demo', step: 'Next step', reset: 'Start again',
     stages: ['Specify', 'Implement', 'Review', 'Verify'],
     request: 'add CSV export to the reports page',
@@ -35,9 +46,20 @@ const translations = {
     license: 'Apache 2.0 license',
   },
   pt: {
-    nav: ['Fluxo', 'Instalação', 'Documentação'], hero: ['Um comando.', 'Um time de revisão.'],
+    nav: ['Fluxo', 'Instalação', 'Documentação', 'Equipe'], hero: ['Um comando.', 'Um time de revisão.'],
     intro: 'O StackRangers ajuda seu agente de código a planejar, implementar e validar uma funcionalidade. Revisores especialistas conferem o trabalho, e ações sensíveis ficam sob controle humano.',
-    cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Três formigas robóticas revisam um projeto ao redor de um notebook',
+    cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Oito formigas robóticas trabalhando em duas fileiras de câmaras interligadas num formigueiro',
+    team: 'Conheça a equipe',
+    roles: [
+      ['Implementação', 'Notebook'],
+      ['Arquitetura', 'Planta técnica'],
+      ['Segurança', 'Cadeado e scanner'],
+      ['Revisão de código', 'Lupa e monitor de código'],
+      ['Design', 'Tablet e caneta digital'],
+      ['Testes', 'Instrumento de diagnóstico'],
+      ['Avaliações de IA', 'Grafo de nós conectados'],
+      ['Padrões do repositório', 'Checklist e bandejas de documentos'],
+    ],
     workflow: 'Do pedido à entrega', demo: 'Demonstração interativa', step: 'Próxima etapa', reset: 'Recomeçar',
     stages: ['Especificar', 'Implementar', 'Revisar', 'Validar'],
     request: 'adicionar exportação CSV à página de relatórios',
@@ -147,7 +169,7 @@ function App() {
         <div className="shell header-inner">
           <a className="wordmark" href="#top"><Wordmark /></a>
           <nav aria-label={language === 'pt' ? 'Navegação principal' : 'Main navigation'}>
-            <a href="#workflow">{t.nav[0]}</a><a href="#install">{t.nav[1]}</a><a href={repo + '/blob/main/docs/manual.md'}>{t.nav[2]}</a>
+            <a href="#team">{t.nav[3]}</a><a href="#workflow">{t.nav[0]}</a><a href="#install">{t.nav[1]}</a><a href={repo + '/blob/main/docs/manual.md'}>{t.nav[2]}</a>
           </nav>
           <button className="language" type="button" onClick={() => setLanguage(language === 'pt' ? 'en' : 'pt')}
             aria-label={language === 'pt' ? 'Read in English' : 'Ler em português'}>{language === 'pt' ? 'EN' : 'PT'}</button>
@@ -164,13 +186,28 @@ function App() {
               <a className="secondary" href={repo}>{t.source} <span aria-hidden="true">↗</span></a>
             </div>
           </div>
-          <div className="hero-art">
-            <img src={art} width="1200" height="900" alt={t.imageAlt} fetchPriority="high" />
-          </div>
         </section>
         <ul className="hosts" aria-label={language === 'pt' ? 'Ferramentas compatíveis' : 'Supported coding agents'}>
           {platforms.map(platform => <li key={platform}>{platform}</li>)}
         </ul>
+        <section className="section team" id="team">
+          <h2>{t.team}</h2>
+          <figure>
+            <div className="hero-art">
+              <img src={art} width="1536" height="1024" alt={t.imageAlt} fetchPriority="high" />
+            </div>
+            <figcaption>
+              <ol className="team-roles">
+                {t.roles.map(([role, tool], index) => (
+                  <li key={role}>
+                    <span className="team-number" aria-hidden="true">0{index + 1}</span>
+                    <div><strong>{role}</strong><span>{tool}</span></div>
+                  </li>
+                ))}
+              </ol>
+            </figcaption>
+          </figure>
+        </section>
         <Demo t={t} />
         <Install t={t} />
       </main>
