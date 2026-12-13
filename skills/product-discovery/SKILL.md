@@ -45,4 +45,4 @@ When the PRD is done, point to the reviews:
 - **`ranger-architect-reviewer`** on the PRD: technical feasibility, stack, risks.
 - Any extra PRD reviewer the project defines (e.g. a business reviewer).
 
-The `/ranger-idea` command chains all of this automatically.
+The `/ranger:idea` command chains all of this automatically.

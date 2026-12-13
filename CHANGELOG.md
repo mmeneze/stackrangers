@@ -3,6 +3,18 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.0.0 — short command names in the Claude Code plugin
+- **Breaking (plugin only):** the command skills drop the repeated prefix inside the plugin's
+  namespace: `/ranger:ranger-build` is now **`/ranger:build`**, and likewise `/ranger:setup`,
+  `/ranger:idea`, `/ranger:instrument`, `/ranger:repo-setup`, `/ranger:daily-check` and
+  `/ranger:retro`. Update with `claude plugin marketplace update stackrangers` and
+  `claude plugin update ranger@stackrangers`, then restart Claude Code.
+- Hosts without a plugin namespace keep the prefix, so generic names like `/build` stay free:
+  `install.py` (Copilot, Cursor, Kiro: `/ranger-build`; Codex: `$ranger-build`) and the copy
+  mode (`install.sh`: `/ranger-build`) write the command skills as `ranger-<name>`, exactly as
+  in v2. Installed projects need no change; re-running the installer is enough.
+- `install.py` ends with the next steps for the target.
+
 ## v2.5.0 — gate-guard --explain
 - **`gate-guard.py --explain "<command>"`**: prints the decision (`ask`/`deny`/`allow`), the matched group, the exact pattern and its source (policy file or preset), without reading hook input on stdin. The built-in git-push gate is reported as such. Hook behaviour is unchanged (#14).
 

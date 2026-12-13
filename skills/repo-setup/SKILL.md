@@ -1,5 +1,5 @@
 ---
-name: ranger-repo-setup
+name: repo-setup
 description: Standardizes a new repository or audits existing ones against the ecosystem standard.
 argument-hint: <new <name> | audit [repo…]>
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task
@@ -14,7 +14,7 @@ argument, assume `audit` mode on the current repo.
 1. Run the `ranger-repo-auditor` subagent on each target repo.
 2. Consolidate into a prioritized **P0/P1/P2** report, one line per item with its source repo.
 3. **STOP and present the report.** Do not fix anything without approval: this mode is
-   diagnostic, like `/ranger-daily-check`.
+   diagnostic, like `/ranger:daily-check`.
 4. Ask which items to apply; once approved, move on to the **Apply phase** below.
 
 ## `new <name>` mode

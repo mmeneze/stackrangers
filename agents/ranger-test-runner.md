@@ -2,7 +2,7 @@
 name: ranger-test-runner
 description: >
   Runs the project's test suite and reports ONLY the tests that failed, with file, line and
-  message. Use proactively after any code change and as part of the /ranger-build loop, even when
+  message. Use proactively after any code change and as part of the /ranger:build loop, even when
   not explicitly asked. It fixes nothing; it only diagnoses.
 tools: Bash, Read, Grep
 model: sonnet

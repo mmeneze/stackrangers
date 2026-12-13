@@ -2,7 +2,7 @@
 name: ranger-code-reviewer
 description: >
   Read-only code reviewer. MUST BE USED on the current diff before any commit, readiness or
-  merge, and as part of the /ranger-build loop, even without an explicit request. Assesses
+  merge, and as part of the /ranger:build loop, even without an explicit request. Assesses
   correctness, clarity, maintainability and adherence to conventions. It does not edit code;
   it only reviews.
 tools: Read, Grep, Glob, Bash

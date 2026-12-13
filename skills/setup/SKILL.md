@@ -1,5 +1,5 @@
 ---
-name: ranger-setup
+name: setup
 description: Sets StackRangers up in the current project — checks Python for the gate, creates the instructions file from the template, and shows the optional allowlist. Run once per project after installing the plugin.
 argument-hint: "[nothing]"
 allowed-tools: Read, Write, Grep, Glob, Bash
@@ -20,7 +20,7 @@ The gate hook needs Python 3.8+. Run `python3 --version`, then `python --version
 ## 2. Instructions file
 If the project has no `CLAUDE.md` at its root, create it from
 [`resources/CLAUDE.template.md`](resources/CLAUDE.template.md) (copy it as is). Never overwrite an
-existing `CLAUDE.md`: if one exists, check whether it already mentions `/ranger-build`; if not,
+existing `CLAUDE.md`: if one exists, check whether it already mentions `/ranger:build`; if not,
 suggest (do not apply) the "How we work: loop engineering" and "Gate policy" sections of the
 template. Then ask the human for the 2-3 lines of "What this project is" and fill them in.
 
@@ -47,5 +47,5 @@ Add the project's own test, lint and build commands (for example `Bash(npm test:
 `git push origin` stays safe in the allowlist: the gate still asks before a push to `main`.
 
 ## 5. Report
-End with the next step: `/ranger-build <what you want to build>`, or `/ranger-idea <idea>` when
+End with the next step: `/ranger:build <what you want to build>`, or `/ranger:idea <idea>` when
 there is no spec yet.
