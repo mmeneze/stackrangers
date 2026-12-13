@@ -354,9 +354,10 @@ class ExplainMode(unittest.TestCase):
     explanation without reading hook input on stdin."""
 
     def explain(self, command, policy=None):
-        args = [sys.executable, GATE, "--explain", command]
+        args = [sys.executable, GATE]
         if policy:
             args += ["--policy", policy]
+        args += ["--explain", command]
         return subprocess.run(args, input="", capture_output=True, text=True, timeout=30)
 
     def test_explain_ask_shows_decision_group_and_pattern(self):
@@ -366,11 +367,44 @@ class ExplainMode(unittest.TestCase):
         self.assertIn("group: deploy", result.stdout)
         self.assertIn("pattern:", result.stdout)
 
-    def test_explain_deny_git_push_names_builtin_group(self):
+    def test_explain_deny_names_group(self):
         result = self.explain("rm -rf /")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("deny", result.stdout)
         self.assertIn("group: deletion", result.stdout)
+
+    def test_explain_git_push_names_builtin_gate(self):
+        result = self.explain("git push origin main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ask: group: deploy-push-main", result.stdout)
+        self.assertIn("built-in git-push gate", result.stdout)
+
+    def test_explain_names_preset_source(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        shutil.copytree(os.path.join(HOOKS, "policies"), os.path.join(tmp, "policies"))
+        with open(POLICY, encoding="utf-8") as handle:
+            data = json.load(handle)
+        data["presets"] = ["trading"]
+        policy = os.path.join(tmp, "gate-policy.json")
+        with open(policy, "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+        result = self.explain("python bot.py --mainnet", policy=policy)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("deny: group: mainnet-execution", result.stdout)
+        self.assertIn("source: policies/trading.json deny_whole", result.stdout)
+
+    def test_explain_accepts_policy_after_command(self):
+        result = subprocess.run(
+            [sys.executable, GATE, "--explain", "npm publish", "--policy", POLICY],
+            input="", capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("group: deploy", result.stdout)
+
+    def test_explain_broken_policy_fails_closed(self):
+        result = self.explain("ls", policy=os.path.join(tempfile.gettempdir(), "no-such-policy.json"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("deny (policy error)"), result.stdout)
 
     def test_explain_routine_command_says_no_rule_matched(self):
         result = self.explain("ls -la")
