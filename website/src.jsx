@@ -1,29 +1,32 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { agents, commands, skillGroups } from './field-guide.js'
 import './styles.css'
 
 const repo = 'https://github.com/mmeneze/stackrangers'
 const art = import.meta.env.BASE_URL + 'engineering-team.webp'
 const brand = import.meta.env.BASE_URL + 'brand-reference.webp'
+const tour = import.meta.env.BASE_URL + 'stackrangers-tour.mp4'
+const poster = import.meta.env.BASE_URL + 'tour-poster.webp'
+const sourceRoot = repo + '/blob/main/'
 const platforms = ['Claude Code', 'GitHub Copilot', 'Codex', 'Cursor', 'Kiro']
 const targets = ['', 'copilot', 'codex', 'cursor', 'kiro']
 
 const translations = {
   en: {
-    nav: ['Workflow', 'Install', 'Docs', 'Team'], hero: ['One command.', 'A team of reviewers.'],
+    nav: ['Workflow', 'Install', 'Docs', 'Team', 'Skills'], hero: ['One command.', 'A team of reviewers.'],
     intro: 'StackRangers helps your coding agent plan, build, and verify a feature. Specialized reviewers check the work, and sensitive actions stay under human control.',
-    cta: 'Get started', source: 'View on GitHub', imageAlt: 'Eight robotic ants working in two rows of interconnected chambers inside an anthill',
+    cta: 'Get started', source: 'View on GitHub', imageAlt: 'A surface entrance leads into an underground anthill, where eight robotic ants work in connected chambers',
     team: 'Meet the team',
-    roles: [
-      ['Implementation', 'Laptop'],
-      ['Architecture', 'Blueprint'],
-      ['Security', 'Lock and scanner'],
-      ['Code review', 'Magnifier and code monitor'],
-      ['Design', 'Tablet and stylus'],
-      ['Tests', 'Diagnostic instrument'],
-      ['AI evaluations', 'Graph of connected nodes'],
-      ['Repository standards', 'Checklist and document trays'],
-    ],
+    teamIntro: 'One agent builds. Seven specialists check the work as needed. The gate-guard hook controls sensitive actions.',
+    tour: 'Watch StackRangers in action',
+    watch: 'Watch the video',
+    tourIntro: 'A pixel-art tour of a CSV export feature, from the first idea to human approval.',
+    download: 'Download the video',
+    skills: 'Explore the skills',
+    skillsIntro: 'Select a stage to see how the main agent works and open the original skill definitions.',
+    skillStages: 'Methodology skills',
+    commands: 'Commands',
     workflow: 'From request to release', demo: 'Interactive demo', step: 'Next step', reset: 'Start again',
     stages: ['Specify', 'Implement', 'Review', 'Verify'],
     request: 'add CSV export to the reports page',
@@ -46,20 +49,19 @@ const translations = {
     license: 'Apache 2.0 license',
   },
   pt: {
-    nav: ['Fluxo', 'Instalação', 'Documentação', 'Equipe'], hero: ['Um comando.', 'Um time de revisão.'],
+    nav: ['Fluxo', 'Instalação', 'Documentação', 'Equipe', 'Skills'], hero: ['Um comando.', 'Um time de revisão.'],
     intro: 'O StackRangers ajuda seu agente de código a planejar, implementar e validar uma funcionalidade. Revisores especialistas conferem o trabalho, e ações sensíveis ficam sob controle humano.',
-    cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Oito formigas robóticas trabalhando em duas fileiras de câmaras interligadas num formigueiro',
+    cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Uma entrada na superfície leva ao formigueiro subterrâneo, onde oito formigas robóticas trabalham em câmaras interligadas',
     team: 'Conheça a equipe',
-    roles: [
-      ['Implementação', 'Notebook'],
-      ['Arquitetura', 'Planta técnica'],
-      ['Segurança', 'Cadeado e scanner'],
-      ['Revisão de código', 'Lupa e monitor de código'],
-      ['Design', 'Tablet e caneta digital'],
-      ['Testes', 'Instrumento de diagnóstico'],
-      ['Avaliações de IA', 'Grafo de nós conectados'],
-      ['Padrões do repositório', 'Checklist e bandejas de documentos'],
-    ],
+    teamIntro: 'Um agente implementa. Sete especialistas verificam o trabalho conforme a tarefa. O hook gate-guard controla ações sensíveis.',
+    tour: 'Veja o StackRangers em ação',
+    watch: 'Assistir ao vídeo',
+    tourIntro: 'Um vídeo em pixel art acompanha uma exportação CSV, da ideia à aprovação humana.',
+    download: 'Baixar o vídeo',
+    skills: 'Explore as skills',
+    skillsIntro: 'Selecione uma etapa para entender como o agente principal trabalha e consulte a definição de cada skill.',
+    skillStages: 'Skills de metodologia',
+    commands: 'Comandos',
     workflow: 'Do pedido à entrega', demo: 'Demonstração interativa', step: 'Próxima etapa', reset: 'Recomeçar',
     stages: ['Especificar', 'Implementar', 'Revisar', 'Validar'],
     request: 'adicionar exportação CSV à página de relatórios',
@@ -155,6 +157,68 @@ function Install({ t }) {
   )
 }
 
+function Team({ t, language }) {
+  const titleIndex = language === 'pt' ? 1 : 0
+  return (
+    <section className="section team" id="team">
+      <h2>{t.team}</h2>
+      <p className="team-intro">{t.teamIntro}</p>
+      <figure>
+        <div className="hero-art">
+          <img src={art} width="1536" height="1024" alt={t.imageAlt} fetchPriority="high" />
+        </div>
+      </figure>
+      <ol className="team-roles">
+        {agents.map(({ id, title, description, path }, index) => (
+          <li key={id}>
+            <span className="team-number" aria-hidden="true">0{index + 1}</span>
+            <div>
+              <h3>{title[titleIndex]}</h3>
+              <p>{description[language]}</p>
+              <a href={sourceRoot + path}><code>{id}</code> <span aria-hidden="true">↗</span></a>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function SkillMap({ t, language }) {
+  const [selected, setSelected] = useState(0)
+  const titleIndex = language === 'pt' ? 1 : 0
+  const textIndex = titleIndex + 1
+  function renderSkill(skill) {
+    return (
+      <li key={skill[0]}>
+        <h3><a href={sourceRoot + 'claude/skills/' + skill[0] + '/SKILL.md'}><code>{skill[0]}</code> <span aria-hidden="true">↗</span></a></h3>
+        <p>{skill[textIndex]}</p>
+      </li>
+    )
+  }
+  return (
+    <section className="section skill-map" id="skills">
+      <h2>{t.skills}</h2>
+      <p>{t.skillsIntro}</p>
+      <div className="map">
+        <div className="map-stages" role="group" aria-label={t.skillStages}>
+          {skillGroups.map(({ title }, index) => (
+            <button key={title[0]} type="button" aria-pressed={selected === index}
+              aria-controls="skill-branch" onClick={() => setSelected(index)}>{title[titleIndex]}</button>
+          ))}
+        </div>
+        <div className="map-branch" id="skill-branch" aria-live="polite">
+          <ul>{skillGroups[selected].skills.map(renderSkill)}</ul>
+        </div>
+      </div>
+      <details className="map-commands">
+        <summary>{t.commands}</summary>
+        <ul>{commands.map(renderSkill)}</ul>
+      </details>
+    </section>
+  )
+}
+
 function Wordmark() {
   return <><span className="brand-emblem" style={{ backgroundImage: 'url("' + brand + '")' }} aria-hidden="true" /><span>StackRangers</span></>
 }
@@ -169,7 +233,7 @@ function App() {
         <div className="shell header-inner">
           <a className="wordmark" href="#top"><Wordmark /></a>
           <nav aria-label={language === 'pt' ? 'Navegação principal' : 'Main navigation'}>
-            <a href="#team">{t.nav[3]}</a><a href="#workflow">{t.nav[0]}</a><a href="#install">{t.nav[1]}</a><a href={repo + '/blob/main/docs/manual.md'}>{t.nav[2]}</a>
+            <a href="#team">{t.nav[3]}</a><a href="#workflow">{t.nav[0]}</a><a href="#skills">{t.nav[4]}</a><a href="#install">{t.nav[1]}</a><a href={repo + '/blob/main/docs/manual.md'}>{t.nav[2]}</a>
           </nav>
           <button className="language" type="button" onClick={() => setLanguage(language === 'pt' ? 'en' : 'pt')}
             aria-label={language === 'pt' ? 'Read in English' : 'Ler em português'}>{language === 'pt' ? 'EN' : 'PT'}</button>
@@ -183,6 +247,7 @@ function App() {
             <p className="intro">{t.intro}</p>
             <div className="actions">
               <a className="primary" href="#install">{t.cta} <span aria-hidden="true">↘</span></a>
+              <a className="secondary" href="#video">{t.watch} <span aria-hidden="true">▷</span></a>
               <a className="secondary" href={repo}>{t.source} <span aria-hidden="true">↗</span></a>
             </div>
           </div>
@@ -190,25 +255,17 @@ function App() {
         <ul className="hosts" aria-label={language === 'pt' ? 'Ferramentas compatíveis' : 'Supported coding agents'}>
           {platforms.map(platform => <li key={platform}>{platform}</li>)}
         </ul>
-        <section className="section team" id="team">
-          <h2>{t.team}</h2>
-          <figure>
-            <div className="hero-art">
-              <img src={art} width="1536" height="1024" alt={t.imageAlt} fetchPriority="high" />
-            </div>
-            <figcaption>
-              <ol className="team-roles">
-                {t.roles.map(([role, tool], index) => (
-                  <li key={role}>
-                    <span className="team-number" aria-hidden="true">0{index + 1}</span>
-                    <div><strong>{role}</strong><span>{tool}</span></div>
-                  </li>
-                ))}
-              </ol>
-            </figcaption>
-          </figure>
+        <Team t={t} language={language} />
+        <section className="section tour" id="video">
+          <h2>{t.tour}</h2>
+          <p>{t.tourIntro}</p>
+          <video aria-label={t.tour} controls playsInline preload="none" poster={poster} width="1280" height="720">
+            <source src={tour} type="video/mp4" />
+            <a href={tour} download>{t.download}</a>
+          </video>
         </section>
         <Demo t={t} />
+        <SkillMap t={t} language={language} />
         <Install t={t} />
       </main>
       <footer className="footer">
