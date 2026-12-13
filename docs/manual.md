@@ -324,6 +324,8 @@ file is missing or broken, the hook denies every shell command and says why (it 
 Re-running the installer replaces the policy with the new version and keeps a backup of yours. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
 manual even on testnet).
 
+To see why a command would be gated, run `gate-guard.py --explain "<command>"`: it prints the decision, the matched group, the exact pattern and where it came from (policy file or preset), without reading hook input (#14).
+
 The hook is a conservative backstop, not a sandbox. It sees Bash and PowerShell commands only, matches
 patterns, and fails closed: if the hook input is unreadable, the policy is broken or the hook
 itself errors, the call is denied with the reason. Run untrusted work in an isolated

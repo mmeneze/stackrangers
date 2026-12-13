@@ -113,7 +113,7 @@ def _compile(entries, macros, flags, source):
             group, pattern = entry["group"], entry["pattern"]
             for name, value in macros.items():
                 pattern = pattern.replace("{" + name + "}", value)
-            out.append((str(group), re.compile(pattern, flags)))
+            out.append((str(group), re.compile(pattern, flags), pattern, source))
         except (KeyError, TypeError, re.error) as exc:
             raise PolicyError(f"{source}: bad entry {entry!r}: {exc}")
     return out
@@ -184,19 +184,46 @@ def decide(command, policy):
         return any(regex.search(s) for s in segments)
 
     # DENY takes precedence: the catastrophic is never just "ask".
-    for group, regex in policy["deny"]:
+    for group, regex, _pattern, _source in policy["deny"]:
         if seg_match(regex):
             return "deny", group
-    for group, regex in policy["deny_whole"]:
+    for group, regex, _pattern, _source in policy["deny_whole"]:
         if regex.search(command):
             return "deny", group
     push = _git_push_gate(command)
     if push:
         return "ask", push
-    for group, regex in policy["ask"]:
+    for group, regex, _pattern, _source in policy["ask"]:
         if seg_match(regex):
             return "ask", group
     return None, None
+
+
+def explain(command, policy):
+    """Returns (decision, group, pattern, source) for --explain (#14).
+
+    Mirrors decide() exactly, but keeps the matched pattern text and its
+    policy source (file or preset) so a human can see which rule fired.
+    The git-push gate is built-in logic, not a policy pattern.
+    """
+    segments = [s for s in re.split(r"(?:;|&|(?<!>)\||\n)+", command) if s.strip()] or [command]
+
+    def seg_match(regex):
+        return any(regex.search(s) for s in segments)
+
+    for group, regex, pattern, source in policy["deny"]:
+        if seg_match(regex):
+            return "deny", group, pattern, source
+    for group, regex, pattern, source in policy["deny_whole"]:
+        if regex.search(command):
+            return "deny", group, pattern, source
+    push = _git_push_gate(command)
+    if push:
+        return "ask", push, "(built-in git-push gate, no policy pattern)", "-"
+    for group, regex, pattern, source in policy["ask"]:
+        if seg_match(regex):
+            return "ask", group, pattern, source
+    return "allow", None, None, None
 
 
 def _normalize(path, cwd):
@@ -336,16 +363,37 @@ def main(argv):
             stream.reconfigure(errors="replace")
     policy_path = DEFAULT_POLICY
     args = list(argv)
+    explain_command = None
     while args:
         flag = args.pop(0)
         if flag == "--policy" and args:
             policy_path = args.pop(0)
         elif flag == "--agent" and args and args[0] in AGENTS:
             AGENT = args.pop(0)
+        elif flag == "--explain" and args:
+            # Manual mode (#14): explain one command without reading hook
+            # input. Takes the rest of argv as the single command string.
+            explain_command = " ".join(args)
+            args = []
         else:
             _emit("deny", f"GATE [policy]: unknown gate option {flag!r}. Nothing runs until "
                           f"the hook command is fixed by hand.")
             return 0
+
+    if explain_command is not None:
+        try:
+            policy = load_policy(policy_path)
+            decision, group, pattern, source = explain(explain_command, policy)
+        except Exception as exc:  # fail closed, in plain text for humans
+            print(f"deny (policy error): the gate could not check this command ({exc}).")
+            return 0
+        if decision == "allow":
+            print("allow: no rule matched this command.")
+        else:
+            print(f"{decision}: group: {group}")
+            print(f"pattern: {pattern}")
+            print(f"source: {source}")
+        return 0
 
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))

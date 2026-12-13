@@ -349,5 +349,43 @@ class PythonFinder(unittest.TestCase):
         self.assertIn("no working Python 3.8+", result.stderr)
 
 
+class ExplainMode(unittest.TestCase):
+    """`gate-guard.py --explain "<command>"` (issue #14): plain-text decision
+    explanation without reading hook input on stdin."""
+
+    def explain(self, command, policy=None):
+        args = [sys.executable, GATE, "--explain", command]
+        if policy:
+            args += ["--policy", policy]
+        return subprocess.run(args, input="", capture_output=True, text=True, timeout=30)
+
+    def test_explain_ask_shows_decision_group_and_pattern(self):
+        result = self.explain("npm publish")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ask", result.stdout)
+        self.assertIn("group: deploy", result.stdout)
+        self.assertIn("pattern:", result.stdout)
+
+    def test_explain_deny_git_push_names_builtin_group(self):
+        result = self.explain("rm -rf /")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("deny", result.stdout)
+        self.assertIn("group: deletion", result.stdout)
+
+    def test_explain_routine_command_says_no_rule_matched(self):
+        result = self.explain("ls -la")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("allow", result.stdout)
+        self.assertIn("no rule matched", result.stdout)
+
+    def test_explain_does_not_read_stdin(self):
+        # A broken hook payload on stdin must not affect --explain.
+        result = subprocess.run(
+            [sys.executable, GATE, "--explain", "npm publish"],
+            input="{broken json", capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ask", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
