@@ -3,6 +3,9 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v2.5.0 — gate-guard --explain
+- **`gate-guard.py --explain "<command>"`**: prints the decision (`ask`/`deny`/`allow`), the matched group, the exact pattern and its source (policy file or preset), without reading hook input on stdin. The built-in git-push gate is reported as such. Hook behaviour is unchanged (#14).
+
 ## v2.4.0 — install.py --uninstall
 - **`install.py --uninstall --target copilot|kiro|codex|cursor`**: removes only StackRangers'
   own files for that agent (the `ranger-*` and methodology skills, `ranger-*.agent.md`, the
