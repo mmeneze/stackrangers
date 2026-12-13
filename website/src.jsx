@@ -16,7 +16,7 @@ const translations = {
   en: {
     nav: ['Workflow', 'Install', 'Docs', 'Team', 'Skills'], hero: ['One command.', 'A team of reviewers.'],
     intro: 'StackRangers helps your coding agent plan, build, and verify a feature. Specialized reviewers check the work, and sensitive actions stay under human control.',
-    cta: 'Get started', source: 'View on GitHub', imageAlt: 'A surface entrance leads into an underground anthill, where eight robotic ants work in connected chambers',
+    cta: 'Get started', source: 'View on GitHub', imageAlt: 'Pixel-art cutaway of a grassy hill with an anthill entrance and eight robotic ants at work across two underground levels',
     team: 'Meet the team',
     teamIntro: 'One agent builds. Seven specialists check the work as needed. The gate-guard hook controls sensitive actions.',
     tour: 'Watch StackRangers in action',
@@ -51,7 +51,7 @@ const translations = {
   pt: {
     nav: ['Fluxo', 'Instalação', 'Documentação', 'Equipe', 'Skills'], hero: ['Um comando.', 'Um time de revisão.'],
     intro: 'O StackRangers ajuda seu agente de código a planejar, implementar e validar uma funcionalidade. Revisores especialistas conferem o trabalho, e ações sensíveis ficam sob controle humano.',
-    cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Uma entrada na superfície leva ao formigueiro subterrâneo, onde oito formigas robóticas trabalham em câmaras interligadas',
+    cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Vista em pixel art de uma colina com entrada do formigueiro e oito formigas robóticas trabalhando em dois níveis subterrâneos',
     team: 'Conheça a equipe',
     teamIntro: 'Um agente implementa. Sete especialistas verificam o trabalho conforme a tarefa. O hook gate-guard controla ações sensíveis.',
     tour: 'Veja o StackRangers em ação',
@@ -165,7 +165,7 @@ function Team({ t, language }) {
       <p className="team-intro">{t.teamIntro}</p>
       <figure>
         <div className="hero-art">
-          <img src={art} width="1536" height="1024" alt={t.imageAlt} fetchPriority="high" />
+          <img src={art} width="1672" height="941" alt={t.imageAlt} fetchPriority="high" />
         </div>
       </figure>
       <ol className="team-roles">
