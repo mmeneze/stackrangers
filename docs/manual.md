@@ -426,8 +426,7 @@ preset it names) is missing or invalid. Fix it by hand, or run the installer aga
 
 **StackRangers skills do not show up in Claude Code.** Run `claude plugin list` in the
 terminal and look for `ranger@stackrangers` with status enabled. Reopen Claude Code at the
-project root and type `/ranger:` to see the plugin's skills. A suggestion named
-`anthropic-skills:stackrangers-guardian` belongs to the `anthropic-skills` namespace.
+project root and type `/ranger:` to see the plugin's skills.
 For a project-local copy, check that `.claude/skills/ranger-build/SKILL.md` exists and
 use `/ranger-build` from the project root.
 
