@@ -11,6 +11,7 @@ const poster = import.meta.env.BASE_URL + 'tour-poster.webp'
 const sourceRoot = repo + '/blob/main/'
 const platforms = ['Claude Code', 'GitHub Copilot', 'Codex', 'Cursor', 'Kiro']
 const targets = ['', 'copilot', 'codex', 'cursor', 'kiro']
+const installerUrl = 'https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py'
 
 const translations = {
   en: {
@@ -42,8 +43,15 @@ const translations = {
       ['A record of the work', 'Acceptance criteria and progress live in the spec, so a new session can pick up where the previous one stopped.'],
     ],
     install: 'Install StackRangers', installation: 'Select your coding agent to get the install command.',
-    requirements: 'Requires Git and Python 3.8 or later. Run the installer from the root of your project.',
-    after: ['Then run /ranger-setup from your project and start with /ranger-build.', 'After installation, start with'],
+    requirements: 'Requires Git and Python 3.8 or later. Open a terminal at the root of the project where you want to use StackRangers.',
+    shell: 'Terminal', claudeSteps: ['Add the marketplace', 'Install the plugin'],
+    adapterSteps: ['Download the installer', 'Install in this project'],
+    claudeChat: 'In the terminal, run claude from your project root, or reopen Claude Code in that folder. In the Claude Code chat, run these commands in order.',
+    copilotChat: 'Open the same project folder in VS Code. Start a new GitHub Copilot Chat session with the Copilot harness and enter this command in the chat.',
+    otherChat: 'Open the agent in the same project and enter this command in the chat.',
+    pythonHint: 'If py is unavailable on Windows, use python in the second command.',
+    troubleshooting: 'Skill missing from autocomplete? Check the installation guide.',
+    example: 'add CSV export',
     copy: 'Copy command', copied: 'Copied', copyFailed: 'Select the command to copy it manually.',
     manual: 'Read the manual', releases: 'Releases', contribute: 'Contribute',
     license: 'Apache 2.0 license',
@@ -77,8 +85,15 @@ const translations = {
       ['Histórico do trabalho', 'Os critérios e o progresso ficam na especificação. Uma nova sessão pode retomar o trabalho de onde a anterior parou.'],
     ],
     install: 'Instale o StackRangers', installation: 'Selecione seu agente de código para ver o comando de instalação.',
-    requirements: 'Requer Git e Python 3.8 ou superior. Execute o instalador na raiz do projeto.',
-    after: ['Depois, rode /ranger-setup no seu projeto e inicie com /ranger-build.', 'Após a instalação, comece com'],
+    requirements: 'Requer Git e Python 3.8 ou superior. Abra um terminal na raiz do projeto em que quer usar o StackRangers.',
+    shell: 'Terminal', claudeSteps: ['Adicionar o marketplace', 'Instalar o plugin'],
+    adapterSteps: ['Baixar o instalador', 'Instalar neste projeto'],
+    claudeChat: 'No terminal, execute claude na raiz do projeto ou reabra o Claude Code nessa pasta. No chat do Claude Code, execute estes comandos em ordem.',
+    copilotChat: 'Abra a mesma pasta no VS Code. Inicie uma nova sessão do GitHub Copilot Chat com o ambiente Copilot e digite este comando no chat.',
+    otherChat: 'Abra o agente na mesma pasta e digite este comando no chat.',
+    pythonHint: 'Se o comando py estiver indisponível no Windows, use python no segundo comando.',
+    troubleshooting: 'A skill não aparece no autocomplete? Consulte o guia de instalação.',
+    example: 'adicionar exportação CSV',
     copy: 'Copiar comando', copied: 'Copiado', copyFailed: 'Selecione o comando para copiar manualmente.',
     manual: 'Leia o manual', releases: 'Versões', contribute: 'Contribua',
     license: 'Licença Apache 2.0',
@@ -122,12 +137,8 @@ function Demo({ t }) {
   )
 }
 
-function Install({ t }) {
-  const [selected, setSelected] = useState(0)
+function InstallCommand({ t, label, command }) {
   const [status, setStatus] = useState('')
-  const command = selected === 0
-    ? '/plugin install ranger --marketplace mmeneze/stackrangers'
-    : 'curl -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py\npython3 install.py --target ' + targets[selected]
   async function copy() {
     try {
       await navigator.clipboard.writeText(command)
@@ -136,6 +147,30 @@ function Install({ t }) {
       setStatus('copyFailed')
     }
   }
+
+  return (
+    <div className="install-code">
+      <p className="command-label">{label}</p>
+      <pre><code>{command}</code></pre>
+      <button className="copy" type="button" onClick={copy}>{t.copy}</button>
+      <span className="copy-status" role="status">{status && t[status]}</span>
+    </div>
+  )
+}
+
+function Install({ t }) {
+  const [selected, setSelected] = useState(0)
+  const [windows, setWindows] = useState(() => /Windows/i.test(navigator.userAgent))
+  const claude = selected === 0
+  const installCommands = claude
+    ? ['claude plugin marketplace add mmeneze/stackrangers', 'claude plugin install ranger@stackrangers']
+    : [
+        (windows ? 'curl.exe' : 'curl') + ' -fsSLo install.py ' + installerUrl,
+        (windows ? 'py -3' : 'python3') + ' install.py --target ' + targets[selected],
+      ]
+  const installLabels = claude ? t.claudeSteps : t.adapterSteps
+  const buildCommand = claude ? '/ranger:ranger-build' : selected === 2 ? '$ranger-build' : '/ranger-build'
+
   return (
     <section className="section install" id="install">
       <div><h2>{t.install}</h2><p>{t.installation}</p><p className="requirements">{t.requirements}</p></div>
@@ -143,15 +178,28 @@ function Install({ t }) {
         <div className="platforms" aria-label={t.installation}>
           {platforms.map((platform, index) => (
             <button key={platform} type="button" aria-pressed={selected === index}
-              onClick={() => { setSelected(index); setStatus('') }}>{platform}</button>
+              onClick={() => setSelected(index)}>{platform}</button>
           ))}
         </div>
-        <div className="install-code">
-          <pre><code>{command}</code></pre>
-          <button className="copy" type="button" onClick={copy}>{t.copy}</button>
-        </div>
-        <p className="status" role="status">{status && t[status]}</p>
-        <p className="after">{selected === 0 ? t.after[0] : <>{t.after[1]} <code>{selected === 2 ? '$ranger-build' : '/ranger-build'}</code>.</>}</p>
+        {!claude && (
+          <label className="install-shell">
+            {t.shell}
+            <select value={windows ? 'windows' : 'unix'} onChange={event => setWindows(event.target.value === 'windows')}>
+              <option value="windows">Windows PowerShell</option>
+              <option value="unix">macOS / Linux</option>
+            </select>
+          </label>
+        )}
+        {installCommands.map((command, index) => (
+          <InstallCommand key={command} t={t} label={(index + 1) + '. ' + installLabels[index]} command={command} />
+        ))}
+        {!claude && windows && <p className="requirements">{t.pythonHint}</p>}
+        <p className="after">{claude ? t.claudeChat : selected === 1 ? t.copilotChat : t.otherChat}</p>
+        <ul className="chat-commands">
+          {claude && <li><code>/ranger:ranger-setup</code></li>}
+          <li><code>{buildCommand} {t.example}</code></li>
+        </ul>
+        <p className="after"><a href={sourceRoot + 'docs/manual.md#14-troubleshooting'}>{t.troubleshooting}</a></p>
       </div>
     </section>
   )

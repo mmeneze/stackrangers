@@ -47,16 +47,19 @@ see [Troubleshooting](#14-troubleshooting) for the Microsoft Store and Xcode Pyt
 
 ### As a plugin (recommended)
 
-In Claude Code:
+From your project's root, run these commands in a terminal:
 
-```
-/plugin install ranger --marketplace mmeneze/stackrangers
+```sh
+claude plugin marketplace add mmeneze/stackrangers
+claude plugin install ranger@stackrangers
 ```
 
-(or `/plugin marketplace add mmeneze/stackrangers` and then `/plugin install ranger@stackrangers`).
-Then, inside your project, run `/ranger-setup` once. It checks that the gate can find Python,
-creates `CLAUDE.md` from the template when there is none, and prints the optional allowlist to
-add to `.claude/settings.json` (plugins cannot set permissions). Update with `/plugin update`.
+If you already have an interactive Claude Code session, the chat equivalents are
+`/plugin marketplace add mmeneze/stackrangers` and `/plugin install ranger@stackrangers`.
+Open a new Claude Code session in the target project. Run `/ranger:ranger-setup` once.
+It checks Python, creates `CLAUDE.md` from the template when there is none and prints
+the optional allowlist for `.claude/settings.json` (plugins cannot set permissions).
+Then run `/ranger:ranger-build <description>` in the Claude Code chat.
 
 In the plugin, the gate also checks the agent's file edits (Edit, Write) and denies changes to
 the guardrails: `.claude/hooks/`, the settings files, the installed plugins and the plugin
@@ -105,7 +108,17 @@ python3 install.py --target copilot --ref v2.1.0   # a specific release tag
 python3 install.py --target copilot --dry-run      # preview only: list the files, write nothing
 ```
 
-On Windows use `python` or `py -3` (not the Microsoft Store `python3` shortcut).
+On Windows PowerShell, use:
+
+```powershell
+curl.exe -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py
+py -3 install.py --target copilot
+```
+
+Use `python` if `py` is unavailable. Open that same folder in VS Code and start a new
+**GitHub Copilot Chat** session with the Copilot harness. Enter `/ranger-build <description>`
+in the chat. To check discovery, run **Chat: Open Customizations** from the Command Palette
+and open **Skills**. The installer writes the skill to `.github/skills/ranger-build/SKILL.md`.
 
 | | Copilot | Kiro |
 |---|---|---|
@@ -411,9 +424,12 @@ preset it names) is missing or invalid. Fix it by hand, or run the installer aga
 **The loop stopped before finishing.** It hit the turn ceiling or a question. Run the same
 `/ranger-build` again; it resumes from the spec's first unchecked criterion.
 
-**`/ranger-*` commands do not show up.** Plugin: check `/plugin` lists `ranger` as enabled
-(in the plugin they may also show as `/ranger:ranger-build`). Copy: check that
-`.claude/skills/ranger-build/` exists. Then restart Claude Code in the project root.
+**StackRangers skills do not show up in Claude Code.** Run `claude plugin list` in the
+terminal and look for `ranger@stackrangers` with status enabled. Reopen Claude Code at the
+project root and type `/ranger:` to see the plugin's skills. A suggestion named
+`anthropic-skills:stackrangers-guardian` belongs to the `anthropic-skills` namespace.
+For a project-local copy, check that `.claude/skills/ranger-build/SKILL.md` exists and
+use `/ranger-build` from the project root.
 
 **Two prompts for the same command.** The plugin and a copied team are both installed, so the
 gate runs twice. `/ranger-setup` explains which files to remove.

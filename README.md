@@ -65,19 +65,23 @@ lets anyone repeat it, and new rounds go in its ledger.
 Requirements: [Claude Code](https://code.claude.com), `git` and Python 3.8+ (no pip
 packages). Tested on macOS, Linux and Windows.
 
-In Claude Code, install the plugin from this repository's marketplace:
+In your terminal, from your project's root, add the marketplace and install the plugin:
 
-```
-/plugin install ranger --marketplace mmeneze/stackrangers
+```sh
+claude plugin marketplace add mmeneze/stackrangers
+claude plugin install ranger@stackrangers
 ```
 
-Then, in your project, run `/ranger-setup` once: it checks Python for the gate, creates
-`CLAUDE.md` from the template and shows the optional allowlist. Fill in "What this project is"
-and start:
+Open a new Claude Code session from that folder. Run these commands in the **Claude Code chat**:
 
+```text
+/ranger:ranger-setup
+/ranger:ranger-build add CSV export to the reports page
 ```
-/ranger-build <what you want to build>
-```
+
+The setup skill checks Python for the gate, creates `CLAUDE.md` from the template and shows
+the optional allowlist. Fill in "What this project is". Type `/ranger:` to find the plugin's skills.
+The repository uses short forms like `/ranger-build` when describing workflows across hosts.
 
 Prefer a copy inside the project (pinned to a version, no plugin)? From your project's root:
 
@@ -92,15 +96,21 @@ Read the [manual](docs/manual.md) for the full walkthrough.
 
 ### GitHub Copilot, Codex, Cursor and Kiro
 
-From your project's root, download the installer and run it with your agent as the target
-(the same commands work in a macOS/Linux terminal and in Windows PowerShell):
+Open a terminal at the root of the project where you want to use StackRangers.
 
-```bash
-curl -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py
-python3 install.py --target copilot   # or codex, cursor, kiro   (Windows: python or py -3)
+**Windows PowerShell**
+
+```powershell
+curl.exe -fsSLo install.py https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.py
+py -3 install.py --target copilot
 ```
 
-Then use `/ranger-build <what you want to build>` (in Codex: `$ranger-build`).
+Use `python` if `py` is unavailable. On macOS or Linux, use `curl` and `python3`.
+Replace `copilot` with `codex`, `cursor` or `kiro` for those tools.
+
+For VS Code, open the same project folder and start a new **GitHub Copilot Chat**
+session with the Copilot harness. Enter `/ranger-build add CSV export` in that chat.
+For Codex, use `$ranger-build add CSV export`.
 
 | | Claude Code | GitHub Copilot (VS Code) | Codex | Cursor | Kiro |
 |---|---|---|---|---|---|

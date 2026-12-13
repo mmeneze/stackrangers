@@ -66,13 +66,12 @@ h3 { font-size: 1.13rem; }
 .strengths p { font-size: .91rem; }
 .feature-icon { display: inline-block; font-size: 1.45rem; color: var(--orange); margin-bottom: 10px; }
 .install { border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1.55fr; gap: 30px; }
-.requirements, .after, .status { font-size: .86rem; }
+.requirements, .after { font-size: .86rem; }
 .install-panel { padding: clamp(15px, 2vw, 23px); min-width: 0; }
 .install-code { margin-top: 13px; border: 1px solid var(--line); background: #ffffff; padding: 12px; border-radius: 4px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 10px; font: .84rem/1.55 ui-monospace, monospace; }
 .copy { border: 1px solid var(--line); background: var(--panel); border-radius: 3px; padding: 6px 9px; font-size: .8rem; }
 .copy:hover { border-color: var(--orange); }
-.status:empty { display: none; }
 .team { padding-bottom: 0; }
 .team h2 { text-align: center; }
 .team figure { margin: 16px 0 0; }
@@ -180,3 +179,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 10px; font: .8
   .team-roles li { padding: 12px; gap: 7px; }
   .team-roles p { font-size: .85rem; }
 }
+
+.install-panel .command-label { font-size: .83rem; font-weight: 700; margin: 0 0 7px; }
+.copy-status { margin-inline-start: 8px; font-size: .83rem; }
+.install-shell { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 14px; font-size: .83rem; }
+.install-shell select { border: 1px solid var(--line); border-radius: 4px; background: #fff; color: inherit; padding: 5px; }
+.chat-commands { margin: 7px 0; padding-left: 20px; font-size: .88rem; overflow-wrap: anywhere; }
+.after a { color: var(--orange); text-decoration: underline; }
