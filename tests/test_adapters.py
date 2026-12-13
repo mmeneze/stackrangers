@@ -242,6 +242,14 @@ class Installer(unittest.TestCase):
         self.assertRegex(head, r"tools: \['read', 'search', 'execute'\]")
         self.assertTrue(os.path.isfile(self.path("AGENTS.md")))
         self.assertIn("AGENTS.md created", out)
+        self.assertIn("Next steps:", out)
+        self.assertIn("/ranger-build", out)
+
+    def test_install_prints_next_steps_per_target(self):
+        out = self.run_install("codex")
+        self.assertIn("Next steps:", out)
+        self.assertIn("$ranger-build", out)
+        self.assertNotIn("Next steps:", self.run_dry_run("cursor"))
 
     def test_kiro_layout_and_hook_contract(self):
         self.run_install("kiro")

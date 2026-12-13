@@ -43,13 +43,21 @@ const translations = {
       ['A record of the work', 'Acceptance criteria and progress live in the spec, so a new session can pick up where the previous one stopped.'],
     ],
     install: 'Install StackRangers', installation: 'Select your coding agent to get the install command.',
-    requirements: 'Requires Git and Python 3.8 or later. Open a terminal at the root of the project where you want to use StackRangers.',
-    shell: 'Terminal', claudeSteps: ['Add the marketplace', 'Install the plugin'],
+    requirements: 'Requires Git (Git for Windows on Windows) and Python 3.8 or later. Open a terminal at the root of the project where you want to use StackRangers.',
+    shell: 'Terminal', claudeWhere: 'Where you type it',
+    claudeModes: ['System terminal (PowerShell, Terminal)', 'Claude Code chat (already open)'],
+    claudeSteps: [['In the terminal: add the marketplace', 'In the terminal: install the plugin', 'In the terminal: check the installation'],
+      ['In the Claude Code chat: add the marketplace', 'In the Claude Code chat: install the plugin', 'In the Claude Code chat: check the installation']],
+    claudeCheck: 'Expect ranger@stackrangers with Scope: user and Status: enabled. Scope: project means it only works in that one folder: install it again from here.',
+    claudeHost: 'Plugins install in Claude Code (the claude CLI or its VS Code and JetBrains extensions). The claude.ai chat cannot run these commands.',
     adapterSteps: ['Download the installer', 'Install in this project'],
-    claudeChat: 'In the terminal, run claude from your project root, or reopen Claude Code in that folder. In the Claude Code chat, run these commands in order.',
+    claudeChat: 'Then start a NEW Claude Code session in your project folder (run claude there, or reopen Claude Code in that folder) and type these commands in the chat, in order.',
     copilotChat: 'Open the same project folder in VS Code. Start a new GitHub Copilot Chat session with the Copilot harness and enter this command in the chat.',
     otherChat: 'Open the agent in the same project and enter this command in the chat.',
-    pythonHint: 'If py is unavailable on Windows, use python in the second command.',
+    adapterCheck: 'The installer ends with the next steps for your agent. Commit the files it wrote and AGENTS.md so your whole team gets them.',
+    copilotCheck: 'To check: Command Palette, Chat: Open Customizations, Skills. ranger-build must be listed.',
+    pythonHint: 'If py is unavailable on Windows, use python in the second command. Do not use python3 there: it is usually the Microsoft Store shortcut.',
+    update: 'Installed before? Update with claude plugin marketplace update stackrangers and then claude plugin update ranger@stackrangers.',
     troubleshooting: 'Skill missing from autocomplete? Check the installation guide.',
     example: 'add CSV export',
     copy: 'Copy command', copied: 'Copied', copyFailed: 'Select the command to copy it manually.',
@@ -85,13 +93,21 @@ const translations = {
       ['Histórico do trabalho', 'Os critérios e o progresso ficam na especificação. Uma nova sessão pode retomar o trabalho de onde a anterior parou.'],
     ],
     install: 'Instale o StackRangers', installation: 'Selecione seu agente de código para ver o comando de instalação.',
-    requirements: 'Requer Git e Python 3.8 ou superior. Abra um terminal na raiz do projeto em que quer usar o StackRangers.',
-    shell: 'Terminal', claudeSteps: ['Adicionar o marketplace', 'Instalar o plugin'],
+    requirements: 'Requer Git (no Windows, o Git for Windows) e Python 3.8 ou superior. Abra um terminal na raiz do projeto em que quer usar o StackRangers.',
+    shell: 'Terminal', claudeWhere: 'Onde digitar',
+    claudeModes: ['Terminal do sistema (PowerShell, Terminal)', 'Chat do Claude Code (já aberto)'],
+    claudeSteps: [['No terminal: adicionar o marketplace', 'No terminal: instalar o plugin', 'No terminal: conferir a instalação'],
+      ['No chat do Claude Code: adicionar o marketplace', 'No chat do Claude Code: instalar o plugin', 'No chat do Claude Code: conferir a instalação']],
+    claudeCheck: 'O esperado é ranger@stackrangers com Scope: user e Status: enabled. Scope: project significa que só vale naquela pasta: instale de novo por aqui.',
+    claudeHost: 'Plugins são instalados no Claude Code (o CLI claude ou as extensões para VS Code e JetBrains). O chat do claude.ai não executa estes comandos.',
     adapterSteps: ['Baixar o instalador', 'Instalar neste projeto'],
-    claudeChat: 'No terminal, execute claude na raiz do projeto ou reabra o Claude Code nessa pasta. No chat do Claude Code, execute estes comandos em ordem.',
+    claudeChat: 'Depois, abra uma sessão NOVA do Claude Code na pasta do projeto (execute claude nela ou reabra o Claude Code nessa pasta) e digite estes comandos no chat, em ordem.',
     copilotChat: 'Abra a mesma pasta no VS Code. Inicie uma nova sessão do GitHub Copilot Chat com o ambiente Copilot e digite este comando no chat.',
     otherChat: 'Abra o agente na mesma pasta e digite este comando no chat.',
-    pythonHint: 'Se o comando py estiver indisponível no Windows, use python no segundo comando.',
+    adapterCheck: 'O instalador termina mostrando os próximos passos para o seu agente. Faça commit dos arquivos criados e do AGENTS.md para o time todo receber.',
+    copilotCheck: 'Para conferir: Paleta de Comandos, Chat: Open Customizations, Skills. A ranger-build precisa aparecer.',
+    pythonHint: 'Se o comando py estiver indisponível no Windows, use python no segundo comando. Não use python3 no Windows: em geral é o atalho da Microsoft Store.',
+    update: 'Já tinha instalado antes? Atualize com claude plugin marketplace update stackrangers e depois claude plugin update ranger@stackrangers.',
     troubleshooting: 'A skill não aparece no autocomplete? Consulte o guia de instalação.',
     example: 'adicionar exportação CSV',
     copy: 'Copiar comando', copied: 'Copiado', copyFailed: 'Selecione o comando para copiar manualmente.',
@@ -161,14 +177,17 @@ function InstallCommand({ t, label, command }) {
 function Install({ t }) {
   const [selected, setSelected] = useState(0)
   const [windows, setWindows] = useState(() => /Windows/i.test(navigator.userAgent))
+  const [inChat, setInChat] = useState(false)
   const claude = selected === 0
   const installCommands = claude
-    ? ['claude plugin marketplace add mmeneze/stackrangers', 'claude plugin install ranger@stackrangers']
+    ? (inChat
+        ? ['/plugin marketplace add mmeneze/stackrangers', '/plugin install ranger@stackrangers', '/plugin']
+        : ['claude plugin marketplace add mmeneze/stackrangers', 'claude plugin install ranger@stackrangers', 'claude plugin list'])
     : [
         (windows ? 'curl.exe' : 'curl') + ' -fsSLo install.py ' + installerUrl,
         (windows ? 'py -3' : 'python3') + ' install.py --target ' + targets[selected],
       ]
-  const installLabels = claude ? t.claudeSteps : t.adapterSteps
+  const installLabels = claude ? t.claudeSteps[inChat ? 1 : 0] : t.adapterSteps
   const buildCommand = claude ? '/ranger:ranger-build' : selected === 2 ? '$ranger-build' : '/ranger-build'
 
   return (
@@ -181,6 +200,15 @@ function Install({ t }) {
               onClick={() => setSelected(index)}>{platform}</button>
           ))}
         </div>
+        {claude && (
+          <label className="install-shell">
+            {t.claudeWhere}
+            <select value={inChat ? 'chat' : 'terminal'} onChange={event => setInChat(event.target.value === 'chat')}>
+              <option value="terminal">{t.claudeModes[0]}</option>
+              <option value="chat">{t.claudeModes[1]}</option>
+            </select>
+          </label>
+        )}
         {!claude && (
           <label className="install-shell">
             {t.shell}
@@ -193,12 +221,16 @@ function Install({ t }) {
         {installCommands.map((command, index) => (
           <InstallCommand key={command} t={t} label={(index + 1) + '. ' + installLabels[index]} command={command} />
         ))}
+        {claude && <p className="requirements">{t.claudeCheck}</p>}
+        {claude && <p className="requirements">{t.claudeHost}</p>}
         {!claude && windows && <p className="requirements">{t.pythonHint}</p>}
         <p className="after">{claude ? t.claudeChat : selected === 1 ? t.copilotChat : t.otherChat}</p>
         <ul className="chat-commands">
           {claude && <li><code>/ranger:ranger-setup</code></li>}
           <li><code>{buildCommand} {t.example}</code></li>
         </ul>
+        {!claude && <p className="after">{selected === 1 ? t.copilotCheck + ' ' : ''}{t.adapterCheck}</p>}
+        {claude && <p className="requirements">{t.update}</p>}
         <p className="after"><a href={sourceRoot + 'docs/manual.md#14-troubleshooting'}>{t.troubleshooting}</a></p>
       </div>
     </section>

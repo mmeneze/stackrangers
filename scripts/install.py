@@ -596,6 +596,33 @@ def fetch_payload(ref, tmp):
     return os.path.join(clone, "claude") if os.path.isdir(os.path.join(clone, "claude")) else clone
 
 
+NEXT_STEPS = {
+    "copilot": ("Open this folder in VS Code and start a NEW GitHub Copilot Chat session.",
+                "Check: Command Palette > 'Chat: Open Customizations' > Skills lists ranger-build.",
+                "Type in the chat: /ranger-build <what you want to build>"),
+    "codex": ("Open Codex in this folder, trust the project and run /hooks once to trust the gate.",
+              "Check: type $ranger and the ranger-* skills appear.",
+              "Type in the chat: $ranger-build <what you want to build>"),
+    "cursor": ("Open this folder in Cursor and start a new Agent chat.",
+               "Check: type /ranger and the ranger-* skills appear.",
+               "Type in the chat: /ranger-build <what you want to build>"),
+    "kiro": ("Open this folder in Kiro and start a new chat.",
+             "Check: type /ranger and the ranger-* skills appear.",
+             "Type in the chat: /ranger-build <what you want to build>"),
+}
+
+
+def next_steps(target):
+    """What the person does after the files are written, printed at the end of an install."""
+    lines = ["", "Next steps:"]
+    lines += [f"  {n}. {step}" for n, step in enumerate(NEXT_STEPS[target], 1)]
+    lines.append("  Fill in 'What this project is' in AGENTS.md and commit the files above, so the "
+                 "whole team gets them.")
+    lines.append("  The downloaded install.py is not needed to run StackRangers: keep it for "
+                 "--uninstall or delete it.")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--target", choices=TARGETS, required=True)
@@ -643,7 +670,10 @@ def main(argv=None):
             return 2
         print(f"StackRangers {version} -> {dest} ({args.target})"
               f"{' (dry-run)' if args.dry_run else ''}")
-        return install(payload, dest, args.target, dry_run=args.dry_run)
+        code = install(payload, dest, args.target, dry_run=args.dry_run)
+        if code == 0 and not args.dry_run:
+            print(next_steps(args.target))
+        return code
 
 
 if __name__ == "__main__":

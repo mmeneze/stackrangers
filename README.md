@@ -70,7 +70,12 @@ In your terminal, from your project's root, add the marketplace and install the 
 ```sh
 claude plugin marketplace add mmeneze/stackrangers
 claude plugin install ranger@stackrangers
+claude plugin list    # expect ranger@stackrangers, Scope: user, Status: enabled
 ```
+
+These are terminal commands, not chat messages. Inside a Claude Code session, use
+`/plugin marketplace add mmeneze/stackrangers` and `/plugin install ranger@stackrangers` instead.
+The claude.ai chat cannot install plugins: use Claude Code (the CLI or its IDE extensions).
 
 Open a new Claude Code session from that folder. Run these commands in the **Claude Code chat**:
 
