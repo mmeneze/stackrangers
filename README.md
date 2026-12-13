@@ -11,6 +11,16 @@ Linux and Windows.
 /ranger-build add CSV export to the reports page
 ```
 
+<p align="center">
+  <a href="docs/media/stackrangers-the-colony-mission.mp4">
+    <img src="docs/media/stackrangers-demo.gif" width="640" alt="Pixel-art ants: four read-only reviewer soldiers find a bug, the worker fixes it, then the gate-guard sentinel waits for the Queen (you) to approve the deploy.">
+  </a>
+  <br>
+  <sub>The reviewers and the gate, at 2x speed. Watch the full
+  <a href="docs/media/stackrangers-the-colony-mission.mp4">2-minute Colony Mission</a>
+  or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
+</p>
+
 > Built by MnzAI Labs. v2.4.0. Apache-2.0.
 
 ---
