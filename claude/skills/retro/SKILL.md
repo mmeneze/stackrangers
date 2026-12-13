@@ -1,5 +1,5 @@
 ---
-name: ranger-retro
+name: retro
 description: |
   Short retrospective: captures lessons from the session/build and saves them as durable
   instructions (CLAUDE.md, skill, hook or eval)
@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 disable-model-invocation: true
 ---
 
-# /ranger-retro — Capturing Durable Lessons
+# /ranger:retro — Capturing Durable Lessons
 
 Applies the `retrospective` skill to the recent conversation/build to capture lessons and
 save them as durable instructions: CLAUDE.md, skill, hook or eval.

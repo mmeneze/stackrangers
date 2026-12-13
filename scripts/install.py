@@ -66,6 +66,17 @@ METHODOLOGY_SKILLS = ("architecture-design", "design-excellence", "eval-harness"
                       "product-discovery", "release-readiness", "repo-standards", "retrospective",
                       "spec-writing")
 SKILL_MARKER = ".stackrangers-installed"
+# The command skills. In the Claude Code plugin they are namespaced (/ranger:build), so the
+# payload keeps the short names; every other host has no namespace, so the installer writes
+# them as ranger-<name> (/ranger-build, $ranger-build) to keep generic names like /build free.
+COMMAND_SKILLS = ("build", "daily-check", "idea", "instrument", "repo-setup", "retro", "setup")
+_COMMANDS = "|".join(re.escape(name) for name in COMMAND_SKILLS)
+
+
+def installed_name(skill):
+    """Folder name a payload skill gets in the project: ranger-<name> for the commands.
+    A payload older than 3.0.0 already has ranger-* folders and keeps them."""
+    return "ranger-" + skill if skill in COMMAND_SKILLS else skill
 
 
 def _skill_marker_text(skill):
@@ -113,7 +124,11 @@ def rewrite(text, target):
     text = text.replace(".claude/hooks/", paths["hooks"] + "/")
     text = text.replace(".claude/skills/", paths["skills"] + "/")
     agents = paths["agents"] or paths["skills"] + "/ranger-build/reviewers"
-    return text.replace(".claude/agents/", agents + "/")
+    text = text.replace(".claude/agents/", agents + "/")
+    # Command skills: frontmatter name and folder paths get the ranger- prefix.
+    text = re.sub(r"(?m)^name: (" + _COMMANDS + r")[ \t]*$", r"name: ranger-\1", text)
+    text = re.sub(r"\bskills/(" + _COMMANDS + r")/", r"skills/ranger-\1/", text)
+    return text.replace("/ranger:", "/ranger-")
 
 
 def frontmatter(text):
@@ -314,19 +329,20 @@ def install(payload, dest, target, log=print, dry_run=False):
     # Skills
     for skill in sorted(os.listdir(os.path.join(payload, "skills"))):
         src = os.path.join(payload, "skills", skill)
-        # ranger-setup sets up the Claude Code plugin; here the installer does that job.
-        if skill != "ranger-setup" and os.path.isfile(os.path.join(src, "SKILL.md")):
-            copy_tree_rewritten(src, os.path.join(dest, paths["skills"], skill), target,
+        # setup configures the Claude Code plugin; here the installer does that job.
+        if skill not in ("setup", "ranger-setup") and os.path.isfile(os.path.join(src, "SKILL.md")):
+            name = installed_name(skill)
+            copy_tree_rewritten(src, os.path.join(dest, paths["skills"], name), target,
                                 dry_run=dry_run, report=report)
             if paths["skills"] == ".agents/skills" and \
                     "disable-model-invocation: true" in read(os.path.join(src, "SKILL.md")):
                 # Codex: a /ranger-* command runs only when you call it ($ranger-build).
-                write(os.path.join(dest, paths["skills"], skill, "agents", "openai.yaml"),
+                write(os.path.join(dest, paths["skills"], name, "agents", "openai.yaml"),
                       "policy:\n  allow_implicit_invocation: false\n", dry_run=dry_run, report=report)
             # Proof for --uninstall that this folder is StackRangers', not the user's own
             # skill that happens to share a generic name (e.g. spec-writing).
-            write(os.path.join(dest, paths["skills"], skill, SKILL_MARKER),
-                  _skill_marker_text(skill), dry_run=dry_run, report=report)
+            write(os.path.join(dest, paths["skills"], name, SKILL_MARKER),
+                  _skill_marker_text(name), dry_run=dry_run, report=report)
     reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
     for name in agent_files:
         _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
@@ -403,10 +419,11 @@ def install(payload, dest, target, log=print, dry_run=False):
     if os.path.exists(agents_md):
         if dry_run:
             report(agents_md, "keep")
-        log("AGENTS.md exists: left as is (StackRangers' template: claude/skills/ranger-setup/"
+        log("AGENTS.md exists: left as is (StackRangers' template: claude/skills/setup/"
             "resources/CLAUDE.template.md in the repository)")
     else:
-        template = read(os.path.join(payload, "skills", "ranger-setup", "resources", "CLAUDE.template.md"))
+        setup = "setup" if os.path.isdir(os.path.join(payload, "skills", "setup")) else "ranger-setup"
+        template = read(os.path.join(payload, "skills", setup, "resources", "CLAUDE.template.md"))
         write(agents_md, rewrite(template, target).replace("CLAUDE.md", "AGENTS.md"),
               dry_run=dry_run, report=report)
         log(f"AGENTS.md {'would be created' if dry_run else 'created'} from the template: "

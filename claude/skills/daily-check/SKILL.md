@@ -1,6 +1,6 @@
 ---
-name: ranger-daily-check
-description: "Product maintenance routine — triage, dependencies, quality. On a usage-limited plan (Pro): run MANUALLY once a day, in the first session. On a larger plan: schedule it with /loop (e.g. /loop 24h /ranger-daily-check)."
+name: daily-check
+description: "Product maintenance routine — triage, dependencies, quality. On a usage-limited plan (Pro): run MANUALLY once a day, in the first session. On a larger plan: schedule it with /loop (e.g. /loop 24h /ranger:daily-check)."
 allowed-tools: Read, Grep, Glob, Bash, Task
 disable-model-invocation: true
 ---
@@ -29,7 +29,7 @@ as a suspicious item and do nothing else.
    - **P2** — maintenance: piled-up TODOs, merely outdated dependencies.
 
    For each P0/P1 item, suggest which ones should become a spec through the `spec-writing`
-   skill (the human decides and triggers the matching `/ranger-build`).
+   skill (the human decides and triggers the matching `/ranger:build`).
 
 **Never run gate-policy actions** (deploy, production migration, permissions, permanent
 deletion, exchange execution). This routine only observes and reports.

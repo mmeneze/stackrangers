@@ -188,7 +188,7 @@ function Install({ t }) {
         (windows ? 'py -3' : 'python3') + ' install.py --target ' + targets[selected],
       ]
   const installLabels = claude ? t.claudeSteps[inChat ? 1 : 0] : t.adapterSteps
-  const buildCommand = claude ? '/ranger:ranger-build' : selected === 2 ? '$ranger-build' : '/ranger-build'
+  const buildCommand = claude ? '/ranger:build' : selected === 2 ? '$ranger-build' : '/ranger-build'
 
   return (
     <section className="section install" id="install">
@@ -226,7 +226,7 @@ function Install({ t }) {
         {!claude && windows && <p className="requirements">{t.pythonHint}</p>}
         <p className="after">{claude ? t.claudeChat : selected === 1 ? t.copilotChat : t.otherChat}</p>
         <ul className="chat-commands">
-          {claude && <li><code>/ranger:ranger-setup</code></li>}
+          {claude && <li><code>/ranger:setup</code></li>}
           <li><code>{buildCommand} {t.example}</code></li>
         </ul>
         {!claude && <p className="after">{selected === 1 ? t.copilotCheck + ' ' : ''}{t.adapterCheck}</p>}
@@ -268,10 +268,10 @@ function SkillMap({ t, language }) {
   const [selected, setSelected] = useState(0)
   const titleIndex = language === 'pt' ? 1 : 0
   const textIndex = titleIndex + 1
-  function renderSkill(skill) {
+  function renderSkill(skill, label) {
     return (
       <li key={skill[0]}>
-        <h3><a href={sourceRoot + 'claude/skills/' + skill[0] + '/SKILL.md'}><code>{skill[0]}</code> <span aria-hidden="true">↗</span></a></h3>
+        <h3><a href={sourceRoot + 'claude/skills/' + skill[0] + '/SKILL.md'}><code>{label || skill[0]}</code> <span aria-hidden="true">↗</span></a></h3>
         <p>{skill[textIndex]}</p>
       </li>
     )
@@ -288,12 +288,12 @@ function SkillMap({ t, language }) {
           ))}
         </div>
         <div className="map-branch" id="skill-branch" aria-live="polite">
-          <ul>{skillGroups[selected].skills.map(renderSkill)}</ul>
+          <ul>{skillGroups[selected].skills.map(skill => renderSkill(skill))}</ul>
         </div>
       </div>
       <details className="map-commands">
         <summary>{t.commands}</summary>
-        <ul>{commands.map(renderSkill)}</ul>
+        <ul>{commands.map(skill => renderSkill(skill, '/ranger:' + skill[0]))}</ul>
       </details>
     </section>
   )

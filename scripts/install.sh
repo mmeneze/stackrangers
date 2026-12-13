@@ -77,6 +77,23 @@ main() {
   # Plugin-only files stay out of the copy: a project's .claude/ is not a plugin.
   rm -rf "$tmp/payload/.claude-plugin" "$tmp/payload/hooks/hooks.json"
 
+  # The plugin namespaces the command skills (/ranger:build); a copy has no namespace, so
+  # they become ranger-<name> (/ranger-build), as in v2. A payload older than 3.0.0 already
+  # has ranger-* folders and is left as it is.
+  local cmd md
+  for cmd in build daily-check idea instrument repo-setup retro setup; do
+    if [ -d "$tmp/payload/skills/$cmd" ]; then
+      mv "$tmp/payload/skills/$cmd" "$tmp/payload/skills/ranger-$cmd"
+      sed -e "s/^name: $cmd\$/name: ranger-$cmd/" "$tmp/payload/skills/ranger-$cmd/SKILL.md" \
+        > "$tmp/skill.md" && mv "$tmp/skill.md" "$tmp/payload/skills/ranger-$cmd/SKILL.md"
+    fi
+  done
+  find "$tmp/payload" -name '*.md' -type f | while IFS= read -r md; do
+    sed -E -e 's#/ranger:(build|daily-check|idea|instrument|repo-setup|retro|setup)#/ranger-\1#g' \
+      -e 's#skills/(build|daily-check|idea|instrument|repo-setup|retro|setup)/#skills/ranger-\1/#g' \
+      "$md" > "$md.tmp" && mv "$md.tmp" "$md"
+  done
+
   # v1 (skr) leftovers: the commands became ranger-* skills and the agents got a ranger- prefix.
   # Remove the old team files so the old and new names do not both show up.
   if [ -d .claude/commands/skr ]; then

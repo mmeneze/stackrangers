@@ -80,8 +80,8 @@ The claude.ai chat cannot install plugins: use Claude Code (the CLI or its IDE e
 Open a new Claude Code session from that folder. Run these commands in the **Claude Code chat**:
 
 ```text
-/ranger:ranger-setup
-/ranger:ranger-build add CSV export to the reports page
+/ranger:setup
+/ranger:build add CSV export to the reports page
 ```
 
 The setup skill checks Python for the gate, creates `CLAUDE.md` from the template and shows
@@ -194,7 +194,7 @@ claude/              # the payload: the "ranger" plugin, or your project's .clau
   .claude-plugin/    # plugin.json
   agents/            # 7 read-only subagents (ranger-*)
   skills/            # 7 ranger-* commands + 9 methodology skills
-                     # (ranger-setup/resources/CLAUDE.template.md: the operating contract)
+                     # (setup/resources/CLAUDE.template.md: the operating contract)
   hooks/             # gate-guard.py + gate-policy.json (patterns) + policies/ (presets)
                      # + py.sh and run-hook.cmd (Python finders, fail closed)
                      # + hooks.json (plugin hooks)

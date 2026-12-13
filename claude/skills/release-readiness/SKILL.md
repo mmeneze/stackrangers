@@ -3,7 +3,7 @@ name: release-readiness
 description: >
   Launch readiness review checklist that serves as the loop's VERIFIABLE STOP CONDITION before
   any deploy. Use whenever the user talks about "ship", "deploy", "release", "go live",
-  "launch", or at the end of any /ranger-build, even if no review is explicitly requested. It
+  "launch", or at the end of any /ranger:build, even if no review is explicitly requested. It
   ALWAYS ends by requiring human approval; it never deploys.
 ---
 
@@ -12,7 +12,7 @@ description: >
 This skill is the loop's **oracle** and runs **in a cycle, not in a single pass**. The agent
 may only declare a change "ready to ship" when **all** items below are satisfied. While any
 item is in FAIL, the loop goes back, fixes and re-verifies: there is no deploy while any item
-is red. This holds both inside `/ranger-build` (Option A) and when the skill is invoked on its own
+is red. This holds both inside `/ranger:build` (Option A) and when the skill is invoked on its own
 (Option B): in both, on a FAIL the skill **drives the loop back** until GO, instead of just
 reporting NO-GO and stopping.
 

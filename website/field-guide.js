@@ -1,5 +1,5 @@
 const agentsPath = 'claude/agents'
-const buildPath = 'claude/skills/ranger-build/SKILL.md'
+const buildPath = 'claude/skills/build/SKILL.md'
 
 export const agents = [
   [null, ['Implementation', 'Implementação'],
@@ -27,7 +27,7 @@ export const agents = [
     'Audits repository conventions using prioritized checks, clearly marking what is missing and what could not be verified.',
     'Audita as convenções do repositório com verificações por prioridade e sinaliza tanto o que falta quanto o que não pôde verificar.'],
 ].map(([agent, title, en, pt]) => ({
-  id: agent ? 'ranger-' + agent : 'ranger-build',
+  id: agent ? 'ranger-' + agent : '/ranger:build',
   path: agent ? agentsPath + '/ranger-' + agent + '.md' : buildPath,
   title,
   description: { en, pt },
@@ -66,11 +66,11 @@ export const skillGroups = [
 ]
 
 export const commands = [
-  ['ranger-setup', 'Prepare StackRangers for the current project.', 'Prepara o StackRangers no projeto atual.'],
-  ['ranger-idea', 'Turn an idea into a PRD and specs ready to build.', 'Transforma uma ideia em PRD e especificações prontas para implementar.'],
-  ['ranger-build', 'Implement a feature and verify its acceptance criteria.', 'Implementa uma funcionalidade e verifica os critérios de aceite.'],
-  ['ranger-instrument', 'Audit error handling and logging.', 'Audita o tratamento de erros e os registros.'],
-  ['ranger-repo-setup', 'Audit or standardize a repository.', 'Audita ou padroniza um repositório.'],
-  ['ranger-daily-check', 'Diagnose repository health and triage work.', 'Faz a triagem e diagnostica a saúde do repositório.'],
-  ['ranger-retro', 'Capture lessons as project instructions.', 'Registra aprendizados como instruções do projeto.'],
+  ['setup', 'Prepare StackRangers for the current project.', 'Prepara o StackRangers no projeto atual.'],
+  ['idea', 'Turn an idea into a PRD and specs ready to build.', 'Transforma uma ideia em PRD e especificações prontas para implementar.'],
+  ['build', 'Implement a feature and verify its acceptance criteria.', 'Implementa uma funcionalidade e verifica os critérios de aceite.'],
+  ['instrument', 'Audit error handling and logging.', 'Audita o tratamento de erros e os registros.'],
+  ['repo-setup', 'Audit or standardize a repository.', 'Audita ou padroniza um repositório.'],
+  ['daily-check', 'Diagnose repository health and triage work.', 'Faz a triagem e diagnostica a saúde do repositório.'],
+  ['retro', 'Capture lessons as project instructions.', 'Registra aprendizados como instruções do projeto.'],
 ]

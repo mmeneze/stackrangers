@@ -10,11 +10,11 @@ description: >
 # Repository standard
 
 The standard is a list of verifiable items, each with a severity. The `ranger-repo-auditor` subagent
-audits a repo against this list (read-only); the `/ranger-repo-setup` command applies the file
+audits a repo against this list (read-only); the `/ranger:repo-setup` command applies the file
 fixes in the main session.
 
 ## P0 — blocks (the repo is not considered standardized)
-1. `CLAUDE.md` at the root, derived from the `ranger-setup` template (`CLAUDE.template.md`), with the "What this project is"
+1. `CLAUDE.md` at the root, derived from the `setup` skill template (`CLAUDE.template.md`), with the "What this project is"
    section filled in (it cannot still hold the template placeholder).
 2. `.claude/` present **and on the team's current version**: compare `.claude/CHANGELOG.md`
    with the latest StackRangers release. An outdated version is P0 because it means outdated gates.

@@ -56,10 +56,10 @@ claude plugin install ranger@stackrangers
 
 If you already have an interactive Claude Code session, the chat equivalents are
 `/plugin marketplace add mmeneze/stackrangers` and `/plugin install ranger@stackrangers`.
-Open a new Claude Code session in the target project. Run `/ranger:ranger-setup` once.
+Open a new Claude Code session in the target project. Run `/ranger:setup` once.
 It checks Python, creates `CLAUDE.md` from the template when there is none and prints
 the optional allowlist for `.claude/settings.json` (plugins cannot set permissions).
-Then run `/ranger:ranger-build <description>` in the Claude Code chat.
+Then run `/ranger:build <description>` in the Claude Code chat.
 
 In the plugin, the gate also checks the agent's file edits (Edit, Write) and denies changes to
 the guardrails: `.claude/hooks/`, the settings files, the installed plugins and the plugin

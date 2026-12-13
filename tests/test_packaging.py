@@ -91,8 +91,13 @@ class Packaging(unittest.TestCase):
         self.assertEqual(set(copy.split("|")), {"Bash", "PowerShell"})
 
     def test_ranger_names(self):
-        for path in glob.glob(os.path.join(PAYLOAD, "skills", "ranger-*", "SKILL.md")) + \
-                glob.glob(os.path.join(PAYLOAD, "agents", "*.md")):
+        # Command skills are short in the plugin (/ranger:build); the installers add ranger-.
+        for path in glob.glob(os.path.join(PAYLOAD, "skills", "*", "SKILL.md")):
+            with open(path, encoding="utf-8") as handle:
+                name = re.search(r"(?m)^name:\s*(\S+)", handle.read()).group(1)
+            self.assertEqual(name, os.path.basename(os.path.dirname(path)), path)
+            self.assertFalse(name.startswith("ranger-"), path)
+        for path in glob.glob(os.path.join(PAYLOAD, "agents", "*.md")):
             with open(path, encoding="utf-8") as handle:
                 text = handle.read()
             name = re.search(r"(?m)^name:\s*(\S+)", text).group(1)

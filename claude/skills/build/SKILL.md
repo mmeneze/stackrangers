@@ -1,5 +1,5 @@
 ---
-name: ranger-build
+name: build
 description: Builds a feature end to end — you describe it, the agent plans, implements, tests and reviews it until green, then stops at the human gate (deploy approval).
 argument-hint: <feature description>
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, Task
