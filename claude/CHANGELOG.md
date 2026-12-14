@@ -3,6 +3,24 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.1.0 — cheaper loop, blind acceptance tests
+Driven by the round 2 measurements (the main session was 88% of the tokens, and one bug
+slipped past the reviewers).
+- **Cost rules in `/ranger:build`**: explore through a read-only subagent, read line ranges
+  instead of whole files, chain shell commands, run the area's tests while building and the
+  full suite once, never run reviewers in the background (a late result wakes the main session
+  at full context size), and compact the state before the long steps.
+- **`ranger-acceptance-tester`**: a new blind agent that writes tests from the spec before
+  implementing (mixed populations, empty, one item, extremes). Used when the change decides
+  what data is kept, grouped, filtered, scored or shown.
+- **`ranger-code-reviewer`**: new "silent data loss" check (a condition that lets one item
+  change the treatment of all the others is a BLOCKER without a mixed-population test), and
+  the threshold check must now compute the worst case with real numbers.
+- **gate-guard**: a read-only look at the installed plugin cache from inline `python -c` or a
+  heredoc is no longer denied (it was a false positive on running the plugin's validator).
+  Any write verb, any other guardrail path or a `..` in the path still denies. New policy
+  key `unless` on an entry.
+
 ## v3.0.0 — short command names in the Claude Code plugin
 - **Breaking (plugin only):** the command skills drop the repeated prefix inside the plugin's
   namespace: `/ranger:ranger-build` is now **`/ranger:build`**, and likewise `/ranger:setup`,

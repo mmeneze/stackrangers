@@ -144,6 +144,7 @@ For Codex, use `$ranger-build add CSV export`.
 
 | Agent | Runs when | Returns |
 |---|---|---|
+| `ranger-acceptance-tester` | before implementing, when the change decides what data is kept or shown | tests written from the spec alone |
 | `ranger-architect-reviewer` | before a non-trivial change (plan/ADR) | `BLOCKER / WARN / OK` |
 | `ranger-security-auditor` | diffs touching auth, secrets, input, deps, network | `BLOCKER / WARN / OK` |
 | `ranger-code-reviewer` | every diff, before commit/readiness | `BLOCKER / WARN / OK` |

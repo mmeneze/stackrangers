@@ -102,7 +102,7 @@ main() {
     echo "StackRangers: removed the old /skr:* commands (now /ranger-build, /ranger-idea, ...)."
   fi
   local old
-  for old in architect-reviewer code-reviewer design-reviewer eval-runner repo-auditor security-auditor test-runner; do
+  for old in acceptance-tester architect-reviewer code-reviewer design-reviewer eval-runner repo-auditor security-auditor test-runner; do
     rm -f ".claude/agents/$old.md"
   done
   rm -f .claude/CLAUDE.template.md

@@ -161,6 +161,11 @@ TRADING = [
     ('deny', 'export NET=mainnet && node bot.js --live'),
     ('deny', 'rm -rf /'),
     ('allow', 'npm test'),
+    ('allow', "python3 - <<'EOF'\nprint(open('~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py').read()[:10])\nEOF"),
+    ('allow', 'python3 -c "print(open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\').read())"'),
+    ('deny', 'python3 -c "open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\',\'w\').write(\'x\')"'),
+    ('deny', 'python3 -c "print(open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\').read(), open(\'.claude/hooks/gate-guard.py\').read())"'),
+    ('deny', 'python3 -c "print(open(\'~/.claude/plugins/cache/../../hooks/g.py\').read())"'),
 ]
 
 

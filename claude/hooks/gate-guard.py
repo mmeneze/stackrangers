@@ -104,6 +104,22 @@ def _read_json(path):
         raise PolicyError(f"cannot read {os.path.basename(path)}: {exc}")
 
 
+class _Rule:
+    """A compiled pattern plus an optional `unless` pattern: when `unless` matches the same
+    text, the rule does not fire. Used to carve a narrow, read-only exception out of a broad
+    deny without weakening it elsewhere."""
+
+    def __init__(self, pattern, flags, unless=None):
+        self._regex = re.compile(pattern, flags)
+        self._unless = unless
+
+    def search(self, text):
+        found = self._regex.search(text)
+        if found and self._unless is not None and self._unless.search(text):
+            return None
+        return found
+
+
 def _compile(entries, macros, flags, source):
     out = []
     if not isinstance(entries, list):
@@ -113,7 +129,12 @@ def _compile(entries, macros, flags, source):
             group, pattern = entry["group"], entry["pattern"]
             for name, value in macros.items():
                 pattern = pattern.replace("{" + name + "}", value)
-            out.append((str(group), re.compile(pattern, flags), pattern, source))
+            unless = entry.get("unless")
+            if unless is not None:
+                for name, value in macros.items():
+                    unless = unless.replace("{" + name + "}", value)
+                unless = re.compile(unless, flags)
+            out.append((str(group), _Rule(pattern, flags, unless), pattern, source))
         except (KeyError, TypeError, re.error) as exc:
             raise PolicyError(f"{source}: bad entry {entry!r}: {exc}")
     return out

@@ -38,13 +38,39 @@ has no subagent with that name, start a general-purpose subagent with the instru
 `reviewers/<name>.md` next to this skill (or, with no subagents at all, do that review yourself
 in a separate pass), and hand it the diff as a file (`git diff > <tmp>/review.diff`), not pasted.
 
+## Cost rules (the loop's budget)
+The main session is where the money goes: every call re-reads the whole context, and the
+context only grows. So:
+- **Explore through a subagent.** Do not grep and read your way through the codebase in the
+  main session. Start one read-only Explore subagent with the task and ask for a summary of at
+  most 40 lines: files to change, patterns to follow, the test command and the nearest
+  existing tests. Then read only the line ranges you will edit (`Read` with offset/limit),
+  never a whole large file.
+- **Fewer, bigger calls.** Chain related shell commands in one call; run only the tests of
+  the changed area while building (`test:changed`, a single file or a domain) and the full
+  suite once, when the work is green.
+- **Think proportionally.** Plan and design carefully; for a mechanical edit that follows the
+  spec, just make it. Do not re-derive decisions the spec already records.
+- **Verification runs in the foreground and in parallel.** Send the verifier subagents of a
+  step in ONE message and wait for all of them. **Never run a reviewer in the background**:
+  its late result wakes the main session again at full context size, which costs more than
+  the review itself.
+- **Compact before the long steps.** If the context passes about 250k tokens (or the host
+  shows it is near the limit), save the state in the spec's Progress log, commit, and continue
+  from a compacted or fresh session before reviewers and readiness.
+
 ## Loop
-1. **Spec & Plan** — use the Plan/Explore subagent to gather context. Read the behavior map
+1. **Spec & Plan** — use the Explore subagent (see Cost rules) to gather context. Read the behavior map
    files (`docs/behavior/<capability>.md`) of the capabilities the change touches. For a
    non-trivial change, draft and **save** a design doc in the project's `specs/`, in the v3
    template (the `spec-writing` skill handles the file and creates `specs/` if missing) and, if it affects architecture, an ADR
    (`architecture-design` skill). Run the `ranger-architect-reviewer` subagent on the plan/ADR; if it
-   returns a BLOCKER, adjust the design before implementing. If the feature is ambiguous or
+   returns a BLOCKER, adjust the design before implementing. **Then, for any change that
+   decides what data is kept, grouped, filtered, scored or shown, run `ranger-acceptance-tester`
+   with only the spec path** (it must not read the implementation): it writes tests from the
+   spec, including mixed populations, empty, single item and extremes, which fail until the
+   feature exists. Implementing means making them pass; a test you think is wrong goes back to
+   the spec, never deleted. If the feature is ambiguous or
    touches the CLAUDE.md gate policy, stop and ask me.
    **Resuming:** if a spec for this work already exists in `specs/`, **RESUME IT**: read the
    Progress log and the checkboxes and continue from the first unchecked criterion; **never**
@@ -58,7 +84,9 @@ in a separate pass), and hand it the diff as a file (`git diff > <tmp>/review.di
    the next one resumes from the first unchecked item.
 3. **Verify** — run the `ranger-test-runner` subagent on every cycle (it is cheap). `ranger-code-reviewer`
    and `ranger-security-auditor` (and `ranger-design-reviewer`, if there is UI) run **once on the accumulated
-   diff when the suite is green**, not on every micro-fix. Note the reviewed commit.
+   diff when the suite is green**, not on every micro-fix, **in a single message, in the
+   foreground** (never in the background). Hand each one the diff as a file and ask for its
+   report in the required short format. Note the reviewed commit.
    **Economical re-review:** after fixing findings, call again **only the reviewer whose
    finding was fixed**, in delta mode (pass the reviewed commit and the list of findings; it
    reviews only `git diff <commit>..HEAD`). A reviewer that returned `OK` only runs again if the
