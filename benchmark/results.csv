@@ -1,3 +1,5 @@
 round,date,task,side,version,model,order,rework,escaped_bugs,cost_usd,interventions,wins
 2026-12-10-r1,2026-12-10,private-001,stackrangers,v1.3.0 (MnzTeam),Sonnet 5.5,2,0,0,19.26,0,1
 2026-12-10-r1,2026-12-10,private-001,superpowers,7.0.2,Sonnet 5.5,1,0,3,13.16,0,1
+2026-12-14-r2,2026-12-14,private-001,stackrangers,v3.0.0 (ranger plugin),Sonnet 5.5,1,0,1,17.64,0,1
+2026-12-14-r2,2026-12-14,private-001,superpowers,"7.0.2 (round 1 result, not re-run)",Sonnet 5.5,2,0,3,13.16,0,1

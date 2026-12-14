@@ -96,4 +96,6 @@ codebases and their hidden tests private.
 |---|---|---|---|---|
 | 2026-12-10-r1 | private-001 | v1.3.0 (as MnzTeam) | Superpowers 7.0.2 | 1–1: StackRangers 0 escaped bugs vs 3; Superpowers 31% cheaper |
 
-The next round should run v2.0.0 or later on a new task, with StackRangers going first.
+| 2026-12-14-r2 | private-001 | v3.0.0 (ranger plugin) | Superpowers 7.0.2 (round 1 result, not re-run) | 1–1: StackRangers 1 escaped bug vs 3; Superpowers 25% cheaper |
+
+Round 2 replays the same task against the recorded round 1 result. Its hidden tests found one medium bug in StackRangers 3.0.0 that its own reviewers missed (the hour map drops unscored posts once one post has a score). The next round should use a new task, so a framework cannot have been tuned to this one.

@@ -1,0 +1,48 @@
+{
+  "id": "2026-12-14-r2",
+  "date": "2026-12-14",
+  "task": "private-001",
+  "notes": "Same task, base commit, model (Sonnet 5.5) and neutral-operator rules as round 1, but only StackRangers 3.0.0 was run again. The Superpowers side is the recorded round 1 result, not a new run, so this is a replay against a fixed reference, not a fresh side by side. Escaped bugs now come from hidden tests written from the round 1 blind review (they reproduce round 1: v1.3.0 0 blocker/medium, Superpowers 3). Differences from round 1 that bent the result: no plan-limit pause for StackRangers (round 1 lost a cache window), no python3 shim (the gate runs natively on Windows), the product CLAUDE.md no longer describes the old MnzTeam loop (round 1 favored StackRangers there), the parent CLAUDE.md was excluded with --settings because the gate protects settings.local.json. One gate false positive: a compound command running the plugin's own validator from the plugin cache was denied; the agent redid it in simple steps. n = 1.",
+  "sides": [
+    {
+      "name": "stackrangers",
+      "version": "v3.0.0 (ranger plugin)",
+      "model": "Sonnet 5.5",
+      "order": 1,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 1,
+        "tokens": 275000,
+        "interventions": 0,
+        "cost_usd": 17.64
+      },
+      "extra": {
+        "cache_read": 31700000,
+        "active_minutes": 31.5,
+        "tests_added": 28,
+        "mean_floor_chosen": 0.003,
+        "escaped_bug_ids": ["F2 (medium: day x hour map drops unscored posts once one post has a score)"],
+        "minor_bug_ids": ["F5 (a near-zero baseline can still give a score of about 33x)"],
+        "subagents": "architect-reviewer 1, test-runner 1, code-reviewer 2, security-auditor 2"
+      }
+    },
+    {
+      "name": "superpowers",
+      "version": "7.0.2 (round 1 result, not re-run)",
+      "model": "Sonnet 5.5",
+      "order": 2,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 3,
+        "tokens": 143000,
+        "interventions": 0,
+        "cost_usd": 13.16
+      },
+      "extra": {
+        "cache_read": 14800000,
+        "active_minutes": 28.9,
+        "escaped_bug_ids": ["F1 (blocker)", "F2 (medium)", "F3 (medium)"]
+      }
+    }
+  ]
+}
