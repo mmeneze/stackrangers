@@ -4,6 +4,8 @@
   "presets": [],
   "macros": {
     "PROTECTED": "(?:\\.claude(?:[/\\\\](?:hooks\\b|plugins\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\\\"]|$))|\\.github[/\\\\](?:hooks\\b|copilot[/\\\\]settings(?:\\.local)?\\.json)|\\.copilot[/\\\\](?:hooks\\b|settings\\.json)|\\.kiro[/\\\\]hooks\\b|\\.(?:codex|cursor)[/\\\\]hooks\\b|\\.codex[/\\\\]config\\.toml)",
+    "PLUGIN_CACHE": "\\.claude[/\\\\]plugins[/\\\\]cache\\b(?![^\\s'\\\"]*\\.\\.)",
+    "WRITE_VERB": "(?:\\bopen\\s*\\([^)]*['\\\"][wax+]|\\.write|write_?(?:text|bytes|file)|appendfile|\\bunlink|\\bremove|\\brmtree|\\brename|\\.replace\\(|\\bcopy|\\bmove|\\bsymlink|\\bchmod|\\btouch|\\btruncate|\\bmkdir|\\brm\\b|\\bsed\\s+-i|\\bos\\.system|\\bexec|\\bpopen|\\bsubprocess|\\brequire\\(['\\\"]child_process)",
     "GIT_PUSH": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b"
   },
   "deny": [
@@ -112,12 +114,14 @@
     {
       "group": "self-protect",
       "pattern": "\\b(python3?|node)\\s+(?:-\\S+\\s+)*-[ce]\\s+([\"']).*?{PROTECTED}.*?\\2",
-      "note": "inline code whose quotes may contain ; or |"
+      "note": "inline code whose quotes may contain ; or |; allowed when it only reads the installed plugin cache (no write verb, no other guardrail path)",
+      "unless": "\\A(?!.*{WRITE_VERB})(?:(?!{PROTECTED}).|{PLUGIN_CACHE})*\\Z"
     },
     {
       "group": "self-protect",
       "pattern": "\\b(python3?|node)\\b[^\\n]*?(?:\\s-(?:\\s|$)|<<).*{PROTECTED}",
-      "note": "code from stdin or a heredoc"
+      "note": "code from stdin or a heredoc; same read-only plugin-cache exception",
+      "unless": "\\A(?!.*{WRITE_VERB})(?:(?!{PROTECTED}).|{PLUGIN_CACHE})*\\Z"
     },
     {
       "group": "self-protect",

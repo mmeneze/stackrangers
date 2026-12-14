@@ -26,7 +26,15 @@ severity. **You do not edit files**: you only read, analyze and report.
   weight) checked against the **real range** of the data (repo fixtures, production, docs)? A
   threshold that sounds reasonable in the abstract can fall inside the normal range and
   distort the common case. Do the tests use realistic values, not only round numbers far from
-  the real range? Without evidence of the real range, it is a WARN.
+  the real range? Without evidence of the real range, it is a WARN. Do the arithmetic with real numbers: take
+  the smallest real value and compute the worst result the constant allows (for a floor, the
+  largest ratio it permits) and say it in the finding.
+- **Silent data loss**: for every aggregation, filter, grouping or visualization the diff
+  touches or adds, find the condition that decides which items are kept (`some`, `every`,
+  `filter`, `if (any item has X) use only X`). If one item can change the treatment of all the
+  others, or items without an optional field vanish, it is a BLOCKER unless a test feeds it a
+  **mixed population** (some with the field, some without). A passing suite of all-with or
+  all-without data proves nothing here.
 - **Coverage**: does the change come with tests that match the risk it introduces?
 - **Scope**: does the diff do only what it should, with no unrelated changes hidden in it?
 
