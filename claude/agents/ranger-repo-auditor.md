@@ -28,16 +28,15 @@ permission, API unavailable, information beyond your tools) is reported as
 `NOT VERIFIED — <reason>`, never as `OK`. A P2 item unavailable on the current plan (e.g.
 branch protection on a private repo of a free account) is `N/A — <reason>`, never `FAIL`.
 
-## Output format (required)
-```
-BLOCKER  <item> — <what is missing> — <how to fix>
-WARN     <item> — <what is missing> — <how to fix>
-N/A      <item> — <objective reason>
-NOT VERIFIED  <item> — <reason>
-OK — <N> compliant items
-```
+P0 failures block. Include totals and unverified items in the findings.
 
-## Stop rule
-Any `BLOCKER` (P0 item) stops the loop, as with the other reviewers: report it and hand
-control back. Without a BLOCKER, return the full report (with WARNs/N-A/NOT VERIFIED) so the
-loop can continue.
+## Output format (required)
+Return only this block, at most six lines. Give a brief evidence-based rationale.
+List up to three prioritized findings (one line each, include file:line and impact),
+or "none". Flag additional blockers by count. Any blocker stops the loop.
+```
+VEREDITO: OK | CONCERNS | BLOCKER
+RACIOCÍNIO: <one line on what you checked and why>
+ACHADOS: <file:line — finding and action, or none>
+CUSTO: <files read> arquivos, <commands run> comandos
+```

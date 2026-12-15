@@ -29,8 +29,8 @@ exiting 0, no reviewer BLOCKER, and `release-readiness` returning GO. You step i
 gates.
 
 **The main session builds; subagents only verify.** There is no "developer agent". The main
-Claude Code session, where the loop's context lives, writes the code. Subagents are read-only:
-they review, test and audit in isolated contexts and return short verdicts.
+Claude Code session writes production code. The blind tester can write tests. Reviewers
+inspect the change in isolated contexts and return short verdicts.
 
 **Approval is always human; execution can be the agent's.** Routine work runs without prompts.
 Sensitive actions (deploy, production migration, money, permissions) need your one-tap approval,
@@ -177,26 +177,41 @@ nothing. No payload is fetched, so a downloaded `install.py` can uninstall on it
 /ranger-build add a CSV export button to the reports page
 ```
 
-What happens:
+### How the build chooses its scope
 
-0. **Goal.** The agent prints the stop condition, e.g. *"All acceptance criteria in
-   `specs/004-app-csv-export.md` are checked; `npm test` exits 0; ranger-code-reviewer and
-   ranger-security-auditor have no BLOCKER; release-readiness returned GO; or stop after 30 turns."*
-   If your Claude Code supports `/goal`, paste that line as `/goal <condition>` so a fast model
-   checks it after every turn.
-1. **Spec & Plan.** It writes the spec in `specs/` (and an ADR in `docs/adr/` if the change
-   affects architecture) and runs `ranger-architect-reviewer` on it. A BLOCKER sends it back to the plan.
-2. **Implement.** One acceptance criterion at a time: implement, run the criterion's check, mark
-   `[x]`, log it, commit per cohesive group.
-3. **Verify.** `ranger-test-runner` every cycle. With the suite green, `ranger-code-reviewer` and
-   `ranger-security-auditor` (and `ranger-design-reviewer` for UI, `ranger-eval-runner` for AI behavior) review the
-   accumulated diff once.
-4. **Fix & repeat.** Findings are fixed; only the reviewer whose finding was fixed re-reviews,
-   and only the delta.
-5. **Readiness.** `release-readiness` runs its checklist and loops back until GO.
-6. **Stop.** The spec moves to `specs/done/`, a quick retro runs if something surprised the
-   loop, and you get a final report with the rollback plan and the question *"Do you approve the
-   deploy?"*. With your explicit approval, the agent runs the deploy through the gate.
+The build prints `Tamanho: M — <motivo>` with the actual class and a one-line reason before any work.
+It uses the highest matching risk. Escalate and run missing checks if scope grows.
+
+- **G** — architecture, data model or migration, auth change, payments, new external integration
+  or ambiguity. Clarify ambiguous scope or gate policy before dependent work.
+- **M** — multiple modules or a new endpoint/MCP tool reusing existing auth.
+  Example: `Tamanho: M — best-times adds an MCP tool under the existing read scope.`
+- **P** — one module, no new table, service, integration, exposed surface or auth change.
+  Default unmatched work to G.
+
+| Stage | P | M | G |
+|---|---|---|---|
+| Explore | direct reads | foreground | foreground |
+| Spec if missing | ≤15 lines | short | full + ADR for architecture |
+| Architect reviewer | skip | skip | yes |
+| Acceptance tester | main TDD | capped | capped |
+| Test runner | main | optional | yes |
+| Code review | combined once | combined once | dedicated |
+| Security | combined for network input | combined | dedicated |
+| Behavior map + validator | existing capability map only | yes | yes |
+| Readiness | short | short | full unless no deploy |
+
+Auth, secrets or payments always require a dedicated security audit. Actual deployment
+always requires full readiness and explicit human approval.
+
+The goal is verifiable from the transcript. Numbered requests with acceptance criteria
+are saved verbatim, with separate checkboxes and checks. The main session implements
+one criterion at a time and records evidence. Blind tests are limited to two per AC plus
+one boundary case per data rule. At 30 or more, the tester explains why.
+
+Reviews use the accumulated diff. Fix blockers before continuing. The short checkpoint
+covers tests, lint, reviews, rollback, migrations and secrets. The final report ends with
+**Como o time raciocinou**, at most 12 lines about the work actually performed.
 
 Tips:
 - Give the goal, not the steps. Add constraints that matter ("no new dependencies", "keep the
@@ -218,9 +233,9 @@ Tips:
 
 ## 5. Agents
 
-All agents are read-only, run in their own context, and report at most ~25 lines, one line per
-finding. A `BLOCKER` stops the loop until fixed. In **delta mode** (re-review), they read only
-`git diff <reviewed commit>..HEAD` and answer `FIXED` or `OPEN` for each earlier finding.
+Reviewers are read-only. The acceptance tester writes tests only. Each agent reports
+its verdict, evidence, up to three findings and file/command counts in at most six lines.
+A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 
 | Agent | Model | Checks |
 |---|---|---|

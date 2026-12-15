@@ -11,13 +11,38 @@ You will deliver the feature: **$ARGUMENTS**
 Work in a loop, without asking me for approval at each step of the inner cycle. Stop only at
 the final gate or if you hit a BLOCKER you cannot resolve.
 
-## Step 0 — Declare the goal (stop condition)
+## Step 0 — Triage and goal
+Print `Tamanho: M — <motivo>` with the actual class and a one-line reason before any work.
+Use the highest matching risk. Escalate and run missing checks if scope grows.
+
+- **G** — architecture, data model or migration, auth change, payments, new external integration
+  or ambiguity. Clarify ambiguous scope or gate policy before dependent work.
+- **M** — multiple modules or a new endpoint/MCP tool reusing existing auth.
+  Example: `Tamanho: M — best-times adds an MCP tool under the existing read scope.`
+- **P** — one module, no new table, service, integration, exposed surface or auth change.
+  Default unmatched work to G.
+
+| Stage | P | M | G |
+|---|---|---|---|
+| Explore | direct reads | foreground | foreground |
+| Spec if missing | ≤15 lines | short | full + ADR for architecture |
+| Architect reviewer | skip | skip | yes |
+| Acceptance tester | main TDD | capped | capped |
+| Test runner | main | optional | yes |
+| Code review | combined once | combined once | dedicated |
+| Security | combined for network input | combined | dedicated |
+| Behavior map + validator | existing capability map only | yes | yes |
+| Readiness | short | short | full unless no deploy |
+
+Auth, secrets or payments always require a dedicated security audit. Actual deployment
+always requires full readiness and explicit human approval.
+
 Before starting the loop, write and **PRINT** the stop condition as a verifiable goal,
 derived from the spec's acceptance criteria (if the spec does not exist yet, derive it from
 the request and refine it in step 1). Use this template:
 
 > All acceptance criteria in `specs/<file>` are checked [x]; `<project test command>` exits 0;
-> ranger-code-reviewer and ranger-security-auditor have no BLOCKER; release-readiness returned GO; or stop
+> required reviewers have no BLOCKER; release-readiness returned GO; or stop
 > after N turns.
 
 Default N: **30**; on a usage-limited plan, **20**. The turn cap is the loop's cost brake.
@@ -33,48 +58,35 @@ loop runs on self-discipline, as described below. In headless mode, the equivale
 check (tests, readiness) and leave its output visible before declaring yourself done. Never
 claim a criterion passed without the evidence of its execution in the transcript.
 
-**Reviewers in other coding agents**: each `ranger-*` reviewer below is a subagent. If your tool
-has no subagent with that name, start a general-purpose subagent with the instructions in
-`reviewers/<name>.md` next to this skill (or, with no subagents at all, do that review yourself
-in a separate pass), and hand it the diff as a file (`git diff > <tmp>/review.diff`), not pasted.
-
-## Cost rules (the loop's budget)
-The main session is where the money goes: every call re-reads the whole context, and the
-context only grows. So:
-- **Explore through a subagent.** Do not grep and read your way through the codebase in the
-  main session. Start one read-only Explore subagent with the task and ask for a summary of at
-  most 40 lines: files to change, patterns to follow, the test command and the nearest
-  existing tests. Then read only the line ranges you will edit (`Read` with offset/limit),
-  never a whole large file.
-- **Fewer, bigger calls.** Chain related shell commands in one call; run only the tests of
-  the changed area while building (`test:changed`, a single file or a domain) and the full
-  suite once, when the work is green.
-- **Think proportionally.** Plan and design carefully; for a mechanical edit that follows the
-  spec, just make it. Do not re-derive decisions the spec already records.
-- **Verification runs in the foreground and in parallel.** Send the verifier subagents of a
-  step in ONE message and wait for all of them. **Never run a reviewer in the background**:
-  its late result wakes the main session again at full context size, which costs more than
-  the review itself.
-- **Compact before the long steps.** If the context passes about 250k tokens (or the host
-  shows it is near the limit), save the state in the spec's Progress log, commit, and continue
-  from a compacted or fresh session before reviewers and readiness.
+## Cost rules
+- No background agents, including Explore. Follow only the selected column. For M/G,
+  wait for one read-only Explore summary (paths, conventions, commands, nearest tests)
+  before reading only the missing ranges. Never duplicate exploration.
+- Default to Edit. For CRLF reread the exact lines and retry Edit. No Python or shell
+  heredoc edits except mechanical changes across more than five files.
+- Never read the plugin's SKILL.md files, templates or validator source during a build.
+  Invoke skills by name and pass resources by path. Never write ~/.claude/.../memory.
+  Durable lessons require approval through retrospective.
+- Batch related calls. Test the criterion file at each step, the domain suite once at
+  the end and the full suite only across domains. Recheck failures after fixes.
+  Before compaction save progress and commit cohesive work.
 
 ## Loop
-1. **Spec & Plan** — use the Explore subagent (see Cost rules) to gather context. Read the behavior map
-   files (`docs/behavior/<capability>.md`) of the capabilities the change touches. For a
-   non-trivial change, draft and **save** a design doc in the project's `specs/`, in the v3
-   template (the `spec-writing` skill handles the file and creates `specs/` if missing) and, if it affects architecture, an ADR
-   (`architecture-design` skill). Run the `ranger-architect-reviewer` subagent on the plan/ADR; if it
-   returns a BLOCKER, adjust the design before implementing. **Then, for any change that
-   decides what data is kept, grouped, filtered, scored or shown, run `ranger-acceptance-tester`
-   with only the spec path** (it must not read the implementation): it writes tests from the
-   spec, including mixed populations, empty, single item and extremes, which fail until the
-   feature exists. Implementing means making them pass; a test you think is wrong goes back to
-   the spec, never deleted. If the feature is ambiguous or
-   touches the CLAUDE.md gate policy, stop and ask me.
-   **Resuming:** if a spec for this work already exists in `specs/`, **RESUME IT**: read the
-   Progress log and the checkboxes and continue from the first unchecked criterion; **never**
-   create another spec or start over.
+1. **Plan.** Record the base commit before changes. Resume an existing spec from its first unchecked AC and Progress log. Otherwise, for
+**any size**, numbered rules with "Pronto quando" or acceptance criteria are the spec.
+Save the request verbatim in `specs/<id>.md` (use the project's full file id, e.g.
+`004-app-csv-export`). Add minimal frontmatter (id, repo, theme, title, status, created,
+spec_version: 3), extract a separate checklist with checks, and keep the original text
+unchanged inside a backtick fence longer than any in the request (minimum three).
+Keep extracted ACs outside it as `- [ ] AC-1: When …, then … — check: <command>`.
+No rewritten request, rationale or alternatives. Include required Behavior
+change metadata where applicable. This takes precedence over the full template.
+   For new specs without supplied criteria use the table and spec-writing. Read affected
+   maps only when selected. G: run ranger-architect-reviewer before implementation,
+   using architecture-design for an ADR if needed. Resolve blockers first.
+   M/G: dispatch ranger-acceptance-tester with the spec path and test conventions only.
+   Require failing tests for the right reasons. Return disputed tests to the spec,
+   never delete or weaken them. P: write those tests in the main session.
 2. **Implement** — implement in the main session, following the project's conventions.
    **Incremental (one criterion at a time):** work through the spec's acceptance criteria one
    by one. After each AC-n is verified with its declared `check`, **mark it `[x]`** and update
@@ -82,65 +94,57 @@ context only grows. So:
    for each AC: every commit costs loop turns), carrying the `[x]` marks and the log with it,
    and always before a long step (reviewers, readiness). That way, if the session dies midway,
    the next one resumes from the first unchecked item.
-3. **Verify** — run the `ranger-test-runner` subagent on every cycle (it is cheap). `ranger-code-reviewer`
-   and `ranger-security-auditor` (and `ranger-design-reviewer`, if there is UI) run **once on the accumulated
-   diff when the suite is green**, not on every micro-fix, **in a single message, in the
-   foreground** (never in the background). Hand each one the diff as a file and ask for its
-   report in the required short format. Note the reviewed commit.
-   **Economical re-review:** after fixing findings, call again **only the reviewer whose
-   finding was fixed**, in delta mode (pass the reviewed commit and the list of findings; it
-   reviews only `git diff <commit>..HEAD`). A reviewer that returned `OK` only runs again if the
-   fix touches its area (e.g. auth, input or secrets for the `ranger-security-auditor`). Exception: new
-   auth/payment code calls the `ranger-security-auditor` immediately. If the change touches AI
-   behavior, also run `ranger-eval-runner`.
-4. **Fix & repeat** — if a test fails, an eval regresses or there is any BLOCKER, fix it and
-   go back to step 3. Only move on when everything is green and there is no BLOCKER.
-5. **Consolidate behavior** — apply the spec's Behavior change section to the behavior map,
+3. **Verify.** Follow the test budget above with ranger-test-runner as selected.
+   Once green, save `git diff <base>..HEAD > <tmp>/review.diff` and record HEAD.
+   P/M: one foreground general-purpose reviewer (review-combined) with
+   `reviewers/combined.md` next to this skill and the diff file. No parallel code or
+   security reviewer except the mandatory sensitive-change audit above.
+   G: send the file to ranger-code-reviewer and ranger-security-auditor together
+   in the foreground, plus ranger-design-reviewer for UI. Audit auth or payment
+   changes immediately. For AI behavior run ranger-eval-runner. If a named reviewer
+   is unavailable use a general agent with the corresponding review instructions,
+   or a separate main-session pass if there are no agents.
+4. **Fix.** Failures, regressions or BLOCKERs stop progression. Fix, retest and
+   inspect only the delta since reviewed HEAD. In P/M verify fixes locally without
+   another review call unless risk escalates. In G recall only affected reviewers.
+5. **Consolidate.** Skip this step and archive validation for P without an existing
+   capability map. Otherwise apply the spec's Behavior change section to the behavior map,
    in this same branch: the first Added item of a capability creates its file from
    `behavior-template.md`; an Added `B-new` gets the file's next number (write it back in the
    spec); Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
-   id to `specs:` and set `updated:`. Then run
-   `python3 .claude/skills/spec-writing/scripts/validate_specs.py --spec <spec file>` and fix
-   until it exits 0 (warnings about the spec not being consolidated must be gone too). Commit
-   `docs(<slug>): consolidate behavior`. In a satellite, the map is committed in the satellite
-   and the spec in the hub. A spec with `no_behavior_change: true` skips this step and says so.
-6. **Readiness** — apply the `release-readiness` skill. This is the verifiable stop condition
-   and it is **not one-shot**: if it returns NO-GO, the loop does NOT stop. Classify the cause
-   and go back to the right step: spec (step 1) if the problem is scope/design/acceptance
-   criteria; otherwise Implement (2) / Verify (3). Fix it, update the spec in `specs/` when the
-   scope changes, and run readiness again. Repeat until a real GO (all items PASS/N/A).
-7. **Real confirmation** — before declaring it done, check the goal declared in step 0 item by
-   item, with the evidence visible in the transcript, and honestly ask yourself whether the
-   feature does what was asked in **$ARGUMENTS**. If not, go back into the loop. Do not stop early.
+   id to `specs:` and set `updated:`. Run `python "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `python .claude/skills/spec-writing/scripts/validate_specs.py` instead. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
+   Resolve errors and consolidation warnings. For no_behavior_change: true skip map
+   edits only. Commit the map in the satellite and the spec in the hub when split.
+6. **Readiness.** For P/M or an explicit no-deploy request (including G), use exactly six lines.
+Record actual results, never assume "none". Missing evidence or failures mean NO-GO.
+Full readiness is mandatory before any deploy and for G unless deployment is excluded.
+
+```
+Tests: <command and counts>
+Lint: <result or justified N/A>
+Reviews: <verdicts, no open BLOCKER>
+Rollback: revert <commits and any recovery steps>
+Migrations: <none or plan>
+Secrets: <none or handling verified> | GO or NO-GO
+```
+
+   For full checks invoke release-readiness. On NO-GO return to plan for scope or
+   design issues, otherwise fix and verify again. Never declare success without
+   visible evidence for every Step 0 condition. Report unresolved blockers at the cap.
 
 ## Stop
-When `release-readiness` returns **GO** (100%, no item in FAIL):
-1. **Archive the spec** — move the executed spec file from `specs/` to `specs/done/` (create
-   `specs/done/` if it does not exist) and set `status: done` in its frontmatter. If
-   `specs/INDEX.md` exists (`spec-writing` skill), update that spec's row to `status: done`.
-   Then run `validate_specs.py` with no `--spec` at the root that holds the spec; an ERROR sends
-   the loop back.
-2. **Quick retro** — if there was a human correction or a surprise in the loop, apply the
-   `retrospective` skill and capture the lessons (CLAUDE.md, skill, hook or eval). Include the
-   saved lesson and where it lives in the final summary. With no correction and no surprise,
-   skip it and say so.
-3. **Final report** — print, in a single block:
-   - a summary of what was done and of the diff, **including the checkbox state (all `[x]`)
-     and the spec's Progress log**;
-   - the spec's path, now in `specs/done/`;
-   - each reviewer's verdict;
-   - the **rollback plan**;
-   - the durable lesson captured in the retro (if any) and where it lives.
-   Then **ASK explicitly**: "Do you approve the deploy?".
-4. **Post-approval deploy** — with **EXPLICIT** approval in the chat, **run the deploy
-   yourself**; the `gate-guard` will show the exact command as a single confirmation (approve
-   it in the app). Without explicit approval, or with any reservation, **DO NOT run it** and wait.
-5. **Post-deploy** — check health (logs/healthcheck), report the result and, if anything
-   fails, run the report's **rollback plan** and say so.
+On GO archive the spec under `specs/done/`, set status to done and update an existing
+INDEX. Where validation applies rerun the same validator without --spec. Errors reopen
+the loop. For surprises or corrections propose a retrospective, saving only if approved.
 
-**Decisions and ambiguity** are QUESTIONS to the human in the chat: an architecture BLOCKER
-with more than one defensible way out, or scope/policy ambiguity. While waiting, the loop
-continues on independent items if there are any; otherwise it pauses.
+Report changes, AC state and Progress log, spec path, verdicts, readiness, rollback and
+any approved lesson. Ask "Do you approve the deploy?" before the closing block only
+when deployment is in scope. After explicit chat approval and full GO, run the deploy
+through gate-guard confirmation, check health and roll back on failure. Never deploy
+on a reservation or without approval. Irreversible deletion stays blocked.
 
-> Only the catastrophic (irreversible deletion) stays blocked (`deny`) for you to run by hand;
-> see the layered gate policy in CLAUDE.md.
+End every build report (including blockers) with **Como o time raciocinou** as the
+heading of the last block. At most 12 lines including the heading, ≤120 characters
+each. One bullet per actual agent and skill, plus the main session. Combine repeated
+calls by role. Use the short verdicts, omit skipped work and add nothing afterwards.
+Format: `- <role> <action verb>: <observable reason or finding> — <verdict>.`

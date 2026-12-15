@@ -3,6 +3,13 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.2.0 — proportional builds
+- Route P/M/G builds by risk, reuse supplied specs verbatim and keep no-deploy checks short.
+- Combine P/M code and security review. Cap blind acceptance tests and reuse test helpers.
+- Run the validator from the plugin root first, with a copy-install fallback. Protect
+  custom plugin paths against shell writes while allowing reads and script execution.
+- End agent reports with compact verdicts and builds with “Como o time raciocinou”.
+
 ## v3.1.0 — cheaper loop, blind acceptance tests
 Driven by the round 2 measurements (the main session was 88% of the tokens, and one bug
 slipped past the reviewers).

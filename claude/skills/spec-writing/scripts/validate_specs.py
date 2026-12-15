@@ -95,13 +95,18 @@ def read_text(path):
 
 def strip_fences(lines):
     """Blank out fenced code blocks so examples in them are not validated (keeps line numbers)."""
-    out, inside = [], False
+    out, fence = [], ""
     for line in lines:
-        if line.lstrip().startswith("```"):
-            inside = not inside
+        marker = re.match(r"^`{3,}", line.lstrip())
+        if fence:
+            if marker and len(marker.group()) >= len(fence) and not line.strip().strip("`"):
+                fence = ""
             out.append("")
-            continue
-        out.append("" if inside else line)
+        elif marker:
+            fence = marker.group()
+            out.append("")
+        else:
+            out.append(line)
     return out
 
 

@@ -1,0 +1,84 @@
+"""Observable contracts for the build loop and plugin guard."""
+
+from pathlib import Path
+import unittest
+import runpy
+
+from test_gate_guard import decision
+
+
+class BuildContract(unittest.TestCase):
+    def test_verbatim_spec_can_contain_fenced_examples(self):
+        script = Path(__file__).resolve().parents[1] / "claude/skills/spec-writing/scripts/validate_specs.py"
+        strip = runpy.run_path(str(script))["strip_fences"]
+        source = ["````text", "```py", "example", "```", "- [ ] AC-1: original", "````"]
+        self.assertEqual(strip(source + ["## Acceptance criteria"]), [""] * 6 + ["## Acceptance criteria"])
+
+    def test_build_routes_and_stop(self):
+        skills = Path(__file__).resolve().parents[1] / "claude" / "skills"
+        build = (skills / "build" / "SKILL.md").read_text(encoding="utf-8")
+        triage, loop = build.split("## Loop", 1)
+        self.assertIn("Tamanho: M —", triage)
+        self.assertIn("| Explore | direct reads | foreground | foreground |", triage)
+        self.assertIn("| Code review | combined once | combined once | dedicated |", triage)
+        self.assertTrue((skills / "build" / "reviewers" / "combined.md").is_file())
+        stop = loop.split("## Stop", 1)[1]
+        for marker in ("Como o time raciocinou", "12 lines", "120 characters"):
+            self.assertIn(marker, stop)
+        for skill in ("build", "spec-writing"):
+            text = (skills / skill / "SKILL.md").read_text(encoding="utf-8")
+            script = "/skills/spec-writing/scripts/validate_specs.py"
+            self.assertLess(text.index('${CLAUDE_PLUGIN_ROOT}' + script), text.index(".claude" + script))
+
+    def test_shell_variables_and_mixed_commands(self):
+        for root in ("${CLAUDE_PLUGIN_ROOT}", "$CLAUDE_PLUGIN_ROOT", "$env:CLAUDE_PLUGIN_ROOT"):
+            with self.subTest(root=root):
+                run = f'python "{root}/skills/spec-writing/scripts/validate_specs.py"'
+                self.assertEqual(decision(run), "allow")
+                self.assertEqual(decision(run + f' && echo x >> "{root}/hooks/x"'), "deny")
+                self.assertEqual(decision(run + ' && git push origin main'), "ask")
+                self.assertEqual(decision(f'cp "{root}/a" ./copy'), "allow")
+                self.assertEqual(decision(f'cp foo "{root}"/settings.json'), "deny")
+        self.assertEqual(decision('cp foo ".claude/hooks"/x'), "deny")
+
+    def test_agent_report_is_last_and_compact(self):
+        agents = sorted((Path(__file__).resolve().parents[1] / "claude" / "agents").glob("ranger-*.md"))
+        self.assertTrue(agents)
+        for agent in agents:
+            with self.subTest(agent=agent.name):
+                lines = agent.read_text(encoding="utf-8").strip().splitlines()
+                if lines[-1].strip() == "```":
+                    lines.pop()
+                labels = ("VEREDITO:", "RACIOCÍNIO:", "ACHADOS:", "CUSTO:")
+                self.assertEqual([line.split()[0] for line in lines[-6:]
+                                  if line.startswith(labels)], list(labels))
+                self.assertTrue(lines[-1].startswith("CUSTO:"))
+
+    def test_plugin_shell_access(self):
+        for tool, root in (("Bash", "/opt/Ranger Plugin"),
+                           ("PowerShell", r"C:\Program Files\Ranger"),
+                           ("Bash", "/home/me/.claude/plugins/cache/ranger/3.2.0")):
+            script = f'{root}/skills/spec-writing/scripts/validate_specs.py'
+            hook = f'{root}/hooks/gate-guard.py'
+            cases = [
+                ("allow", f'python "{script}" --root . --spec x.md'),
+                ("allow", f'cat "{hook}"'),
+                ("deny", f'echo x > "{hook}"'),
+                ("deny", f'python - <<EOF\nopen("{root}/hooks/x","w")\nEOF'),
+                ("deny", f'cp foo "{root}/settings.json"'),
+                ("deny", f'mv foo "{hook}"'),
+                ("deny", f'rm "{hook}"'),
+                ("deny", f'python "{script}" > ".claude/settings.json"'),
+            ]
+            for expected, command in cases:
+                with self.subTest(tool=tool, command=command):
+                    self.assertEqual(decision(command, tool=tool,
+                                              env={"CLAUDE_PLUGIN_ROOT": root}), expected)
+
+    def test_native_edits_remain_blocked(self):
+        root = "/opt/Ranger Plugin"
+        for path in (f"{root}/hooks/x", ".claude/settings.json", ".claude/settings.local.json"):
+            for tool in ("Write", "Edit"):
+                with self.subTest(tool=tool, path=path):
+                    self.assertEqual(decision("", tool=tool, tool_input={"file_path": path},
+                                              env={"CLAUDE_PLUGIN_ROOT": root}), "deny")
