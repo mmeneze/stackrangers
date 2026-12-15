@@ -8,6 +8,8 @@
 #
 # Order: python3, python, py -3 (the official Windows launcher). Each candidate is
 # tested by running code (not just `command -v`), which rules out the Store shortcut.
+# The probe gets /dev/null as stdin, so a stub that reads stdin cannot swallow the
+# hook's JSON before the real interpreter runs (the gate would then deny every call).
 #
 # Usage: bash py.sh <script.py> [args...]
 # PY_SH_ON_MISSING: exit code when there is no Python 3 (default 1, and 2 for gate-guard.py).
@@ -20,7 +22,7 @@ probe='import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)'
 
 for cand in "python3" "python" "py -3"; do
   # shellcheck disable=SC2086
-  if command -v ${cand%% *} >/dev/null 2>&1 && $cand -c "$probe" >/dev/null 2>&1; then
+  if command -v ${cand%% *} >/dev/null 2>&1 && $cand -c "$probe" </dev/null >/dev/null 2>&1; then
     # shellcheck disable=SC2086
     exec $cand "$@"
   fi

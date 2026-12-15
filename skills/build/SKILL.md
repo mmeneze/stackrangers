@@ -1,12 +1,14 @@
 ---
 name: build
 description: Builds a feature end to end — you describe it, the agent plans, implements, tests and reviews it until green, then stops at the human gate (deploy approval).
-argument-hint: <feature description>
+argument-hint: "[--light|--full] <feature description>"
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, Task
 disable-model-invocation: true
 ---
 
 You will deliver the feature: **$ARGUMENTS**
+
+A leading `--light` or `--full` in the arguments is a mode flag, not part of the feature.
 
 Work in a loop, without asking me for approval at each step of the inner cycle. Stop only at
 the final gate or if you hit a BLOCKER you cannot resolve.
@@ -36,6 +38,38 @@ Use the highest matching risk. Escalate and run missing checks if scope grows.
 
 Auth, secrets or payments always require a dedicated security audit. Actual deployment
 always requires full readiness and explicit human approval.
+
+Then print `Modo: leve` or `Modo: completo` with the reason, and follow **Light mode** below
+when it is leve.
+
+## Light mode
+For small, well-specified work. Same quality bar (tests first, one review, final test gate),
+without the ceremony around it.
+
+- **When.** P runs light by default. `--light` makes M run light too. G, auth, secrets,
+  payments, migrations, deploys, a new external integration or new exposed surface never run
+  light: print `Modo: completo — <reason>` and follow the table. `--full` turns light off. A
+  P that resumes an existing spec or changes an existing capability map runs completo.
+- **No spec file.** Do not write, archive or index a spec; skip behavior maps and the spec
+  validator. Print the acceptance criteria as `AC-1: When …, then … — check: <command>` in
+  the goal (supplied criteria verbatim). The transcript is the record.
+- **No subagents.** No Explore, acceptance tester, test runner or reviewer agents. Read only
+  the files you change and their nearest tests.
+- **Tests first.** Per AC, write at most two failing tests (plus one boundary case per data
+  rule), see them fail for the right reason, then implement. Reuse existing test helpers.
+- **One review, in the main session.** Once green, run `git diff <base>` once and check it
+  against `reviewers/combined.md` (next to this skill). Print its four-line block. A BLOCKER
+  is fixed and the area's tests rerun, with no second review.
+- **Final gate (mandatory).** Run the project's full test command once and lint if the project
+  has it, with the output visible, then print the six-line readiness block below. Any failure
+  is NO-GO. Light mode never deploys: deployment always goes through completo.
+- **Escalate** to completo (and say so) the moment scope hits a completo trigger above. Keep
+  the tests already written; then create the spec from the printed ACs.
+- **Commit** once green, or per cohesive group of ACs if the work spans several steps.
+- **Goal**: `AC-1..n pass with visible checks; <test command> exits 0; self-review has no
+  BLOCKER; readiness GO; or stop after 15 turns.`
+- **Report**: changes, AC state with evidence, review verdict, readiness, rollback, and
+  **Como o time raciocinou** (main session only, plus skills actually used).
 
 Before starting the loop, write and **PRINT** the stop condition as a verifiable goal,
 derived from the spec's acceptance criteria (if the spec does not exist yet, derive it from
@@ -112,7 +146,7 @@ change metadata where applicable. This takes precedence over the full template.
    in this same branch: the first Added item of a capability creates its file from
    `behavior-template.md`; an Added `B-new` gets the file's next number (write it back in the
    spec); Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
-   id to `specs:` and set `updated:`. Run `python "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `python .claude/skills/spec-writing/scripts/validate_specs.py` instead. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
+   id to `specs:` and set `updated:`. Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py` instead (in PowerShell without bash: `./.claude/hooks/run-hook.cmd` with the same script). The launcher picks a working Python (python3, python, py -3), so never call `python3` directly: on Windows it is often the Microsoft Store shortcut. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
    Resolve errors and consolidation warnings. For no_behavior_change: true skip map
    edits only. Commit the map in the satellite and the spec in the hub when split.
 6. **Readiness.** For P/M or an explicit no-deploy request (including G), use exactly six lines.
@@ -133,7 +167,7 @@ Secrets: <none or handling verified> | GO or NO-GO
    visible evidence for every Step 0 condition. Report unresolved blockers at the cap.
 
 ## Stop
-On GO archive the spec under `specs/done/`, set status to done and update an existing
+Light mode stops at its own report above. On GO archive the spec under `specs/done/`, set status to done and update an existing
 INDEX. Where validation applies rerun the same validator without --spec. Errors reopen
 the loop. For surprises or corrections propose a retrospective, saving only if approved.
 

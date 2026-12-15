@@ -3,6 +3,22 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.0 — light mode, Windows-safe Python
+Driven by round D (same hidden-test score as Superpowers at ~3.8x the cost and 2.9x the time,
+plus one gate intervention).
+- **`/ranger:build` light mode**: P tasks run light by default, `--light` extends it to M,
+  `--full` turns it off. No spec file, archive, behavior map or validator; no subagents; tests
+  first (≤2 per AC); one review pass in the main session against `reviewers/combined.md`;
+  the full test suite and six-line readiness stay mandatory. G and anything touching auth,
+  secrets, payments, migrations, deploys, new integrations or new exposed surface never run
+  light, and light work escalates the moment it hits one of them.
+- **Python launcher everywhere**: the build, spec-writing and daily-check skills run the spec
+  validator through `hooks/py.sh` (or `run-hook.cmd` in PowerShell), which skips the Windows
+  Microsoft Store `python3` shortcut. The launcher's probe no longer reads stdin, so a broken
+  shortcut cannot swallow the hook input and make the gate deny every call.
+- **gate-guard**: the inline-code and heredoc self-protect rules now also cover `py`,
+  `py -3`, `python.exe` and versioned names such as `python3.12`.
+
 ## v3.2.0 — proportional builds
 - Route P/M/G builds by risk, reuse supplied specs verbatim and keep no-deploy checks short.
 - Combine P/M code and security review. Cap blind acceptance tests and reuse test helpers.

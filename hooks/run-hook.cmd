@@ -12,7 +12,7 @@ REM script is gate-guard.py: exit 2 blocks the call, so a guard without Python f
 REM
 REM Safety: candidates come from where.exe (called by full path) on PATH only, never the
 REM current folder, so a repository cannot plant python.bat. Each one is tested by running
-REM code, which rules out the Microsoft Store shortcut. The script runs outside any
+REM code (stdin from nul, so the hook input is kept), which rules out the Microsoft Store shortcut. The script runs outside any
 REM parenthesized block so its exit code reaches the harness unchanged.
 
 setlocal EnableExtensions DisableDelayedExpansion
@@ -27,10 +27,10 @@ if "%~1"=="" (
 if not defined SystemRoot goto :nopython
 
 for %%N in (python3.exe python.exe) do if not defined PY_EXE for /f "delims=" %%P in ('"%SystemRoot%\System32\where.exe" $PATH:%%N 2^>nul') do if not defined PY_EXE (
-  "%%~fP" -c "%PY_PROBE%" >nul 2>&1 && set "PY_EXE=%%~fP"
+  "%%~fP" -c "%PY_PROBE%" <nul >nul 2>&1 && set "PY_EXE=%%~fP"
 )
 if not defined PY_EXE for /f "delims=" %%P in ('"%SystemRoot%\System32\where.exe" $PATH:py.exe 2^>nul') do if not defined PY_EXE (
-  "%%~fP" -3 -c "%PY_PROBE%" >nul 2>&1 && set "PY_EXE=%%~fP" && set "PY_ARGS=-3"
+  "%%~fP" -3 -c "%PY_PROBE%" <nul >nul 2>&1 && set "PY_EXE=%%~fP" && set "PY_ARGS=-3"
 )
 if not defined PY_EXE goto :nopython
 

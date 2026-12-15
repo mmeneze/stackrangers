@@ -73,7 +73,7 @@ The specs tell the history of changes; the **behavior map** says what the produc
   the map never waits for "later".
 
 ## Validator
-Run `python "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `python .claude/skills/spec-writing/scripts/validate_specs.py` instead. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
+Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py` instead (in PowerShell without bash: `./.claude/hooks/run-hook.cmd` with the same script). The launcher picks a working Python; never call `python3` directly, since on Windows it is often the Microsoft Store shortcut. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
 The validator checks the frontmatter, the file name, the criteria format, the Behavior change section and its links to
 `docs/behavior/`, and the `specs/INDEX.md` row. It runs in readiness, in the Stop hook (warns
 only) and in `/ranger:daily-check`. It checks structure, not truth: it does not replace the
