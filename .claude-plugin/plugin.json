@@ -1,6 +1,6 @@
 {
   "name": "ranger",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "An agentic engineering team for coding agents: one command builds the feature, read-only reviewers check it, deterministic gates guard anything irreversible.",
   "author": {
     "name": "MnzAI Labs"

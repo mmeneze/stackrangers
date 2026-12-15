@@ -9,6 +9,24 @@ description: >
 
 # Release readiness review
 
+## Build checkpoint
+For P/M or an explicit no-deploy request (including G), use exactly six lines.
+Record actual results, never assume "none". Missing evidence or failures mean NO-GO.
+Full readiness is mandatory before any deploy and for G unless deployment is excluded.
+
+```
+Tests: <command and counts>
+Lint: <result or justified N/A>
+Reviews: <verdicts, no open BLOCKER>
+Rollback: revert <commits and any recovery steps>
+Migrations: <none or plan>
+Secrets: <none or handling verified> | GO or NO-GO
+```
+
+Short GO covers the build only. For standalone releases and deployment use the full checklist below.
+
+## Full review
+
 This skill is the loop's **oracle** and runs **in a cycle, not in a single pass**. The agent
 may only declare a change "ready to ship" when **all** items below are satisfied. While any
 item is in FAIL, the loop goes back, fixes and re-verifies: there is no deploy while any item

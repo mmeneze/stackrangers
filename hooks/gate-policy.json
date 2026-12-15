@@ -80,12 +80,12 @@
     },
     {
       "group": "self-protect",
-      "pattern": "\\b(rm|mv|tee|truncate|ln|dd|perl|shred|chmod|chown|remove-item|ri|del|erase|rd|rmdir|move-item|mi|move|rename-item|rni|ren|set-content|sc|add-content|ac|clear-content|clc|out-file|new-item|ni|icacls|takeown|attrib)\\b.*{PROTECTED}",
+      "pattern": "\\b(rm|mv|touch|tee|truncate|ln|dd|perl|shred|chmod|chown|remove-item|ri|del|erase|rd|rmdir|move-item|mi|move|rename-item|rni|ren|set-content|sc|add-content|ac|clear-content|clc|out-file|new-item|ni|icacls|takeown|attrib)\\b.*{PROTECTED}",
       "note": "move, delete or overwrite the guardrails (Unix and PowerShell verbs)"
     },
     {
       "group": "self-protect",
-      "pattern": "\\b(cp|rsync|install|copy-item|cpi|copy|xcopy|robocopy)\\b.*\\s['\\\"]?(?:\\S*[/\\\\])?{PROTECTED}\\S*(?:\\s+\\d?>>?\\s*\\S+)*\\s*$",
+      "pattern": "\\b(cp|rsync|install|copy-item|cpi|copy|xcopy|robocopy)\\b.*\\s(?:[\"'][^\"'\\n]*{PROTECTED}[^\"'\\n]*[\"']\\S*|[\"']?(?:\\S*[/\\\\])?{PROTECTED}\\S*)(?:\\s+\\d?>>?\\s*\\S+)*\\s*$",
       "note": "copies count only when the protected path is the destination"
     },
     {
@@ -102,7 +102,7 @@
     },
     {
       "group": "self-protect",
-      "pattern": ">[>|]?\\s*['\\\"]?\\S*{PROTECTED}"
+      "pattern": ">[>|]?\\s*(?:[\"'][^\"'\\n]*|\\S*){PROTECTED}"
     },
     {
       "group": "self-protect",

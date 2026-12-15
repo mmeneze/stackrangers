@@ -8,6 +8,17 @@ description: >
 
 # Short design doc
 
+Resume an existing spec from its first unchecked AC and Progress log. Otherwise, for
+**any size**, numbered rules with "Pronto quando" or acceptance criteria are the spec.
+Save the request verbatim in `specs/<id>.md` (use the project's full file id, e.g.
+`004-app-csv-export`). Add minimal frontmatter (id, repo, theme, title, status, created,
+spec_version: 3), extract a separate checklist with checks, and keep the original text
+unchanged inside a backtick fence longer than any in the request (minimum three).
+Keep extracted ACs outside it as `- [ ] AC-1: When …, then … — check: <command>`.
+No rewritten request, rationale or alternatives. Include required Behavior
+change metadata where applicable. This takes precedence over the full template.
+For P/M builds use the selected short format. The full template below applies to G without a supplied spec.
+
 Before coding something non-trivial, produce a lean document (1 page). **Do not write it from
 memory**: copy the template in [`resources/spec-template.md`](resources/spec-template.md) and
 fill in each section. The template is v3: a Behavior change section, criteria written as
@@ -62,9 +73,8 @@ The specs tell the history of changes; the **behavior map** says what the produc
   the map never waits for "later".
 
 ## Validator
-`python3 .claude/skills/spec-writing/scripts/validate_specs.py [--spec <file>]` (on Windows,
-`bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py`) checks the
-frontmatter, the file name, the criteria format, the Behavior change section and its links to
+Run `python "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `python .claude/skills/spec-writing/scripts/validate_specs.py` instead. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
+The validator checks the frontmatter, the file name, the criteria format, the Behavior change section and its links to
 `docs/behavior/`, and the `specs/INDEX.md` row. It runs in readiness, in the Stop hook (warns
 only) and in `/ranger:daily-check`. It checks structure, not truth: it does not replace the
 reviewers or the tests behind each criterion.

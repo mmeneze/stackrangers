@@ -140,6 +140,26 @@ def _compile(entries, macros, flags, source):
     return out
 
 
+def _plugin_macros(macros):
+    """Protect custom installs and unexpanded shell paths before the shell runs."""
+    if "PROTECTED" not in macros:
+        return macros
+    roots = [r"\$\{CLAUDE_PLUGIN_ROOT\}", r"\$(?:env:)?CLAUDE_PLUGIN_ROOT",
+             r"%CLAUDE_PLUGIN_ROOT%"]
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT", "").rstrip("/\\")
+    if root:
+        roots.append(re.escape(root.replace("\\", "/")).replace("/", r"[/\\]"))
+    plugin = "(?:" + "|".join(roots) + r")(?=[/\\\s'\";|&)]|$)"
+    result = dict(macros)
+    result["PROTECTED"] = f"(?:{macros['PROTECTED']}|{plugin})"
+    # Only the existing read-only exception may consume a plugin path. Never
+    # exempt the whole command: other paths and policy gates still apply.
+    if "PLUGIN_CACHE" in macros:
+        safe = plugin + r"""(?![^\n'"]*\.\.)"""
+        result["PLUGIN_CACHE"] = f"(?:{macros['PLUGIN_CACHE']}|{safe})"
+    return result
+
+
 def load_policy(path):
     """Returns {"deny": [...], "deny_whole": [...], "ask": [...]} of (group, regex)."""
     data = _read_json(path)
@@ -148,6 +168,7 @@ def load_policy(path):
     macros = data.get("macros") or {}
     if not isinstance(macros, dict):
         raise PolicyError("macros must be an object")
+    macros = _plugin_macros(macros)
     sources = [(os.path.basename(path), data)]
     for name in data.get("presets") or []:
         if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
