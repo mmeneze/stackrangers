@@ -204,6 +204,23 @@ It uses the highest matching risk. Escalate and run missing checks if scope grow
 Auth, secrets or payments always require a dedicated security audit. Actual deployment
 always requires full readiness and explicit human approval.
 
+### Light mode
+
+After the size line the build prints `Modo: leve` or `Modo: completo`. P tasks run light by
+default; `/ranger-build --light <description>` also runs an M task light, and `--full` forces
+the complete flow. Light mode keeps the quality bar and drops the ceremony:
+
+- no spec file, archive, behavior map or spec validator: the acceptance criteria are printed
+  in the goal and the transcript is the record;
+- no subagents: the main session writes the failing tests first (at most two per criterion),
+  implements, and reviews its own diff once against the combined review checklist;
+- the final gate is unchanged: the full test suite (and lint, if the project has it) runs with
+  visible output, followed by the six-line readiness block. Any failure is NO-GO.
+
+G work, auth, secrets, payments, migrations, deploys, new integrations and new exposed surface
+never run light. If light work grows into one of those, the build says so, keeps the tests and
+switches to the complete flow. Light mode never deploys.
+
 The goal is verifiable from the transcript. Numbered requests with acceptance criteria
 are saved verbatim, with separate checkboxes and checks. The main session implements
 one criterion at a time and records evidence. Blind tests are limited to two per AC plus
@@ -224,7 +241,7 @@ Tips:
 
 | Command | Use it for |
 |---|---|
-| `/ranger-build <description>` | Building a feature or fix end to end (above). |
+| `/ranger-build [--light\|--full] <description>` | Building a feature or fix end to end (above). |
 | `/ranger-idea <description>` | An idea with no spec yet: lean PRD (`specs/PRD-<slug>.md`), validation questions for you, architecture review, and an ordered queue of specs. Then run `/ranger-build` on the first spec. |
 | `/ranger-instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
 | `/ranger-retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
@@ -302,9 +319,14 @@ same PR as the code. A capability of another repository is written `billing:invo
 ### Spec validator
 
 ```bash
-python3 .claude/skills/spec-writing/scripts/validate_specs.py            # whole project
-python3 .claude/skills/spec-writing/scripts/validate_specs.py --spec specs/012-app-x.md
+bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py            # whole project
+bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py --spec specs/012-app-x.md
 ```
+
+`py.sh` runs the first Python 3.8+ that actually works (python3, python, then `py -3`), so the
+Microsoft Store `python3` shortcut on Windows is skipped. In PowerShell without bash, use
+`./.claude/hooks/run-hook.cmd` with the same arguments. In plugin mode the build calls the copies
+under `${CLAUDE_PLUGIN_ROOT}`.
 
 It checks file names, frontmatter, the `— check:` on every criterion, the Behavior change
 format, the spec ↔ map links and the `specs/INDEX.md` rows. Exit 1 on any error. Older spec

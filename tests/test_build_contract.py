@@ -30,6 +30,30 @@ class BuildContract(unittest.TestCase):
             script = "/skills/spec-writing/scripts/validate_specs.py"
             self.assertLess(text.index('${CLAUDE_PLUGIN_ROOT}' + script), text.index(".claude" + script))
 
+    def test_light_mode(self):
+        skills = Path(__file__).resolve().parents[1] / "claude" / "skills"
+        build = (skills / "build" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("argument-hint: \"[--light|--full]", build)
+        light = build.split("## Light mode", 1)[1].split("\n## ", 1)[0]
+        for marker in ("P runs light by default", "`--light`", "`--full`", "never run",
+                       "No spec file", "No subagents", "One review, in the main session",
+                       "Final gate (mandatory)", "never deploys", "Escalate", "15 turns",
+                       "Como o time raciocinou"):
+            self.assertIn(marker, light)
+        for trigger in ("G,", "auth", "secrets", "payments", "migrations", "deploys"):
+            self.assertIn(trigger, light)
+        self.assertIn("Modo: leve", build.split("## Light mode", 1)[0])
+        self.assertIn("Light mode stops at its own report", build.split("## Stop", 1)[1])
+
+    def test_validator_runs_through_the_python_launcher(self):
+        skills = Path(__file__).resolve().parents[1] / "claude" / "skills"
+        for skill in ("build", "spec-writing", "daily-check"):
+            with self.subTest(skill=skill):
+                text = (skills / skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn('bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh"', text)
+                self.assertIn("bash .claude/hooks/py.sh .claude/skills/spec-writing", text)
+                self.assertNotIn("python3 .claude/skills", text)
+
     def test_shell_variables_and_mixed_commands(self):
         for root in ("${CLAUDE_PLUGIN_ROOT}", "$CLAUDE_PLUGIN_ROOT", "$env:CLAUDE_PLUGIN_ROOT"):
             with self.subTest(root=root):

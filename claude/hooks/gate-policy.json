@@ -113,13 +113,13 @@
   "deny_whole": [
     {
       "group": "self-protect",
-      "pattern": "\\b(python3?|node)\\s+(?:-\\S+\\s+)*-[ce]\\s+([\"']).*?{PROTECTED}.*?\\2",
+      "pattern": "(?:\\b(?:python(?:3(?:\\.\\d+)?)?|node)|(?<![\\w.-])py)(?:\\.exe)?\\s+(?:-\\S+\\s+)*-[ce]\\s+([\"']).*?{PROTECTED}.*?\\1",
       "note": "inline code whose quotes may contain ; or |; allowed when it only reads the installed plugin cache (no write verb, no other guardrail path)",
       "unless": "\\A(?!.*{WRITE_VERB})(?:(?!{PROTECTED}).|{PLUGIN_CACHE})*\\Z"
     },
     {
       "group": "self-protect",
-      "pattern": "\\b(python3?|node)\\b[^\\n]*?(?:\\s-(?:\\s|$)|<<).*{PROTECTED}",
+      "pattern": "(?:\\b(?:python(?:3(?:\\.\\d+)?)?|node)|(?<![\\w.-])py)(?:\\.exe)?(?=\\s|<|$)[^\\n]*?(?:\\s-(?:\\s|$)|<<).*{PROTECTED}",
       "note": "code from stdin or a heredoc; same read-only plugin-cache exception",
       "unless": "\\A(?!.*{WRITE_VERB})(?:(?!{PROTECTED}).|{PLUGIN_CACHE})*\\Z"
     },

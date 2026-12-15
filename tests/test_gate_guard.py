@@ -133,6 +133,18 @@ SCENARIOS = [
     ('allow', 'Copy-Item .claude\\settings.json C:\\backup\\settings.json'),
     ('allow', 'git log --format=%H -n 1'),
     ('ask', 'git push origin main'),
+    # Windows interpreters (py launcher, python.exe, versioned names) and the Python launcher
+    ('deny', 'py -c "open(\'.claude/settings.json\',\'w\')"'),
+    ('deny', 'py -3 -c "import os; os.remove(\'.claude/hooks/gate-guard.py\')"'),
+    ('deny', 'python.exe -c "open(\'.claude/settings.json\',\'w\')"'),
+    ('deny', 'python3.12 -c "open(\'.claude/settings.json\',\'w\')"'),
+    ('deny', "py -3 - <<X\nimport os\nos.remove(\".claude/settings.json\")\nX"),
+    ('allow', 'py -3 -c "print(open(\'C:/Users/me/.claude/plugins/cache/stackrangers/ranger/3.3.0/x.py\').read())"'),
+    ('allow', 'py -3 .claude/skills/spec-writing/scripts/validate_specs.py --root .'),
+    ('allow', 'bash .claude/hooks/py.sh x.py - <<EOF\nhello\nEOF'),
+    ('allow', 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py" --root .'),
+    ('allow', './.claude/hooks/run-hook.cmd .claude/skills/spec-writing/scripts/validate_specs.py --root .'),
+    ('allow', 'python -c "print(1)"'),
     # macOS and Linux disks
     ('deny', 'diskutil eraseDisk APFS Empty disk2'),
     ('deny', 'sudo diskutil eraseVolume JHFS+ x /Volumes/USB'),
@@ -339,6 +351,24 @@ class PythonFinder(unittest.TestCase):
         result = subprocess.run(["bash", os.path.join(HOOKS, "run-hook.cmd"), self.script],
                                 input="hi", capture_output=True, text=True, timeout=60)
         self.assertEqual((result.returncode, result.stdout.strip()), (3, "hi"), result.stderr)
+
+    @unittest.skipIf(WINDOWS, "py.sh probe; run-hook.cmd uses where.exe")
+    def test_store_shortcut_stub_is_skipped_and_keeps_stdin(self):
+        # A python3 that exits with an error after reading stdin, like a broken Store
+        # shortcut: py.sh must fall back to the next Python and the script must still get
+        # the hook input.
+        stubs = os.path.join(self.tmp, "stubs")
+        os.mkdir(stubs)
+        stub = os.path.join(stubs, "python3")
+        with open(stub, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\ncat >/dev/null\nexit 9009\n")
+        os.chmod(stub, 0o755)
+        real = os.path.join(stubs, "python")
+        os.symlink(sys.executable, real)
+        env = dict(os.environ, PATH=stubs + os.pathsep + "/usr/bin" + os.pathsep + "/bin")
+        result = subprocess.run(self.wrapper() + [self.script], input="payload",
+                                capture_output=True, text=True, timeout=60, env=env)
+        self.assertEqual((result.returncode, result.stdout.strip()), (3, "payload"), result.stderr)
 
     def test_no_python_fails_closed(self):
         env = dict(os.environ, PY_SH_ON_MISSING="2")
