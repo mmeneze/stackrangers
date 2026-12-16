@@ -1,11 +1,12 @@
 {
   "name": "ranger",
-  "version": "3.3.0",
-  "description": "An agentic engineering team for coding agents: one command builds the feature, read-only reviewers check it, deterministic gates guard anything irreversible.",
+  "displayName": "StackRangers",
+  "version": "3.3.1",
+  "description": "A verification layer for coding agents: one command builds the feature, read-only reviewers check it, and deterministic gates stop anything irreversible until you approve it.",
   "author": {
     "name": "MnzAI Labs"
   },
-  "homepage": "https://github.com/mmeneze/stackrangers",
+  "homepage": "https://stackrangers.mnzailabs.com",
   "repository": "https://github.com/mmeneze/stackrangers",
   "license": "Apache-2.0",
   "keywords": [
@@ -14,5 +15,8 @@
     "spec-driven-development",
     "llm-evals",
     "agentic-coding"
-  ]
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/mmeneze/stackrangers#readme",
+  "supportUrl": "https://github.com/mmeneze/stackrangers/issues"
 }

@@ -3,6 +3,17 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.1 — ready for Anthropic's plugin directory
+- **Listing**: `plugin.json` gets `displayName`, an icon (`.claude-plugin/icon.png`), the site as
+  homepage, documentation and support links, and a description that leads with what it is. The
+  plugin folder gets its own `README.md`, which the directory shows as the listing text.
+- **Plugin hooks without extra variables**: the directory requires a subfolder plugin's hook
+  commands to use only `${CLAUDE_PLUGIN_ROOT}`. `hooks.json` drops the `PY_SH_ON_MISSING=`
+  prefixes and `--root "$CLAUDE_PROJECT_DIR"`: `py.sh` now defaults to 0 for
+  `validate_specs.py --hook` (it already defaulted to 2 for gate-guard), and the validator in
+  `--hook` mode reads `CLAUDE_PROJECT_DIR` itself when `--root` is not given. Copy installs
+  (`settings.json`) are unchanged.
+
 ## v3.3.0 — light mode, Windows-safe Python
 Driven by round D (same hidden-test score as Superpowers at ~3.8x the cost and 2.9x the time,
 plus one gate intervention).
