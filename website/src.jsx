@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { agents, commands, skillGroups } from './field-guide.js'
+import { OPEN_SETTINGS_EVENT, clearAnalyticsCookies, currentRegion, readConsent, saveConsent, shouldActivate, shouldLoadAnalytics, startAnalytics } from './analytics.js'
 import './styles.css'
 
 const repo = 'https://github.com/mmeneze/stackrangers'
@@ -63,6 +64,16 @@ const translations = {
     copy: 'Copy command', copied: 'Copied', copyFailed: 'Select the command to copy it manually.',
     manual: 'Read the manual', releases: 'Releases', contribute: 'Contribute',
     license: 'Apache 2.0 license',
+    privacy: {
+      title: 'Your privacy',
+      optIn: 'Help us understand how people find StackRangers. If you accept, we will turn on analytics cookies. The page works normally if you reject.',
+      notice: 'Analytics is on to measure how people find this page. We use Google Analytics without Google signals or ads personalization. You can turn it off now.',
+      off: 'Analytics is off by your choice. You can turn it on again.',
+      unavailable: 'We could not save your preference in this browser. Analytics stays off unless you accept it during this visit.',
+      accept: 'Accept analytics', reject: 'Reject analytics', enable: 'Turn on analytics', disable: 'Turn off analytics',
+      keep: 'Continue with analytics', keepOff: 'Keep analytics off', details: 'Read the policy',
+      policy: 'https://mnzailabs.com/en/privacy-policy', settings: 'Cookie preferences',
+    },
   },
   pt: {
     nav: ['Fluxo', 'Instalação', 'Documentação', 'Equipe', 'Skills'], hero: ['Um comando.', 'Um time de revisão.'],
@@ -113,6 +124,16 @@ const translations = {
     copy: 'Copiar comando', copied: 'Copiado', copyFailed: 'Selecione o comando para copiar manualmente.',
     manual: 'Leia o manual', releases: 'Versões', contribute: 'Contribua',
     license: 'Licença Apache 2.0',
+    privacy: {
+      title: 'Sua privacidade',
+      optIn: 'Ajude-nos a entender como as pessoas chegam ao StackRangers. Se você aceitar, ativaremos cookies de análise. A página funciona normalmente se você rejeitar.',
+      notice: 'A análise está ativa para medir como as pessoas chegam a esta página. Usamos Google Analytics sem sinais do Google nem personalização de anúncios. Você pode desativá-la agora.',
+      off: 'A análise está desativada por sua escolha. Você pode ativá-la novamente.',
+      unavailable: 'Não foi possível guardar sua preferência neste navegador. A análise fica desligada, a menos que você a aceite nesta visita.',
+      accept: 'Aceitar análise', reject: 'Rejeitar análise', enable: 'Ativar análise', disable: 'Desativar análise',
+      keep: 'Continuar com análise', keepOff: 'Manter desativada', details: 'Ler a política',
+      policy: 'https://mnzailabs.com/politica-de-privacidade', settings: 'Preferências de cookies',
+    },
   },
 }
 
@@ -303,6 +324,50 @@ function Wordmark() {
   return <><span className="brand-emblem" style={{ backgroundImage: 'url("' + brand + '")' }} aria-hidden="true" /><span>StackRangers</span></>
 }
 
+function Privacy({ t }) {
+  const hostname = window.location.hostname
+  const [region] = useState(currentRegion)
+  const [choice, setChoice] = useState(() => readConsent())
+  const [open, setOpen] = useState(false)
+  const enabled = shouldActivate(hostname, region, choice)
+  useEffect(() => (enabled ? startAnalytics() : undefined), [enabled])
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener(OPEN_SETTINGS_EVENT, show)
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, show)
+  }, [])
+  if (!shouldLoadAnalytics(hostname)) return null
+  if (!open && (choice === 'accepted' || choice === 'rejected')) return null
+  const choose = next => {
+    const stopping = enabled && next === 'rejected'
+    if (stopping) {
+      window.gtag?.('consent', 'update', { analytics_storage: 'denied' })
+      clearAnalyticsCookies()
+    }
+    saveConsent(next)
+    setChoice(next)
+    setOpen(false)
+    // Reload so the already loaded gtag.js stops for good, as mnzailabs.com does.
+    if (stopping) window.location.reload()
+  }
+  const p = t.privacy
+  const notice = region === 'notice' && choice !== 'unavailable'
+  const body = choice === 'unavailable' ? p.unavailable : notice && choice === 'rejected' ? p.off : notice ? p.notice : p.optIn
+  const acceptLabel = notice ? (choice === 'rejected' ? p.enable : p.keep) : p.accept
+  const rejectLabel = notice ? (choice === 'rejected' ? p.keepOff : p.disable) : p.reject
+  return (
+    <aside className="consent" aria-labelledby="consent-title">
+      <h2 id="consent-title">{p.title}</h2>
+      <p>{body}</p>
+      <div className="consent-actions">
+        <button type="button" onClick={() => choose('accepted')}>{acceptLabel}</button>
+        <button type="button" onClick={() => choose('rejected')}>{rejectLabel}</button>
+        <a href={p.policy}>{p.details}</a>
+      </div>
+    </aside>
+  )
+}
+
 function App() {
   const [language, setLanguage] = useState(() => navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en')
   const t = translations[language]
@@ -356,9 +421,11 @@ function App() {
             <a href={repo + '/releases'}>{t.releases}</a>
             <a href={repo + '/blob/main/CONTRIBUTING.md'}>{t.contribute}</a>
             <a href={repo + '/blob/main/LICENSE'}>{t.license}</a>
+            {shouldLoadAnalytics(window.location.hostname) && <button type="button" className="footer-button" onClick={() => window.dispatchEvent(new Event(OPEN_SETTINGS_EVENT))}>{t.privacy.settings}</button>}
           </nav>
         </div>
       </footer>
+      <Privacy t={t} />
     </>
   )
 }

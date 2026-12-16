@@ -1,5 +1,7 @@
 # StackRangers
 
+![Visits](https://visitor-badge.laobi.icu/badge?page_id=mmeneze.stackrangers&left_text=visits)
+
 **Spec tools tell your agent what to build. StackRangers checks what it built.**
 
 An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro. You describe
