@@ -383,6 +383,24 @@ class PythonFinder(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("no working Python 3.8+", result.stderr)
 
+    @unittest.skipIf(WINDOWS, "py.sh defaults; run-hook.cmd takes PY_SH_ON_MISSING from settings.json")
+    def test_no_python_defaults_by_script(self):
+        # The plugin's hooks.json passes no PY_SH_ON_MISSING (the directory validator allows only
+        # ${CLAUDE_PLUGIN_ROOT} in a hook command), so py.sh picks the exit code itself: the
+        # gate fails closed, the Stop hook validator never blocks, anything else exits 1.
+        empty = os.path.join(self.tmp, "empty")
+        os.mkdir(empty)
+        env = {k: v for k, v in os.environ.items() if k != "PY_SH_ON_MISSING"}
+        env["PATH"] = empty
+        for name, extra, code in (("gate-guard.py", [], 2), ("validate_specs.py", ["--hook"], 0),
+                                  ("validate_specs.py", [], 1), ("other.py", [], 1)):
+            script = os.path.join(self.tmp, name)
+            with open(script, "w", encoding="utf-8") as handle:
+                handle.write("raise SystemExit(5)\n")
+            result = subprocess.run(self.wrapper() + [script] + extra, input="",
+                                    capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(result.returncode, code, (name, extra, result.stderr))
+
 
 class ExplainMode(unittest.TestCase):
     """`gate-guard.py --explain "<command>"` (issue #14): plain-text decision
