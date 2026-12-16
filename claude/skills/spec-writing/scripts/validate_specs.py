@@ -484,11 +484,14 @@ def summary(report, counts, legacy, capabilities):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Validate specs and the behavior map.")
-    parser.add_argument("--root", default=".")
+    parser.add_argument("--root")
     parser.add_argument("--spec")
     parser.add_argument("--repo")
     parser.add_argument("--hook", action="store_true")
     args = parser.parse_args(argv)
+    if args.root is None:
+        # The plugin's Stop hook passes no --root: it uses the project dir Claude Code exports.
+        args.root = (os.environ.get("CLAUDE_PROJECT_DIR") if args.hook else None) or "."
     # Windows consoles and pipes often use a legacy code page (cp1252) that has no arrow or
     # other symbols the messages use: replace what cannot be shown instead of crashing.
     if hasattr(sys.stdout, "reconfigure"):

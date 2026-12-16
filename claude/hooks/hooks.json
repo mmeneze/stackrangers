@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PY_SH_ON_MISSING=2 bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/gate-guard.py\""
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/gate-guard.py\""
           }
         ]
       }
@@ -31,7 +31,7 @@
           },
           {
             "type": "command",
-            "command": "PY_SH_ON_MISSING=0 bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py\" --hook --root \"$CLAUDE_PROJECT_DIR\""
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py\" --hook"
           }
         ]
       }
