@@ -188,33 +188,106 @@ def load_policy(path):
 GIT_PUSH = re.compile(r"\bgit\b(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+push\b", re.IGNORECASE)
 
 
+def _segments(command):
+    """Split on ; & | newline and on grouping parens/braces, also inside
+    `$(...)` (a substitution is a command list too), but never inside
+    `${...}`, quotes or backticks (#33 review)."""
+    segments, buf = [], []
+    stack = []  # open contexts: '$(', '${', '(', '"', "'", '`'
+    i = 0
+    while i < len(command):
+        ch = command[i]
+        nxt = command[i + 1] if i + 1 < len(command) else ""
+        if stack and stack[-1] == "'":
+            if ch == "'":
+                stack.pop()
+            buf.append(ch)
+        elif stack and stack[-1] in ('"', "`"):
+            if ch == "\\" and nxt:
+                buf.append(ch + nxt); i += 2; continue
+            if ch == stack[-1]:
+                stack.pop()
+            buf.append(ch)
+        elif ch == "\\" and nxt:
+            buf.append(ch + nxt); i += 2; continue
+        elif ch == "`":
+            stack.append("`"); buf.append(ch)
+        elif ch in "'\"":
+            stack.append(ch); buf.append(ch)
+        elif ch == "$" and nxt == "(":
+            stack.append("$("); buf.append(ch + nxt); i += 2; continue
+        elif ch == "$" and nxt == "{":
+            stack.append("${"); buf.append(ch + nxt); i += 2; continue
+        elif ch == "(":
+            stack.append("(")
+            if len(stack) == 1:
+                segments.append("".join(buf)); buf = []
+            else:
+                buf.append(ch)
+        elif ch == ")" and stack and stack[-1] in ("(", "$("):
+            closed = stack.pop()
+            if closed == "$(":
+                # End of a substitution: not a group boundary, but the
+                # command list inside it was already split above.
+                buf.append(ch)
+            elif not stack:
+                segments.append("".join(buf)); buf = []
+            else:
+                buf.append(ch)
+        elif ch == "}" and stack and stack[-1] == "${":
+            stack.pop(); buf.append(ch)
+        elif ch in ";|&\n" and not any(ctx in ("${", '"', "'", "`") for ctx in stack):
+            # Command lists keep separate commands: plain ( ... ) groups and
+            # $(...) substitutions both run ; && || | as separate commands,
+            # so only ${...}, quotes and backticks suppress the split.
+            segments.append("".join(buf)); buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    segments.append("".join(buf))
+    return [s for s in segments if s.strip()]
+
+
 def _git_push_gate(command):
     """Returns "deploy-push" when a `git push` names no explicit branch (bare `git push`,
     `git push origin`, `git push origin HEAD`, a $(...) refspec): it would push whatever
     is checked out, which may be main. Returns "deploy-push-main" when it names main or
-    master. Returns None for a push of a named, non-main branch, which stays routine."""
-    for segment in re.split(r"[;&|\n]+", command):
-        if not GIT_PUSH.search(segment):
-            continue
-        try:
-            words = shlex.split(segment)
-        except ValueError:
-            return "deploy-push"
-        if "push" not in words:
-            return "deploy-push"
-        args = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
-        refspecs = args[1:]  # args[0] is the remote
-        if not refspecs or any(r.split(":")[0] in ("HEAD", "@") for r in refspecs):
-            return "deploy-push"
-        if any("$" in r or "`" in r for r in refspecs):
-            return "deploy-push"  # e.g. $(git branch --show-current): may resolve to main
-        for r in refspecs:
-            dest = r.lstrip("+").split(":")[-1]
-            if dest.startswith("refs/heads/"):
-                dest = dest[len("refs/heads/"):]
-            if dest in ("main", "master"):
-                return "deploy-push-main"
-    return None
+    master. Returns None for a push of a named, non-main branch, which stays routine.
+
+    The result is the strictest of the scanner split and the old flat split, so the
+    scanner can only add `ask` results and can never be looser than `main`, whatever
+    the nesting (#33 review)."""
+
+    def scan(segments):
+        for segment in segments:
+            # A quoted binary (`'git' push`, `"git" push`) is the same command:
+            # drop the surrounding quote pair of the first token (#33).
+            plain = re.sub(r"^([\"'])(\w+)\1(?=\s|$)", r"\2", segment.strip())
+            if not GIT_PUSH.search(plain):
+                continue
+            try:
+                words = shlex.split(plain)
+            except ValueError:
+                return "deploy-push"
+            if "push" not in words:
+                return "deploy-push"
+            args = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
+            refspecs = args[1:]  # args[0] is the remote
+            if not refspecs or any(r.split(":")[0] in ("HEAD", "@") for r in refspecs):
+                return "deploy-push"
+            if any("$" in r or "`" in r for r in refspecs):
+                return "deploy-push"  # e.g. $(git branch --show-current): may resolve to main
+            for r in refspecs:
+                dest = r.lstrip("+").split(":")[-1]
+                if dest.startswith("refs/heads/"):
+                    dest = dest[len("refs/heads/"):]
+                if dest in ("main", "master"):
+                    return "deploy-push-main"
+        return None
+
+    rank = {None: 0, "deploy-push-main": 1, "deploy-push": 2}
+    results = [scan(_segments(command)), scan(re.split(r"[;&|\n]+", command))]
+    return max(results, key=rank.__getitem__)
 
 
 def decide(command, policy):

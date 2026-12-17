@@ -3,6 +3,18 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.5 — push gate can never be looser than the old split
+- **gate-guard push gate**: the decision is now the strictest of the scanner split and the previous flat `re.split(r"[;&|\n]+")`, so nesting forms the scanner keeps whole (e.g. `$(...)` inside `${...}`) can only add `ask`, never drop one that `main` caught. Pinned with `echo ${X:-$(git push origin feat; git push)}`.
+
+## v3.3.4 — substitutions split like groups
+- **gate-guard push gate**: `;`, `&&`, `||`, `|` and newlines are now also split inside `$(...)` (a substitution is a command list), so `x=$(git push origin feat; git push)` is caught again; `${...}`, quotes and backticks stay intact.
+
+## v3.3.3 — group splitting inside subshells
+- **gate-guard push gate**: inside a plain `( ... )` group the split still cuts on `;`, `&&`, `||`, `|` and newlines (only `$(...)`, `${...}` and quoted text are protected), so `(git push origin feat && git push)` is caught again. Scanner-based, with the maintainer's examples pinned as scenarios.
+
+## v3.3.2 — push gate covers subshells and substitutions
+- **gate-guard push gate**: `(git push ...)` subshells and quoted binaries (`'git' push ...`) are caught again, while `$(...)`, `${...}` and quoted text are never split, so `git -C ${REPO} push` and friends stay `ask` (they already were on main). The split is a small scanner instead of a blind regex; scenarios cover both directions.
+
 ## v3.3.1 — ready for Anthropic's plugin directory
 - **Listing**: `plugin.json` gets `displayName`, an icon (`.claude-plugin/icon.png`), the site as
   homepage, documentation and support links, and a description that leads with what it is. The
