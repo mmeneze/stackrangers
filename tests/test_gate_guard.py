@@ -87,6 +87,27 @@ SCENARIOS = [
     ('deny', 'rm -rf /usr'),
     ('deny', 'find / -exec rm {} +'),
     ('ask', 'git push origin $(git branch --show-current)'),
+    ('ask', '(git push origin main)'),
+    ('allow', '(git push origin feature/x) && echo done'),
+    ('ask', "'git' push origin main"),
+    # Substitutions must not be cut by grouping-character splitting:
+    ('ask', 'git -C ${REPO} push'),
+    ('ask', 'git -C "$(pwd)" push origin HEAD'),
+    ('ask', 'git -C $(pwd) push'),
+    ('ask', 'git -C ${REPO} push origin $(git branch --show-current)'),
+    ('ask', 'git -c core.x={a} push'),
+    # Inside a plain ( ... ) group, ; && || | still separate commands:
+    ('ask', '(git push origin feat && git push)'),
+    ('ask', '(git push origin feat; git push upstream)'),
+    ('ask', '(echo push a b; git push)'),
+    ('allow', '(git push origin feat; git push origin other)'),
+    # A command substitution is also a command list:
+    ('ask', 'x=$(git push origin feat; git push)'),
+    ('ask', 'echo $(git push origin feat && git push)'),
+    ('allow', 'x=$(git push origin feat; git push origin other)'),
+    # Never looser than the old split, whatever the nesting:
+    ('ask', 'echo ${X:-$(git push origin feat; git push)}'),
+    ('allow', '(ls -la)'),
     ('allow', 'git push origin feat/main-menu'),
     ('allow', 'git checkout feat && cat .claude/settings.json'),
     ('allow', 'node -e 1 && cat .claude/settings.json'),
