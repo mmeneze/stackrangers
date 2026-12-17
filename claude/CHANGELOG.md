@@ -3,6 +3,13 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.4.0 — stricter gate for local deletions
+- **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
+- **Changed scenario**: `find /tmp/x -name "*.tmp" -delete` was `allow` and is now `ask`, on purpose.
+- **Docs**: README, manual and SECURITY say plainly that the gate reads command text, so a script the agent writes and runs (`bash cleanup.sh`, `python -c "…shutil.rmtree…"`) is not inspected, and recommend locking the target: production credentials out of the agent's environment.
+- **Upgrading a copy install**: if you edited your `gate-policy.json`, the installer keeps yours and writes the new one as `gate-policy.json.new`; merge the three new `ask` entries and the `GIT` macro by hand. Plugin installs get them on update.
+- **Next (not in this version)**: inspecting script contents before they run (text matching cannot solve it; sandboxing and out-of-reach credentials do); `git checkout -- .`, `git restore .`, `git stash drop`, `git branch -D`, which also discard work and still pass; `find … | xargs rm`, where `rm` sits alone in the segment after `|` and passes.
+
 ## v3.3.5 — push gate can never be looser than the old split
 - **gate-guard push gate**: the decision is now the strictest of the scanner split and the previous flat `re.split(r"[;&|\n]+")`, so nesting forms the scanner keeps whole (e.g. `$(...)` inside `${...}`) can only add `ask`, never drop one that `main` caught. Pinned with `echo ${X:-$(git push origin feat; git push)}`.
 

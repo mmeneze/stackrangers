@@ -6,7 +6,8 @@
     "PROTECTED": "(?:\\.claude(?:[/\\\\](?:hooks\\b|plugins\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\\\"]|$))|\\.github[/\\\\](?:hooks\\b|copilot[/\\\\]settings(?:\\.local)?\\.json)|\\.copilot[/\\\\](?:hooks\\b|settings\\.json)|\\.kiro[/\\\\]hooks\\b|\\.(?:codex|cursor)[/\\\\]hooks\\b|\\.codex[/\\\\]config\\.toml)",
     "PLUGIN_CACHE": "\\.claude[/\\\\]plugins[/\\\\]cache\\b(?![^\\s'\\\"]*\\.\\.)",
     "WRITE_VERB": "(?:\\bopen\\s*\\([^)]*['\\\"][wax+]|\\.write|write_?(?:text|bytes|file)|appendfile|\\bunlink|\\bremove|\\brmtree|\\brename|\\.replace\\(|\\bcopy|\\bmove|\\bsymlink|\\bchmod|\\btouch|\\btruncate|\\bmkdir|\\brm\\b|\\bsed\\s+-i|\\bos\\.system|\\bexec|\\bpopen|\\bsubprocess|\\brequire\\(['\\\"]child_process)",
-    "GIT_PUSH": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b"
+    "GIT_PUSH": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b",
+    "GIT": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*"
   },
   "deny": [
     {
@@ -209,6 +210,21 @@
     {
       "group": "deletion",
       "pattern": "\\bkubectl\\b.*\\bdelete\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "{GIT}\\s+clean\\b(?!.*(?:\\s-[a-z]*n[a-z]*|--dry-run)\\b)",
+      "note": "git clean removes untracked files; -n / --dry-run only lists them and stays routine"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bfind\\b.*\\s(?:-delete\\b|-(?:exec|ok)(?:dir)?\\s+(?:\\S*/)?(?:rm|unlink|shred)\\b)",
+      "note": "find that deletes, in any folder (root and home stay deny)"
+    },
+    {
+      "group": "deletion",
+      "pattern": "{GIT}\\s+reset\\b.*\\s--hard\\b",
+      "note": "git reset --hard discards uncommitted work"
     }
   ]
 }

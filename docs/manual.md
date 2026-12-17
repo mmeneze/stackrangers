@@ -353,6 +353,7 @@ specs in the hub's `specs/`, so everything is tracked in one place.
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade`, `flyway migrate` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `gh … collaborator/permission`, `chmod -R`, `chown` |
 | `deletion` | deny | `rm -rf /`, `~`, `$HOME` (any flag form); `find / -delete`; Windows: `Remove-Item -Recurse`, `rd /s`, `del /s` of a drive root, `Windows`, `Users`, `Program Files` or the profile, `format D:`, `Format-Volume`, `Clear-Disk`, `vssadmin delete shadows`; macOS and Linux: `diskutil eraseDisk/eraseVolume`, `mkfs`, `dd of=/dev/<disk>`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete`; `gh repo delete`; `terraform destroy` (and `kubectl delete` as ask) |
+| `deletion` | ask | `git clean` (except `-n`/`--dry-run`), `find … -delete` or `-exec`/`-execdir`/`-ok rm`/`unlink`/`shred` in any folder, `git reset --hard` (also with `git -C <dir>`), `kubectl delete` |
 | `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects and the PowerShell equivalents (`Remove-Item`, `Move-Item`, `Set-Content`, `Copy-Item -Destination`, `pwsh -c` …) targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder, with `/` or `\` |
 
 Optional presets (off by default):
@@ -370,9 +371,9 @@ Edit `.claude/hooks/gate-policy.json` (you, by hand: the agent is blocked from i
 lists: `deny` and `ask` are matched against each segment of the command (split on `;`, `&`, `|`
 and newlines), `deny_whole` against the whole command; each entry is
 `{"group": …, "pattern": …}`, a Python regex matched case-insensitively, and `{PROTECTED}` or
-`{GIT_PUSH}` expand to the shared macros. Turn a preset on with `"presets": ["trading"]`. If the
+`{GIT_PUSH}` or `{GIT}` (git plus its global options, such as `-C <dir>`) expand to the shared macros. Turn a preset on with `"presets": ["trading"]`. If the
 file is missing or broken, the hook denies every shell command and says why (it fails closed).
-Re-running the installer replaces the policy with the new version and keeps a backup of yours. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
+Re-running the installer keeps a policy you changed and writes the new version next to it as `gate-policy.json.new`; merge the new rules by hand. An unchanged policy is simply replaced. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
 manual even on testnet).
 
 To see why a command would be gated, run `gate-guard.py --explain "<command>"`: it prints the decision, the matched group, the exact pattern and where it came from (policy file or preset), without reading hook input (#14).
@@ -381,8 +382,15 @@ The hook is a conservative backstop, not a sandbox. It sees Bash and PowerShell 
 patterns, and fails closed: if the hook input is unreadable, the policy is broken or the hook
 itself errors, the call is denied with the reason. Run untrusted work in an isolated
 environment, and pin installs to a release tag (`--ref v2.0.0`) when you need reproducibility.
-Known limit: it reads command text, so indirection such as `cd .claude && rm -rf hooks` or a
-script file that edits `.claude/` is not caught; the Edit/Write deny-list and review cover those.
+Known limit: it reads command text, so indirection is not caught: `cd .claude && rm -rf hooks`,
+a script the agent writes and then runs (`bash cleanup.sh` that deletes a folder), or inline code
+such as `python -c "import shutil; shutil.rmtree('dir')"`. For the guardrails themselves, the
+Edit/Write deny-list and review cover those; for everything else, see below.
+
+**Lock the target.** For deploy and production migrations, do not rely on the command pattern
+alone: keep production credentials out of the agent's environment. A deploy credential lives only
+in CI or with the human, never in a `.env` the agent can read, so a command that slips past the
+gate still fails. Run untrusted work in an isolated environment.
 
 `git push` of a named, non-main branch is routine. A push with no explicit branch (`git push`,
 `git push origin`, `git push origin HEAD`) asks, because it pushes whatever is checked out.

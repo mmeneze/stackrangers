@@ -169,7 +169,16 @@ methodology the main session applies; they trigger on their own or as `/<skill-n
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `chmod -R`, `chown` |
 | `deletion` | deny | `rm -rf /` or `~`, `Remove-Item -Recurse C:\`, `rd /s /q C:\`, `format D:`, `diskutil eraseDisk`, `find / -delete`, `dropdb`, `DROP TABLE`, `TRUNCATE`, `gh repo delete`, `terraform destroy` |
+| `deletion` | ask | `git clean` (except `-n`), `find … -delete` or `-exec rm`, `git reset --hard`, `kubectl delete` |
 | `self-protect` | deny | shell or PowerShell writes to `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder |
+
+> [!WARNING]
+> **The gate reads the command text; it is not a sandbox.**
+> 1. A script the agent writes and then runs (`bash cleanup.sh`, `python -c "…shutil.rmtree…"`)
+>    is not inspected.
+> 2. For deploy and production migrations, lock the target, not only the command: keep production
+>    credentials out of the agent's environment, so the command fails even if the gate lets it
+>    through. Run untrusted work in an isolated environment.
 
 Patterns live in [`claude/hooks/gate-policy.json`](claude/hooks/gate-policy.json); tune them per
 project. Optional presets add groups: `trading` asks before exchange execution and denies
