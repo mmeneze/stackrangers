@@ -227,8 +227,7 @@ stay on the copy instead, run the installer again: it removes the old `/skr:*` f
 - `validate_specs.py` and `run_evals.py` no longer crash on Windows consoles with a legacy code
   page: characters the console cannot show are replaced.
 
-**Upgrading:** run the installer again. If your project used the exchange gates, add
-`"presets": ["trading"]` to `.claude/hooks/gate-policy.json` by hand. If you keep your own
+**Upgrading:** run the installer again. If you keep your own
 `settings.json`, change the gate hook's matcher from `Bash` to `Bash|PowerShell`. If you had
 edited the patterns in `gate-guard.py`, move them into `gate-policy.json`.
 

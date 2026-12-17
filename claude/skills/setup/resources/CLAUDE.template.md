@@ -121,10 +121,9 @@ terminal), not the **whether**. Three layers:
 > `CLAUDE.md`, whether a gate stays `ask` or is downgraded to `deny`: the payload brings the
 > default, the product has the final word.
 >
-> Adjust per product. Example: a trading product keeps its exchange execution layer **outside
-> any autonomous loop**, with stop-loss and dead-man's switch living at the exchange level;
-> deploying its worker is a deploy gate (`ask`), while signing/executing an order stays `deny`
-> (hard manual) in that product's `CLAUDE.md`.
+> Adjust per product. Example: a product that moves money keeps its payout step **outside any
+> autonomous loop**; deploying its worker is a deploy gate (`ask`), while sending a payout stays
+> `deny` (hard manual) in that product's `CLAUDE.md`.
 
 ## Engineering principles
 - **Spec-driven**; architecture decisions become ADRs.
