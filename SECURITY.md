@@ -6,9 +6,8 @@ Bash and PowerShell command in the projects that install it.
 ## Sensitive surface
 
 - **`claude/hooks/gate-guard.py`** is the deterministic backstop for the gates, and
-  **`claude/hooks/gate-policy.json`** (plus the optional presets in `claude/hooks/policies/`)
-  holds its patterns (`ask`/`deny` per group: deploy, production migration, permissions,
-  deletion, self-protection; exchange execution in the `trading` preset). A pattern that should
+  **`claude/hooks/gate-policy.json`** holds its patterns (`ask`/`deny` per group: deploy,
+  production migration, permissions, deletion, self-protection). A pattern that should
   block and does not affects every project on that version. The engine must keep failing
   **closed** when the policy is missing or invalid.
 - **`claude/hooks/py.sh`** and **`claude/hooks/run-hook.cmd`** (Windows) pick the Python

@@ -3,6 +3,10 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.4.1 — no bundled presets
+- **gate-policy**: the optional preset that shipped in `hooks/policies/` was out of scope for a general dev team and is gone. The preset mechanism stays for policies of your own (`"presets": ["<name>"]` reads `hooks/policies/<name>.json`).
+- **Upgrading**: the installer replaces `hooks/policies/` with the bundled one, so a preset you kept there must be copied back by hand; a `gate-policy.json` that still names a missing preset fails closed and says so.
+
 ## v3.4.0 — stricter gate for local deletions
 - **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
 - **Changed scenario**: `find /tmp/x -name "*.tmp" -delete` was `allow` and is now `ask`, on purpose.
@@ -206,8 +210,7 @@ stay on the copy instead, run the installer again: it removes the old `/skr:*` f
   **closed** when the policy is missing, invalid or names an unknown preset, and also when the
   hook itself breaks: every shell command is denied with the reason, instead of running
   unchecked.
-- **Presets**: `exchange-execution` (ask) and `mainnet-execution` (deny) moved to the optional
-  `trading` preset (`hooks/policies/trading.json`), off by default.
+- **Presets**: optional extra policy files in `hooks/policies/<name>.json`, off by default.
 - **Windows and PowerShell**: the hook now also checks Claude Code's PowerShell tool (matcher
   `Bash|PowerShell`). New deny patterns for `Remove-Item -Recurse`, `rd /s`, `del /s` of a drive
   root, `Windows`, `Users`, `Program Files` or the profile, `format D:`, `Format-Volume`,

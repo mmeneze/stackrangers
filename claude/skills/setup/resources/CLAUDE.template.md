@@ -111,8 +111,8 @@ terminal), not the **whether**. Three layers:
   moving money and permission changes go through: **final report → explicit
   approval in the chat → the agent runs it** with `gate-guard`'s single confirmation
   (`permissionDecision: "ask"`). **The catastrophic stays blocked** (`deny`): `rm -rf` of
-  root/home/drive, disk wipes, `DROP`/`TRUNCATE`, `dropdb`, project deletion (and mainnet
-  exchange execution with the `trading` preset): you run those by hand.
+  root/home/drive, disk wipes, `DROP`/`TRUNCATE`, `dropdb`, project deletion: you run those
+  by hand.
 
 > **Approval is always human; execution can be the agent's. The how changed, not the whether.**
 

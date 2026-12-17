@@ -181,8 +181,7 @@ methodology the main session applies; they trigger on their own or as `/<skill-n
 >    through. Run untrusted work in an isolated environment.
 
 Patterns live in [`claude/hooks/gate-policy.json`](claude/hooks/gate-policy.json); tune them per
-project. Optional presets add groups: `trading` asks before exchange execution and denies
-mainnet (real-money) orders. Details in the [manual](docs/manual.md#gates).
+project. Details in the [manual](docs/manual.md#gates).
 
 ---
 

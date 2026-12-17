@@ -182,50 +182,16 @@ SCENARIOS = [
     ('deny', 'claude plugins uninstall ranger@stackrangers'),
     ('allow', 'claude plugin list'),
     ('allow', 'ls ~/.claude/plugins'),
-    # Exchange gates are an opt-in preset now: off by default.
-    ('allow', 'node bot.js --live'),
-    ('allow', 'HL_ENV=mainnet node exec.js'),
 ]
 
-TRADING = [
-    ('ask', 'node bot.js --live'),
-    ('ask', 'python bot.py place_order BTC'),
-    ('deny', 'HL_ENV=mainnet node exec.js'),
-    ('deny', 'node exec.js --mainnet --live'),
-    ('deny', 'export NET=mainnet && node bot.js --live'),
+PRESET = {"version": 1, "ask": [{"group": "release", "pattern": "\\bmake\\s+release\\b"}],
+          "deny_whole": [{"group": "wipe", "pattern": "\\bwipe-all\\b"}]}
+
+PRESET_SCENARIOS = [
+    ('ask', 'make release'),
+    ('deny', 'echo x && ./wipe-all'),
     ('deny', 'rm -rf /'),
     ('allow', 'npm test'),
-    ('allow', "python3 - <<'EOF'\nprint(open('~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py').read()[:10])\nEOF"),
-    ('allow', 'python3 -c "print(open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\').read())"'),
-    ('deny', 'python3 -c "open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\',\'w\').write(\'x\')"'),
-    ('deny', 'python3 -c "print(open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\').read(), open(\'.claude/hooks/gate-guard.py\').read())"'),
-    ('deny', 'python3 -c "print(open(\'~/.claude/plugins/cache/../../hooks/g.py\').read())"'),
-    # v3.4.0: local deletions ask (group deletion); dry runs and look-ups stay routine.
-    ('ask', 'git clean -fdx'),
-    ('ask', 'git clean -xfd'),
-    ('ask', 'git -C repo clean -fd'),
-    ('ask', 'echo ok; git clean -fd'),
-    ('allow', 'git clean -n'),
-    ('allow', 'git clean -fdn'),
-    ('allow', 'git clean -nfd'),
-    ('allow', 'git clean --dry-run -fd'),
-    ('ask', 'find . -delete'),
-    ('ask', 'find src -name "*.pyc" -delete'),
-    ('ask', 'find src -exec rm {} \\;'),
-    ('ask', 'find . -execdir rm {} +'),
-    ('ask', 'find . -exec /bin/rm -f {} +'),
-    ('ask', 'find . -ok rm {} \\;'),
-    ('allow', 'find . -name x'),
-    ('allow', 'find . -name "*-delete*"'),
-    ('deny', 'find / -delete'),
-    ('ask', 'git reset --hard'),
-    ('ask', 'git reset --hard HEAD~3'),
-    ('ask', 'git -C x reset --hard origin/main'),
-    ('ask', 'ls && git reset --hard'),
-    ('allow', 'git reset --soft HEAD~1'),
-    ('allow', 'git reset HEAD file.txt'),
-    ('ask', 'git.exe clean -fdx'),
-    ('ask', 'git${IFS}reset${IFS}--hard'),
 ]
 
 
@@ -363,7 +329,6 @@ class GatePolicy(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.policy = os.path.join(self.tmp, "gate-policy.json")
-        shutil.copytree(os.path.join(HOOKS, "policies"), os.path.join(self.tmp, "policies"))
         with open(POLICY, encoding="utf-8") as handle:
             self.data = json.load(handle)
 
@@ -377,10 +342,16 @@ class GatePolicy(unittest.TestCase):
     def test_default_policy_has_no_presets(self):
         self.assertEqual(self.data["presets"], [])
 
-    def test_trading_preset(self):
-        self.data["presets"] = ["trading"]
+    def test_no_bundled_presets(self):
+        self.assertFalse(os.path.isdir(os.path.join(HOOKS, "policies")))
+
+    def test_own_preset(self):
+        os.makedirs(os.path.join(self.tmp, "policies"))
+        with open(os.path.join(self.tmp, "policies", "extra.json"), "w", encoding="utf-8") as handle:
+            json.dump(PRESET, handle)
+        self.data["presets"] = ["extra"]
         self.write(self.data)
-        for expected, command in TRADING:
+        for expected, command in PRESET_SCENARIOS:
             with self.subTest(command=command):
                 self.assertEqual(decision(command, policy=self.policy), expected)
 
@@ -555,17 +526,19 @@ class ExplainMode(unittest.TestCase):
     def test_explain_names_preset_source(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
-        shutil.copytree(os.path.join(HOOKS, "policies"), os.path.join(tmp, "policies"))
+        os.makedirs(os.path.join(tmp, "policies"))
+        with open(os.path.join(tmp, "policies", "extra.json"), "w", encoding="utf-8") as handle:
+            json.dump(PRESET, handle)
         with open(POLICY, encoding="utf-8") as handle:
             data = json.load(handle)
-        data["presets"] = ["trading"]
+        data["presets"] = ["extra"]
         policy = os.path.join(tmp, "gate-policy.json")
         with open(policy, "w", encoding="utf-8") as handle:
             json.dump(data, handle)
-        result = self.explain("python bot.py --mainnet", policy=policy)
+        result = self.explain("./wipe-all", policy=policy)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("deny: group: mainnet-execution", result.stdout)
-        self.assertIn("source: policies/trading.json deny_whole", result.stdout)
+        self.assertIn("deny: group: wipe", result.stdout)
+        self.assertIn("source: policies/extra.json deny_whole", result.stdout)
 
     def test_explain_accepts_policy_after_command(self):
         result = subprocess.run(
