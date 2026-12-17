@@ -5,6 +5,7 @@ the version here and in `VERSION`, and describe the change.
 
 ## v3.4.1 — no bundled presets
 - **gate-policy**: the optional preset that shipped in `hooks/policies/` was out of scope for a general dev team and is gone. The preset mechanism stays for policies of your own (`"presets": ["<name>"]` reads `hooks/policies/<name>.json`).
+- **Docs and examples**: the eval-harness examples, the build's size example, the acceptance tester's budget and the release checklist now use neutral examples; a test cap tied to one benchmark task is gone.
 - **Upgrading**: the installer replaces `hooks/policies/` with the bundled one, so a preset you kept there must be copied back by hand; a `gate-policy.json` that still names a missing preset fails closed and says so.
 
 ## v3.4.0 — stricter gate for local deletions

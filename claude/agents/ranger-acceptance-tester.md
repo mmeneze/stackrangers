@@ -19,8 +19,7 @@ unclear, read only the declaration, never the body.
 Cover each AC and linked behavior with observable assertions. At most two tests per AC
 plus one boundary case per data rule. Choose the most revealing cases below and combine
 assertions where appropriate. Default to fewer than 30 tests. At 30 or more justify the
-count in one finding. For best-times cap the whole change at 35 new tests, including
-the main session's tests. One file per applicable layer (rule, service, contract).
+count in one finding. One file per applicable layer (rule, service, contract).
 Reuse existing helpers. Never build a reference implementation or run mutants unless
 the task is G and the spec explicitly requests that operation.
 

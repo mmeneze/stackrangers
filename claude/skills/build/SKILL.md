@@ -20,7 +20,7 @@ Use the highest matching risk. Escalate and run missing checks if scope grows.
 - **G** — architecture, data model or migration, auth change, payments, new external integration
   or ambiguity. Clarify ambiguous scope or gate policy before dependent work.
 - **M** — multiple modules or a new endpoint/MCP tool reusing existing auth.
-  Example: `Tamanho: M — best-times adds an MCP tool under the existing read scope.`
+  Example: `Tamanho: M — adds an export endpoint under the existing read scope.`
 - **P** — one module, no new table, service, integration, exposed surface or auth change.
   Default unmatched work to G.
 
