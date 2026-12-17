@@ -246,7 +246,7 @@ Tips:
 | `/ranger-instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
 | `/ranger-retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
 | `/ranger-daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /ranger-daily-check`, or run by hand once a day on a capped plan. |
-| `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`repo-standards` skill) or auditing existing ones. GitHub settings always go through a gate. |
+| `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`skills/ranger-repo-setup/resources/standard.md`, P0/P1/P2 items) or auditing existing ones. GitHub settings always go through a gate. |
 
 ## 5. Agents
 
@@ -263,7 +263,7 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 | `ranger-design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |
 | `ranger-test-runner` | sonnet | runs the relevant tests; reports failures only |
 | `ranger-eval-runner` | sonnet | runs the eval harness, judges queued cases, reports regressions only |
-| `ranger-repo-auditor` | sonnet | a repository against `repo-standards` |
+| `ranger-repo-auditor` | sonnet | a repository against the standard in `ranger-repo-setup/resources/standard.md` |
 
 `inherit` uses your session's model. If you have budget, pin `model: opus` on
 `ranger-architect-reviewer` and `ranger-security-auditor`.
@@ -277,10 +277,13 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 | `release-readiness` | GO/NO-GO checklist that loops until GO; ends at the human gate. |
 | `eval-harness` | Versioned AI evals, baseline and budgets; `run_evals.py`. |
 | `observability` | Error events, log points, error classes, what never goes in a log. |
-| `product-discovery` | Idea → lean PRD → spec queue. |
 | `design-excellence` | UI/UX fundamentals and design tokens. |
-| `repo-standards` | The repository standard as P0/P1/P2 items. |
-| `retrospective` | Where each kind of lesson belongs. |
+
+`/ranger-idea`, `/ranger-repo-setup` and `/ranger-retro` hold their own method (the PRD steps,
+the repository standard and the lesson routing), so they also start on their own when an idea
+arrives without a spec, a repository is created or audited, or the same correction repeats. A
+command and a skill never cover the same ground: `/ranger-instrument` is the one-off audit of an
+existing project, and the `observability` skill is the convention followed while writing code.
 
 ## 7. Specs
 

@@ -63,8 +63,12 @@ HOOK_FILES = ("gate-guard.py", "gate-policy.json", "py.sh", "run-hook.cmd")
 # SKILL_MARKER (written by install() into every skill it copies). A test keeps this list in
 # sync with claude/skills/.
 METHODOLOGY_SKILLS = ("architecture-design", "design-excellence", "eval-harness", "observability",
-                      "product-discovery", "release-readiness", "repo-standards", "retrospective",
-                      "spec-writing")
+                      "release-readiness", "spec-writing")
+# Methodology skills merged into a command in 3.5.0 (product-discovery -> idea, repo-standards
+# -> repo-setup/resources/standard.md, retrospective -> retro). An older install left them as
+# folders next to the ranger-* commands; install() and --uninstall remove them, but only when
+# they carry SKILL_MARKER, so a user's own skill with one of these names survives.
+RETIRED_SKILLS = ("product-discovery", "repo-standards", "retrospective")
 SKILL_MARKER = ".stackrangers-installed"
 # The command skills. In the Claude Code plugin they are namespaced (/ranger:build), so the
 # payload keeps the short names; every other host has no namespace, so the installer writes
@@ -343,6 +347,15 @@ def install(payload, dest, target, log=print, dry_run=False):
             # skill that happens to share a generic name (e.g. spec-writing).
             write(os.path.join(dest, paths["skills"], name, SKILL_MARKER),
                   _skill_marker_text(name), dry_run=dry_run, report=report)
+    # Skills merged away in a later version: drop the stale copies an older install wrote.
+    for name in RETIRED_SKILLS:
+        folder = os.path.join(dest, paths["skills"], name)
+        if _is_stackrangers_skill(folder, name):
+            if dry_run:
+                report(folder, "remove")
+            else:
+                _remove(folder)
+                log(f"removed {paths['skills']}/{name}/: merged into a ranger-* command")
     reviewers = os.path.join(dest, paths["skills"], "ranger-build", "reviewers")
     for name in agent_files:
         _head, body = frontmatter(read(os.path.join(payload, "agents", name)))
@@ -532,7 +545,8 @@ def uninstall(dest, target, log=print):
                 f"(its StackRangers hooks are still installed); uninstall {other} to remove them")
         else:
             candidates = [name for name in sorted(os.listdir(skills_dir))
-                          if name.startswith("ranger-") or name in METHODOLOGY_SKILLS]
+                          if name.startswith("ranger-") or name in METHODOLOGY_SKILLS
+                          or name in RETIRED_SKILLS]
             names = [name for name in candidates
                      if _is_stackrangers_skill(os.path.join(skills_dir, name), name)]
             kept = [name for name in candidates if name not in names]

@@ -107,6 +107,18 @@ main() {
   done
   rm -f .claude/CLAUDE.template.md
 
+  # 3.5.0 merged three methodology skills into commands (product-discovery -> ranger-idea,
+  # repo-standards -> ranger-repo-setup, retrospective -> ranger-retro). Remove the old copies
+  # so each capability shows up once, but only a folder whose SKILL.md is StackRangers' own
+  # (it names StackRangers or a /ranger- command): a user's same-named skill is kept.
+  for old in product-discovery repo-standards retrospective; do
+    if [ -f ".claude/skills/$old/SKILL.md" ] && \
+        grep -Eq 'StackRangers|/ranger[-:]' ".claude/skills/$old/SKILL.md"; then
+      rm -rf ".claude/skills/$old"
+      echo "StackRangers: removed .claude/skills/$old (merged into a /ranger-* command)."
+    fi
+  done
+
   cp -R "$tmp/payload/." .claude/
   chmod +x .claude/hooks/py.sh .claude/hooks/gate-guard.py .claude/hooks/run-hook.cmd 2>/dev/null || true
 

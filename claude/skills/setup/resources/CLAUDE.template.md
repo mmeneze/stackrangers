@@ -32,7 +32,7 @@ step in only at the gates (see below).
 7. **STOP at the gate** — the loop stops and prints the next command for the human to paste.
 
 Use `/ranger:build <description>` to start this loop. For an **idea that has no spec yet**, start
-with `/ranger:idea <description>`: it produces the PRD (skill `product-discovery`), the reviews and the
+with `/ranger:idea <description>`: it produces the PRD, the reviews and the
 spec queue, then stops; each spec in the queue later becomes a `/ranger:build`. Use `/ranger:repo-setup`
 to standardize a new repository or audit existing ones against the ecosystem standard.
 

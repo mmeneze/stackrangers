@@ -40,7 +40,6 @@ export const skillGroups = [
   {
     title: ['Explore and plan', 'Descobrir e planejar'],
     skills: [
-      ['product-discovery', 'Turn an idea into a concise PRD and a queue of executable specs.', 'Transforma uma ideia em um PRD curto e uma fila de especificações executáveis.'],
       ['spec-writing', 'Define the behavior change and verifiable acceptance criteria before implementation.', 'Define a mudança de comportamento e os critérios de aceite verificáveis antes da implementação.'],
       ['architecture-design', 'Record design decisions in ADRs and check their system-wide consequences.', 'Registra decisões em ADRs e avalia suas consequências para o sistema.'],
     ],
@@ -59,21 +58,14 @@ export const skillGroups = [
       ['release-readiness', 'Cycle through release criteria, rerun checks after fixes and require human approval before deploying.', 'Percorre os critérios de entrega, repete as verificações após correções e exige aprovação humana antes da implantação.'],
     ],
   },
-  {
-    title: ['Maintain and learn', 'Manter e aprender'],
-    skills: [
-      ['repo-standards', 'Define verifiable repository conventions by priority.', 'Define convenções verificáveis para o repositório por ordem de prioridade.'],
-      ['retrospective', 'Turn lessons from a build or incident into durable project instructions.', 'Transforma lições de uma entrega ou incidente em instruções permanentes para o projeto.'],
-    ],
-  },
 ]
 
 export const commands = [
   ['setup', 'Prepare StackRangers for the current project.', 'Prepara o StackRangers no projeto atual.'],
-  ['idea', 'Turn an idea into a PRD and specs ready to build.', 'Transforma uma ideia em PRD e especificações prontas para implementar.'],
+  ['idea', 'Turn an idea into a concise PRD, an architecture review and specs ready to build.', 'Transforma uma ideia em PRD e especificações prontas para implementar.'],
   ['build', 'Implement a feature and verify its acceptance criteria.', 'Implementa uma funcionalidade e verifica os critérios de aceite.'],
   ['instrument', 'Audit error handling and logging.', 'Audita o tratamento de erros e os registros.'],
-  ['repo-setup', 'Audit or standardize a repository.', 'Audita ou padroniza um repositório.'],
+  ['repo-setup', 'Audit or standardize a repository against verifiable P0/P1/P2 items.', 'Audita ou padroniza um repositório.'],
   ['daily-check', 'Diagnose repository health and triage work.', 'Faz a triagem e diagnostica a saúde do repositório.'],
-  ['retro', 'Capture lessons as project instructions.', 'Registra aprendizados como instruções do projeto.'],
+  ['retro', 'Turn lessons from a build or incident into durable project instructions.', 'Registra aprendizados como instruções do projeto.'],
 ]

@@ -3,6 +3,16 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.5.0 — each capability ships once
+- **Merged duplicates**: three methodology skills repeated what a command already did, so a project showed both (e.g. `ranger-retro` next to `retrospective`). Each pair is now one skill under the command's name:
+  - `retrospective` → **`retro`** (`/ranger:retro`): the full lesson routing lives in the command.
+  - `product-discovery` → **`idea`** (`/ranger:idea`): the PRD method lives in the command.
+  - `repo-standards` → **`repo-setup`** (`/ranger:repo-setup`): the P0/P1/P2 standard moved to `skills/repo-setup/resources/standard.md`, its only copy; `ranger-repo-auditor` reads it from there.
+- **They still start on their own**: `retro`, `idea` and `repo-setup` no longer carry `disable-model-invocation`, so they trigger in the same situations the old skills did (a repeated correction, an idea without a spec, a new repository or an audit request) as well as by name. On Codex they no longer get `allow_implicit_invocation: false`.
+- **Upgrading**: `scripts/install.py` and `scripts/install.sh` remove the old `product-discovery`, `repo-standards` and `retrospective` folders they installed before (only folders that are provably StackRangers': the install marker, or a SKILL.md naming StackRangers); a user's own skill with one of those names is kept. Plugin installs get it on update.
+- **Kept on purpose**: `/ranger:instrument` (one-off audit of an existing project) and the `observability` skill (the convention followed while writing code) stay separate; their descriptions now say which is which. Reviewer agents and the skills they audit against (`design-excellence` and `ranger-design-reviewer`, `architecture-design` and `ranger-architect-reviewer`) are writer/checker pairs, not duplicates.
+- **Docs**: README, manual and website list 6 methodology skills and the merged commands.
+
 ## v3.4.0 — stricter gate for local deletions
 - **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
 - **Changed scenario**: `find /tmp/x -name "*.tmp" -delete` was `allow` and is now `ask`, on purpose.
