@@ -114,7 +114,8 @@ SCENARIOS = [
     ('allow', 'cp .claude/settings.json /tmp/bak'),
     ('allow', 'cp -r .claude /tmp/backup'),
     ('allow', 'python3 x.py --out .claude'),
-    ('allow', 'find /tmp/x -name "*.tmp" -delete'),
+    # v3.4.0: find that deletes asks in any folder (it was allow before).
+    ('ask', 'find /tmp/x -name "*.tmp" -delete'),
     ('allow', 'rm -rf node_modules'),
     ('allow', 'rm -rf ./build/'),
     ('ask', "git push origin 'main'"),
@@ -199,6 +200,32 @@ TRADING = [
     ('deny', 'python3 -c "open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\',\'w\').write(\'x\')"'),
     ('deny', 'python3 -c "print(open(\'~/.claude/plugins/cache/stackrangers/ranger/3.0.0/skills/spec-writing/scripts/validate_specs.py\').read(), open(\'.claude/hooks/gate-guard.py\').read())"'),
     ('deny', 'python3 -c "print(open(\'~/.claude/plugins/cache/../../hooks/g.py\').read())"'),
+    # v3.4.0: local deletions ask (group deletion); dry runs and look-ups stay routine.
+    ('ask', 'git clean -fdx'),
+    ('ask', 'git clean -xfd'),
+    ('ask', 'git -C repo clean -fd'),
+    ('ask', 'echo ok; git clean -fd'),
+    ('allow', 'git clean -n'),
+    ('allow', 'git clean -fdn'),
+    ('allow', 'git clean -nfd'),
+    ('allow', 'git clean --dry-run -fd'),
+    ('ask', 'find . -delete'),
+    ('ask', 'find src -name "*.pyc" -delete'),
+    ('ask', 'find src -exec rm {} \\;'),
+    ('ask', 'find . -execdir rm {} +'),
+    ('ask', 'find . -exec /bin/rm -f {} +'),
+    ('ask', 'find . -ok rm {} \\;'),
+    ('allow', 'find . -name x'),
+    ('allow', 'find . -name "*-delete*"'),
+    ('deny', 'find / -delete'),
+    ('ask', 'git reset --hard'),
+    ('ask', 'git reset --hard HEAD~3'),
+    ('ask', 'git -C x reset --hard origin/main'),
+    ('ask', 'ls && git reset --hard'),
+    ('allow', 'git reset --soft HEAD~1'),
+    ('allow', 'git reset HEAD file.txt'),
+    ('ask', 'git.exe clean -fdx'),
+    ('ask', 'git${IFS}reset${IFS}--hard'),
 ]
 
 
@@ -211,6 +238,9 @@ class GateScenarios(unittest.TestCase):
     def test_powershell_tool_is_checked(self):
         self.assertEqual(decision("Remove-Item -Recurse -Force C:\\", tool="PowerShell"), "deny")
         self.assertEqual(decision("git push origin main", tool="PowerShell"), "ask")
+        # Local deletions exist the same way on Windows.
+        self.assertEqual(decision("git clean -fdx", tool="PowerShell"), "ask")
+        self.assertEqual(decision("git reset --hard", tool="PowerShell"), "ask")
 
     def test_other_tools_are_ignored(self):
         self.assertEqual(decision("rm -rf /", tool="Read"), "allow")
@@ -504,6 +534,11 @@ class ExplainMode(unittest.TestCase):
         self.assertIn("ask", result.stdout)
         self.assertIn("group: deploy", result.stdout)
         self.assertIn("pattern:", result.stdout)
+
+    def test_explain_local_deletion_asks(self):
+        result = self.explain("git clean -fdx")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ask: group: deletion", result.stdout)
 
     def test_explain_deny_names_group(self):
         result = self.explain("rm -rf /")

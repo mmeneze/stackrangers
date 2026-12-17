@@ -21,7 +21,8 @@ Bash and PowerShell command in the projects that install it.
 - **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
 
 The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
-patterns. It fails closed: unreadable hook input, a broken policy or an error in the hook
+patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the
+[known limit and "Lock the target"](docs/manual.md#gates) in the manual. It fails closed: unreadable hook input, a broken policy or an error in the hook
 deny the call instead of letting it through. Keep running untrusted work in an isolated
 environment.
 
