@@ -185,7 +185,7 @@ def load_policy(path):
     return policy
 
 
-GIT_PUSH = re.compile(r"\bgit\b(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+push\b", re.IGNORECASE)
+GIT_PUSH = re.compile(r"""\bgit(?:\.exe)?\b["']?(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+push\b""", re.IGNORECASE)
 
 
 def _segments(command):
@@ -248,6 +248,121 @@ def _segments(command):
     return [s for s in segments if s.strip()]
 
 
+# --- Shell-expansion tricks (#34 follow-up) -----------------------------------------------
+# The policy patterns read the command as text, but the shell expands it before it runs:
+# `git${IFS}push` runs `git push`, as do `g\it push`, `g''it push`, `$'\x67it' push`,
+# `{git,push}`, `git \<newline>push`, cmd's `g^it push` and PowerShell's `pu`sh`. The gate
+# therefore also reads two rewritten copies of the command and keeps the STRICTEST result:
+#   normalized: the expansions whose result is known are done (IFS -> space, line
+#               continuations, $'...' escapes, quotes, backslash/caret/backtick escapes,
+#               brace lists, empty positional parameters glued to a word);
+#   stripped:   the normalized text with every other expansion ($X, ${X}, $(...), `...`,
+#               %X%) removed, as if it expanded to nothing.
+# The rewrites can only ADD a match, never remove one, because the raw text is always read
+# too. A git push that only shows up after a rewrite, or a git call whose command word or
+# subcommand is itself an expansion, is "deploy-push-hidden": the gate cannot tell where it
+# pushes, so it asks.
+
+_LINE_CONT = re.compile(r"\\\r?\n")
+_ANSI_C = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)
+_LOCALE_Q = re.compile(r'\$"')
+_IFS = re.compile(r"\$(?:IFS\b|\{IFS[^}]*\})")
+# $1..$9, $@, $* glued to a following letter: `$IFS$9push`. A standalone `/$1` is left alone.
+_POSITIONAL = re.compile(r"\$(?:[0-9@*]|\{[0-9@*]\})(?=[A-Za-z_])")
+_ESCAPE = re.compile(r"[\\^](.)", re.S)  # bash/zsh backslash, cmd.exe caret
+_PS_TICK = re.compile(r"`(?=[A-Za-z])")  # PowerShell escape: pu`sh
+_BRACES = re.compile(r"(?<![$\w])\{([^{}\s,]*(?:,[^{}\s,]*)+)\}")
+_EXPANSIONS = (re.compile(r"\$\{[^{}]*\}"), re.compile(r"\$\([^()]*\)"), re.compile(r"`[^`]*`"),
+               re.compile(r"\$env:\w+", re.I), re.compile(r"\$\w+"), re.compile(r"%[^%\s]*%"))
+_OPAQUE = re.compile(r"[$`%(){}+]")  # a word the shell builds at run time
+_WRAPPERS = {"sudo", "env", "command", "exec", "nohup", "time", "builtin", "&", ".", "call",
+             "start", "xargs", "nice", "doas"}
+_GIT_OPT_WITH_VALUE = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env",
+                       "--super-prefix"}
+_PUSH_WORD = re.compile(r"(?<![\w-])push\b", re.I)
+
+
+def _ansi_c(match):
+    try:
+        return match.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape")
+    except (UnicodeError, ValueError):
+        return match.group(1)
+
+
+def _shell_forms(command):
+    """Returns (base, normalized, stripped): see the block comment above. `base` keeps
+    backticks, $X and $(...) so the opaque-word checks can still see them."""
+    text = _LINE_CONT.sub("", command)
+    text = _ANSI_C.sub(_ansi_c, text)
+    text = _LOCALE_Q.sub('"', text)
+    text = _IFS.sub(" ", text)
+    text = _POSITIONAL.sub("", text)
+    text = text.replace("'", "").replace('"', "")
+    text = _ESCAPE.sub(lambda m: "" if m.group(1) == "\n" else m.group(1), text)
+    base = _BRACES.sub(lambda m: " ".join(m.group(1).split(",")), text)
+    normalized = _PS_TICK.sub("", base)
+    stripped = base
+    for _ in range(8):  # nested $( $( ) ) unwind from the inside out
+        before = stripped
+        for regex in _EXPANSIONS:
+            stripped = regex.sub("", stripped)
+        if stripped == before:
+            break
+    return base, normalized, stripped
+
+
+def _flat(text):
+    return [s for s in re.split(r"[;&|\n]+", text) if s.strip()]
+
+
+def _plain_first(segment):
+    # A quoted binary (`'git' push`, `"git" push`) is the same command (#33).
+    return re.sub(r"^([\"'])(\w+)\1(?=\s|$)", r"\2", segment.strip())
+
+
+def _pushes(text):
+    return sum(1 for s in _flat(text) if GIT_PUSH.search(_plain_first(s)))
+
+
+def _hidden_git(segment):
+    """True when a git call in this segment hides what it runs: its command word or its
+    subcommand is built at run time, it defines or uses an alias, or xargs feeds it."""
+    words = re.sub(r"(?<![$\w])\(", " ( ", segment).split()
+    i = 0
+    while i < len(words) and (re.match(r"^\w+=", words[i]) or words[i].lower() in _WRAPPERS
+                              or words[i] == "("):
+        i += 1
+    if i < len(words) and _OPAQUE.search(words[i]) and _PUSH_WORD.search(segment):
+        return True  # `$G push`, `g$(echo i)t push`, `& (gi+t) push`
+    for k, word in enumerate(words):
+        if re.sub(r"(?i)\.exe$", "", word.replace("\\", "/").rsplit("/", 1)[-1]).lower() != "git":
+            continue
+        j = k + 1
+        while j < len(words) and words[j].startswith("-"):
+            option = words[j]
+            if option == "--config-env" or option.startswith("--config-env="):
+                return True
+            if option in _GIT_OPT_WITH_VALUE:
+                if option == "-c" and j + 1 < len(words) and words[j + 1].lower().startswith("alias."):
+                    return True  # git -c alias.p=push p
+                j += 2
+            else:
+                if option.lower().startswith("-calias."):
+                    return True
+                j += 1
+        if j >= len(words):
+            if any(w.lower() == "xargs" for w in words[:k]):
+                return True  # echo push | xargs git
+            continue
+        sub = words[j]
+        if _OPAQUE.search(sub):
+            return True  # git $X, git pu${x}sh, git $('pu'+'sh')
+        if sub.lower() == "config" and re.search(r"(?i)\balias\.", segment) \
+                and _PUSH_WORD.search(segment):
+            return True  # git config alias.p push
+    return False
+
+
 def _git_push_gate(command):
     """Returns "deploy-push" when a `git push` names no explicit branch (bare `git push`,
     `git push origin`, `git push origin HEAD`, a $(...) refspec): it would push whatever
@@ -285,8 +400,14 @@ def _git_push_gate(command):
                     return "deploy-push-main"
         return None
 
-    rank = {None: 0, "deploy-push-main": 1, "deploy-push": 2}
-    results = [scan(_segments(command)), scan(re.split(r"[;&|\n]+", command))]
+    rank = {None: 0, "deploy-push-main": 1, "deploy-push": 2, "deploy-push-hidden": 3}
+    base, normalized, stripped = _shell_forms(command)
+    results = [scan(_segments(command)), scan(re.split(r"[;&|\n]+", command)),
+               scan(_flat(normalized)), scan(_flat(stripped))]
+    raw_pushes = _pushes(command)
+    if (_pushes(normalized) > raw_pushes or _pushes(stripped) > raw_pushes
+            or any(_hidden_git(s) for form in (base, normalized) for s in _flat(form))):
+        results.append("deploy-push-hidden")
     return max(results, key=rank.__getitem__)
 
 
@@ -310,6 +431,11 @@ def explain(command, policy):
     """
     # Split on ; & && | || and newlines, but not on the `>|` clobber redirect.
     segments = [s for s in re.split(r"(?:;|&|(?<!>)\||\n)+", command) if s.strip()] or [command]
+    # Also read the command as the shell will run it (`npm${IFS}publish`, `r\m -rf /`): the
+    # normalized copy only adds segments, so a rule can only fire more often, never less.
+    normalized = _shell_forms(command)[1]
+    if normalized != command:
+        segments += [s for s in re.split(r"(?:;|&|(?<!>)\||\n)+", normalized) if s.strip()]
 
     def seg_match(regex):
         return any(regex.search(s) for s in segments)
@@ -448,6 +574,10 @@ def _reason(decision, group):
     if group == "deploy-push-main":
         return ("GATE [deploy]: git push to main or master — human approval required. "
                 "Approve to run it, or deny.")
+    if group == "deploy-push-hidden":
+        return ("GATE [deploy]: git push written through shell expansion, escapes or an alias "
+                "(e.g. git${IFS}push), so the gate cannot tell which branch it pushes — human "
+                "approval required. Approve to run it, or deny.")
     if group == "deploy-push":
         return ("GATE [deploy]: git push without an explicit branch pushes the current "
                 "branch, which may be main — human approval required. Approve to run "
