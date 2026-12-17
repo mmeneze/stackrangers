@@ -3,6 +3,11 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.5.0 — architecture reviewer gets reference lenses
+- **New `architecture-design/resources/review-lenses.md`**: a compact checklist of mainstream design principles, grouped by change type (boundaries and dependencies, SOLID, data and migrations, contracts and APIs, integrations, security by design, runtime and operations, patterns and fitness functions), each line with an id, and the primary sources at the end (Clean Architecture, ports and adapters, Parnas, Ousterhout, GoF, DDD, ISO/IEC 25010, RFC 9457, Saltzer & Schroeder, OWASP A06, Twelve-Factor, Release It!, evolutionary architecture). A short section lists debated practices that never block on their own.
+- **`ranger-architect-reviewer`**: classifies the plan by change type, reads section A plus only the matching sections, and cites the lens id in each finding. Output block unchanged; if the file cannot be read it falls back to its built-in checks and says so.
+- **`architecture-design` skill**: links the lenses for ADR authors.
+
 ## v3.4.0 — stricter gate for local deletions
 - **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
 - **Changed scenario**: `find /tmp/x -name "*.tmp" -delete` was `allow` and is now `ask`, on purpose.

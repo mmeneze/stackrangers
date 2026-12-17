@@ -257,7 +257,7 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 | Agent | Model | Checks |
 |---|---|---|
 | `ranger-acceptance-tester` | sonnet | blind: reads only the spec, writes tests for mixed populations, empty, single item and extremes |
-| `ranger-architect-reviewer` | inherit | the plan/ADR: complexity, trade-offs, scale, cost, failure modes, reversibility |
+| `ranger-architect-reviewer` | inherit | the plan/ADR: complexity, trade-offs, scale, cost, failure modes, reversibility, plus the design lenses in `architecture-design/resources/review-lenses.md` that match the change type |
 | `ranger-security-auditor` | inherit | STRIDE + AppSec: authz/IDOR, secrets, injection, XSS, path traversal, vulnerable deps, prompt injection |
 | `ranger-code-reviewer` | sonnet | correctness, error handling and events, clarity, conventions, thresholds vs. real data, coverage, scope |
 | `ranger-design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |

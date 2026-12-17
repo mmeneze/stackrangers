@@ -106,3 +106,24 @@ class BuildContract(unittest.TestCase):
                 with self.subTest(tool=tool, path=path):
                     self.assertEqual(decision("", tool=tool, tool_input={"file_path": path},
                                               env={"CLAUDE_PLUGIN_ROOT": root}), "deny")
+
+
+class ArchitectureLenses(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1] / "claude"
+    LENSES = "skills/architecture-design/resources/review-lenses.md"
+
+    def test_lenses_cover_each_change_type_with_ids(self):
+        text = (self.ROOT / self.LENSES).read_text(encoding="utf-8")
+        for section in "ABCDEFGHIJ":
+            self.assertRegex(text, rf"(?m)^## {section}\. ", section)
+        for lens in ("A1", "B3", "C5", "D3", "E1", "F1", "G3", "H1", "I4"):
+            self.assertIn(f"**{lens} ", text)
+        self.assertIn("## Sources", text)
+        self.assertLess(len(text), 16000)
+
+    def test_architect_reads_the_lenses_by_change_type(self):
+        agent = (self.ROOT / "agents" / "ranger-architect-reviewer.md").read_text(encoding="utf-8")
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}/" + self.LENSES, agent)
+        self.assertIn(".claude/" + self.LENSES, agent)
+        self.assertLess(agent.index("${CLAUDE_PLUGIN_ROOT}/" + self.LENSES), agent.index(".claude/" + self.LENSES))
+        self.assertIn("cite the lens id", agent)
