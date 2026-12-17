@@ -3,6 +3,11 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.6 — push gate sees through shell expansion
+- **gate-guard**: commands are also read as the shell will run them, so `git${IFS}push` (reported in #34), `$IFS$9`, backslash, empty-quote, `$'\x..'`, brace-list, line-continuation, cmd `^` and PowerShell backtick spellings of `git push` are caught; policy patterns get the same reading (`npm${IFS}publish` asks, `rm${IFS}-rf${IFS}/` is denied). The rewritten copies only add matches: the raw text is still checked and the strictest result wins.
+- **gate-guard**: a git call that hides what it runs asks as `deploy-push-hidden`: the command word or subcommand is an expansion (`$G push`, `git $X`, `git pu${x}sh`), an alias is defined or used (`git -c alias.p=push p`, `git config alias.p push`) or `xargs` supplies the arguments.
+- **gate-guard / policy**: `git.exe push` and quoted binaries such as `"C:\Program Files\Git\cmd\git.exe" push origin main` now match the push rules (Windows).
+
 ## v3.3.5 — push gate can never be looser than the old split
 - **gate-guard push gate**: the decision is now the strictest of the scanner split and the previous flat `re.split(r"[;&|\n]+")`, so nesting forms the scanner keeps whole (e.g. `$(...)` inside `${...}`) can only add `ask`, never drop one that `main` caught. Pinned with `echo ${X:-$(git push origin feat; git push)}`.
 

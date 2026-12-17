@@ -387,6 +387,16 @@ script file that edits `.claude/` is not caught; the Edit/Write deny-list and re
 `git push` of a named, non-main branch is routine. A push with no explicit branch (`git push`,
 `git push origin`, `git push origin HEAD`) asks, because it pushes whatever is checked out.
 
+The gate also reads the command the way the shell will run it, so spelling tricks do not slip
+past: `git${IFS}push`, `g\it push`, `g''it push`, `$'\x67it' push`, `{git,push}`, a line
+continuation between `git` and `push`, cmd's `g^it` and PowerShell's ``pu`sh`` are all seen as
+`git push`, and the same goes for every policy pattern (`npm${IFS}publish` asks,
+`rm${IFS}-rf${IFS}/` is denied). When a git call hides what it runs (the command word or the
+subcommand is a variable or a substitution, as in `$G push` or `git $X`, an alias is set or used
+with `-c alias.`, or `xargs` feeds it) the gate cannot tell where it pushes, so it asks. Git
+aliases already in your git config are not visible to the hook; branch protection on GitHub stays
+the last line for those.
+
 ## 9. Observability
 
 The `observability` skill sets one rule: **every error path either recovers with a structured
