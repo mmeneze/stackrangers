@@ -224,6 +224,8 @@ TRADING = [
     ('ask', 'ls && git reset --hard'),
     ('allow', 'git reset --soft HEAD~1'),
     ('allow', 'git reset HEAD file.txt'),
+    ('ask', 'git.exe clean -fdx'),
+    ('ask', 'git${IFS}reset${IFS}--hard'),
 ]
 
 
@@ -258,6 +260,70 @@ class GateScenarios(unittest.TestCase):
             start = time.monotonic()
             self.assertEqual(decision(command), "allow")
             self.assertLess(time.monotonic() - start, 2.0, command[:20])
+
+
+# The shell expands these before it runs them (#34 follow-up): each is a git push, or a
+# policy command, spelled so the raw text does not match.
+EXPANSION_TRICKS = [
+    ('ask', 'git${IFS}push'),
+    ('ask', 'git${IFS}push${IFS}origin${IFS}feat'),
+    ('ask', 'git$IFS$9push origin main'),
+    ('ask', 'g\\it push origin feat'),
+    ('ask', "g''it push origin feat"),
+    ('ask', 'gi""t pu\'\'sh'),
+    ('ask', "$'\\x67it' push origin feat"),
+    ('ask', "$'\\147\\151\\164' push"),
+    ('ask', '{git,push,origin,feat}'),
+    ('ask', 'git \\\npush origin feat'),
+    ('ask', 'g^it pu^sh origin feat'),
+    ('ask', 'git pu`sh origin feat'),
+    ('ask', 'G=git; $G push origin feat'),
+    ('ask', '"$G" push origin feat'),
+    ('ask', 'g$(echo i)t push origin feat'),
+    ('ask', '`echo git` push origin feat'),
+    ('ask', 'git $(echo push) origin feat'),
+    ('ask', 'g${x}it${IFS}pu${x}sh'),
+    ('ask', "$a='push'; git $a origin feat"),
+    ('ask', 'git -c alias.p=push p origin feat'),
+    ('ask', 'git config --global alias.p push'),
+    ('ask', 'echo push | xargs git'),
+    ('ask', "& ('gi'+'t') push origin feat"),
+    ('ask', 'git push origin feat && git${IFS}push origin feat'),
+    ('ask', 'git.exe push origin main'),
+    ('ask', '"C:\\Program Files\\Git\\cmd\\git.exe" push origin main'),
+    ('ask', 'npm${IFS}publish'),
+    ('deny', 'rm${IFS}-rf${IFS}/'),
+    ('deny', 'r\\m -rf /'),
+    # Ordinary commands stay routine.
+    ('allow', 'git -C ${REPO} push origin feat'),
+    ('allow', 'git -C $(pwd) status'),
+    ('allow', 'git commit -m "push the fix"'),
+    ('allow', 'git log --grep push'),
+    ('allow', 'cd "$(git rev-parse --show-toplevel)" && npm test'),
+    ('allow', '"$VENV/bin/python" -m pytest'),
+    ('allow', 'rm -rf "$BUILD_DIR/"'),
+    ('allow', 'ls /$1'),
+    ('allow', "grep -rn '^export' src"),
+    ('allow', 'eval "$(ssh-agent -s)"'),
+    ('allow', 'ls | xargs git add'),
+    ('allow', 'git config user.name "x"'),
+    ('allow', 'docker push myimg:1'),
+    ('allow', 'git.exe push origin feat'),
+    ('allow', 'Get-ChildItem `\n  -Recurse'),
+]
+
+
+class ShellExpansion(unittest.TestCase):
+    def test_tricks(self):
+        for expected, command in EXPANSION_TRICKS:
+            with self.subTest(command=command):
+                self.assertEqual(decision(command), expected)
+
+    def test_powershell_tool(self):
+        self.assertEqual(decision("git pu`sh origin feat", tool="PowerShell"), "ask")
+
+    def test_hidden_push_reason(self):
+        self.assertIn("shell expansion", run_gate("git${IFS}push").stdout)
 
 
 class FileEdits(unittest.TestCase):

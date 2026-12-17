@@ -6,8 +6,8 @@
     "PROTECTED": "(?:\\.claude(?:[/\\\\](?:hooks\\b|plugins\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\\\"]|$))|\\.github[/\\\\](?:hooks\\b|copilot[/\\\\]settings(?:\\.local)?\\.json)|\\.copilot[/\\\\](?:hooks\\b|settings\\.json)|\\.kiro[/\\\\]hooks\\b|\\.(?:codex|cursor)[/\\\\]hooks\\b|\\.codex[/\\\\]config\\.toml)",
     "PLUGIN_CACHE": "\\.claude[/\\\\]plugins[/\\\\]cache\\b(?![^\\s'\\\"]*\\.\\.)",
     "WRITE_VERB": "(?:\\bopen\\s*\\([^)]*['\\\"][wax+]|\\.write|write_?(?:text|bytes|file)|appendfile|\\bunlink|\\bremove|\\brmtree|\\brename|\\.replace\\(|\\bcopy|\\bmove|\\bsymlink|\\bchmod|\\btouch|\\btruncate|\\bmkdir|\\brm\\b|\\bsed\\s+-i|\\bos\\.system|\\bexec|\\bpopen|\\bsubprocess|\\brequire\\(['\\\"]child_process)",
-    "GIT_PUSH": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b",
-    "GIT": "\\bgit\\b(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*"
+    "GIT_PUSH": "\\bgit(?:\\.exe)?\\b[\"']?(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b",
+    "GIT": "\\bgit(?:\\.exe)?\\b[\"']?(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*"
   },
   "deny": [
     {
