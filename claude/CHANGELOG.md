@@ -3,6 +3,11 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.4.2 — every shipped text in English
+- **Agent report block**: the four closing labels are now `VERDICT:`, `REASONING:`, `FINDINGS:` and `COST:` (were Portuguese), and `COST:` reads `<n> files, <n> commands`. All eight `ranger-*` agents and `reviewers/combined.md` use them; nothing in the hooks or installer parses them.
+- **`/ranger-build`**: the triage line is `Size: S|M|L — <reason>` (size classes were P/M/G), the mode line is `Mode: light` / `Mode: full`, the closing block is **How the team reasoned**, and supplied rules may use "Done when". Same rules, only the words changed.
+- **Upgrading**: if a script or prompt of yours reads the old labels (`VEREDITO`, `Tamanho`, `Modo`, P/G), switch it to the new ones.
+
 ## v3.4.0 — stricter gate for local deletions
 - **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
 - **Changed scenario**: `find /tmp/x -name "*.tmp" -delete` was `allow` and is now `ask`, on purpose.
@@ -59,7 +64,7 @@ plus one gate intervention).
 - Combine P/M code and security review. Cap blind acceptance tests and reuse test helpers.
 - Run the validator from the plugin root first, with a copy-install fallback. Protect
   custom plugin paths against shell writes while allowing reads and script execution.
-- End agent reports with compact verdicts and builds with “Como o time raciocinou”.
+- End agent reports with compact verdicts and builds with a closing reasoning block (renamed in v3.4.2).
 
 ## v3.1.0 — cheaper loop, blind acceptance tests
 Driven by the round 2 measurements (the main session was 88% of the tokens, and one bug
