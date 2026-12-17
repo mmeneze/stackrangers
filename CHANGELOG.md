@@ -3,6 +3,13 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.4.0 — stricter gate for local deletions
+- **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
+- **Changed scenario**: `find /tmp/x -name "*.tmp" -delete` was `allow` and is now `ask`, on purpose.
+- **Docs**: README, manual and SECURITY say plainly that the gate reads command text, so a script the agent writes and runs (`bash cleanup.sh`, `python -c "…shutil.rmtree…"`) is not inspected, and recommend locking the target: production credentials out of the agent's environment.
+- **Upgrading a copy install**: if you edited your `gate-policy.json`, the installer keeps yours and writes the new one as `gate-policy.json.new`; merge the three new `ask` entries and the `GIT` macro by hand. Plugin installs get them on update.
+- **Next (not in this version)**: inspecting script contents before they run (text matching cannot solve it; sandboxing and out-of-reach credentials do); `git checkout -- .`, `git restore .`, `git stash drop`, `git branch -D`, which also discard work and still pass; `find … | xargs rm`, where `rm` sits alone in the segment after `|` and passes.
+
 ## v3.3.6 — push gate sees through shell expansion
 - **gate-guard**: commands are also read as the shell will run them, so `git${IFS}push` (reported in #34), `$IFS$9`, backslash, empty-quote, `$'\x..'`, brace-list, line-continuation, cmd `^` and PowerShell backtick spellings of `git push` are caught; policy patterns get the same reading (`npm${IFS}publish` asks, `rm${IFS}-rf${IFS}/` is denied). The rewritten copies only add matches: the raw text is still checked and the strictest result wins.
 - **gate-guard**: a git call that hides what it runs asks as `deploy-push-hidden`: the command word or subcommand is an expansion (`$G push`, `git $X`, `git pu${x}sh`), an alias is defined or used (`git -c alias.p=push p`, `git config alias.p push`) or `xargs` supplies the arguments.
