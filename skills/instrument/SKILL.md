@@ -1,6 +1,6 @@
 ---
 name: instrument
-description: Audits error handling and logging in the current project and proposes a plan of log points (diagnosis only; changes nothing).
+description: Audits an existing project's error handling and logging against the `observability` skill's conventions and proposes a plan of log points (diagnosis only; changes nothing). The `observability` skill is the standard used while writing code; this command is the one-off audit.
 argument-hint: "[path or area, empty for the whole project]"
 allowed-tools: Read, Grep, Glob, Bash
 disable-model-invocation: true

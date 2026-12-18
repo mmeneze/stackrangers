@@ -1,14 +1,16 @@
 ---
 name: repo-setup
-description: Standardizes a new repository or audits existing ones against the ecosystem standard.
+description: >
+  Audits repositories against the team's repository standard (P0/P1/P2 items) or sets up a new
+  repository to meet it. Use when the user runs /ranger:repo-setup, creates a new repository,
+  or asks for a repository audit or standardization.
 argument-hint: <new <name> | audit [repo…]>
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task
-disable-model-invocation: true
 ---
 
-You will run **repo setup**: it applies or audits the ecosystem's repository standard
-(`repo-standards` skill), using the `ranger-repo-auditor` subagent for verification. With no
-argument, assume `audit` mode on the current repo.
+You will run **repo setup**: it applies or audits the repository standard in
+[`resources/standard.md`](resources/standard.md), using the `ranger-repo-auditor` subagent for
+verification. Pass the subagent the full path of that file. With no argument, assume `audit`
+mode on the current repo.
 
 ## `audit [repo…]` mode (default when there is no argument)
 1. Run the `ranger-repo-auditor` subagent on each target repo.
@@ -18,7 +20,7 @@ argument, assume `audit` mode on the current repo.
 4. Ask which items to apply; once approved, move on to the **Apply phase** below.
 
 ## `new <name>` mode
-1. Apply the `repo-standards` skill to generate the initial content (`CLAUDE.md` from the
+1. Apply the standard (`resources/standard.md`) to generate the initial content (`CLAUDE.md` from the
    template, `.gitignore`, CI, `CODEOWNERS`, PR/issue templates, `README.md`, `docs/adr/`,
    `specs/`).
 2. Run the `ranger-architect-reviewer` subagent on the repo plan (stack, structure); a BLOCKER goes
