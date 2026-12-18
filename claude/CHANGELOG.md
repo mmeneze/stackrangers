@@ -3,15 +3,19 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
-## v3.5.0 — each capability ships once
+## v3.6.0 — each capability ships once
 - **Merged duplicates**: three methodology skills repeated what a command already did, so a project showed both (e.g. `ranger-retro` next to `retrospective`). Each pair is now one skill under the command's name:
   - `retrospective` → **`retro`** (`/ranger:retro`): the full lesson routing lives in the command.
   - `product-discovery` → **`idea`** (`/ranger:idea`): the PRD method lives in the command.
   - `repo-standards` → **`repo-setup`** (`/ranger:repo-setup`): the P0/P1/P2 standard moved to `skills/repo-setup/resources/standard.md`, its only copy; `ranger-repo-auditor` reads it from there.
-- **They still start on their own**: `retro`, `idea` and `repo-setup` no longer carry `disable-model-invocation`, so they trigger in the same situations the old skills did (a repeated correction, an idea without a spec, a new repository or an audit request) as well as by name. On Codex they no longer get `allow_implicit_invocation: false`.
-- **Upgrading**: `scripts/install.py` and `scripts/install.sh` remove the old `product-discovery`, `repo-standards` and `retrospective` folders they installed before (only folders that are provably StackRangers': the install marker, or a SKILL.md naming StackRangers); a user's own skill with one of those names is kept. Plugin installs get it on update.
+- **They still start on their own**: `retro`, `idea` and `repo-setup` no longer carry `disable-model-invocation`, so they trigger in the same situations the old skills did (a repeated correction, an idea without a spec, a new repository or an audit request) as well as by name. On Codex they no longer get `allow_implicit_invocation: false`. They also drop `allowed-tools`, so an automatic trigger pre-approves nothing: writes and shell commands go through your normal permission prompts and the gate.
+- **Upgrading**: `scripts/install.py` and `scripts/install.sh` remove the old `product-discovery`, `repo-standards` and `retrospective` folders only when StackRangers provably wrote them: the install marker, or (for older copy installs, which had no marker) a SKILL.md identical to a version StackRangers shipped, compared by sha256. A user's own skill with one of those names is kept, and `install.sh` says so. `install.sh` now writes the marker into every skill it copies. Plugin installs get it on update.
 - **Kept on purpose**: `/ranger:instrument` (one-off audit of an existing project) and the `observability` skill (the convention followed while writing code) stay separate; their descriptions now say which is which. Reviewer agents and the skills they audit against (`design-excellence` and `ranger-design-reviewer`, `architecture-design` and `ranger-architect-reviewer`) are writer/checker pairs, not duplicates.
 - **Docs**: README, manual and website list 6 methodology skills and the merged commands.
+## v3.4.2 — every shipped text in English
+- **Agent report block**: the four closing labels are now `VERDICT:`, `REASONING:`, `FINDINGS:` and `COST:` (were Portuguese), and `COST:` reads `<n> files, <n> commands`. All eight `ranger-*` agents and `reviewers/combined.md` use them; nothing in the hooks or installer parses them.
+- **`/ranger-build`**: the triage line is `Size: S|M|L — <reason>` (size classes were P/M/G), the mode line is `Mode: light` / `Mode: full`, the closing block is **How the team reasoned**, and supplied rules may use "Done when". Same rules, only the words changed.
+- **Upgrading**: if a script or prompt of yours reads the old labels (`VEREDITO`, `Tamanho`, `Modo`, P/G), switch it to the new ones.
 
 ## v3.4.0 — stricter gate for local deletions
 - **gate-policy `ask`, group `deletion`**: three local commands that throw work away now need approval: `git clean` (except `-n` / `--dry-run`), `find … -delete` or `find … -exec/-execdir/-ok rm|unlink|shred` in any folder (`find /` and `find ~` stay `deny`), and `git reset --hard`. A new `{GIT}` macro accepts git's global options, so `git -C repo clean -fd` asks too.
@@ -69,7 +73,7 @@ plus one gate intervention).
 - Combine P/M code and security review. Cap blind acceptance tests and reuse test helpers.
 - Run the validator from the plugin root first, with a copy-install fallback. Protect
   custom plugin paths against shell writes while allowing reads and script execution.
-- End agent reports with compact verdicts and builds with “Como o time raciocinou”.
+- End agent reports with compact verdicts and builds with a closing reasoning block (renamed in v3.4.2).
 
 ## v3.1.0 — cheaper loop, blind acceptance tests
 Driven by the round 2 measurements (the main session was 88% of the tokens, and one bug

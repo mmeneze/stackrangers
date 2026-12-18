@@ -6,7 +6,6 @@ description: >
   runs /ranger:retro, at the end of a /ranger:build with surprises or corrections, after an
   incident, or when the human corrects the agent for the second time for the SAME reason.
 argument-hint: "[optional scope]"
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
 # /ranger:retro — capturing durable lessons

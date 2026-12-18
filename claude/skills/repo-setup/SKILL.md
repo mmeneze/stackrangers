@@ -5,7 +5,6 @@ description: >
   repository to meet it. Use when the user runs /ranger:repo-setup, creates a new repository,
   or asks for a repository audit or standardization.
 argument-hint: <new <name> | audit [repo…]>
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task
 ---
 
 You will run **repo setup**: it applies or audits the repository standard in

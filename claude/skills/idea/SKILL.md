@@ -6,7 +6,6 @@ description: >
   /ranger:idea or brings an idea without a spec, even without an explicit request. It plans
   only; it never implements.
 argument-hint: <idea description>
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Task
 ---
 
 You will turn this idea into an executable plan: **$ARGUMENTS** (if empty, the idea the user

@@ -14,17 +14,17 @@ Work in a loop, without asking me for approval at each step of the inner cycle. 
 the final gate or if you hit a BLOCKER you cannot resolve.
 
 ## Step 0 — Triage and goal
-Print `Tamanho: M — <motivo>` with the actual class and a one-line reason before any work.
+Print `Size: M — <reason>` with the actual class and a one-line reason before any work.
 Use the highest matching risk. Escalate and run missing checks if scope grows.
 
-- **G** — architecture, data model or migration, auth change, payments, new external integration
+- **L** — architecture, data model or migration, auth change, payments, new external integration
   or ambiguity. Clarify ambiguous scope or gate policy before dependent work.
 - **M** — multiple modules or a new endpoint/MCP tool reusing existing auth.
-  Example: `Tamanho: M — best-times adds an MCP tool under the existing read scope.`
-- **P** — one module, no new table, service, integration, exposed surface or auth change.
-  Default unmatched work to G.
+  Example: `Size: M — a new export endpoint reuses the existing read scope.`
+- **S** — one module, no new table, service, integration, exposed surface or auth change.
+  Default unmatched work to L.
 
-| Stage | P | M | G |
+| Stage | S | M | L |
 |---|---|---|---|
 | Explore | direct reads | foreground | foreground |
 | Spec if missing | ≤15 lines | short | full + ADR for architecture |
@@ -39,17 +39,17 @@ Use the highest matching risk. Escalate and run missing checks if scope grows.
 Auth, secrets or payments always require a dedicated security audit. Actual deployment
 always requires full readiness and explicit human approval.
 
-Then print `Modo: leve` or `Modo: completo` with the reason, and follow **Light mode** below
-when it is leve.
+Then print `Mode: light` or `Mode: full` with the reason, and follow **Light mode** below
+when it is light.
 
 ## Light mode
 For small, well-specified work. Same quality bar (tests first, one review, final test gate),
 without the ceremony around it.
 
-- **When.** P runs light by default. `--light` makes M run light too. G, auth, secrets,
+- **When.** S runs light by default. `--light` makes M run light too. L, auth, secrets,
   payments, migrations, deploys, a new external integration or new exposed surface never run
-  light: print `Modo: completo — <reason>` and follow the table. `--full` turns light off. A
-  P that resumes an existing spec or changes an existing capability map runs completo.
+  light: print `Mode: full — <reason>` and follow the table. `--full` turns light off.
+  An S that resumes an existing spec or changes an existing capability map runs full.
 - **No spec file.** Do not write, archive or index a spec; skip behavior maps and the spec
   validator. Print the acceptance criteria as `AC-1: When …, then … — check: <command>` in
   the goal (supplied criteria verbatim). The transcript is the record.
@@ -62,14 +62,14 @@ without the ceremony around it.
   is fixed and the area's tests rerun, with no second review.
 - **Final gate (mandatory).** Run the project's full test command once and lint if the project
   has it, with the output visible, then print the six-line readiness block below. Any failure
-  is NO-GO. Light mode never deploys: deployment always goes through completo.
-- **Escalate** to completo (and say so) the moment scope hits a completo trigger above. Keep
+  is NO-GO. Light mode never deploys: deployment always goes through the full flow.
+- **Escalate** to full (and say so) the moment scope hits a full-mode trigger above. Keep
   the tests already written; then create the spec from the printed ACs.
 - **Commit** once green, or per cohesive group of ACs if the work spans several steps.
 - **Goal**: `AC-1..n pass with visible checks; <test command> exits 0; self-review has no
   BLOCKER; readiness GO; or stop after 15 turns.`
 - **Report**: changes, AC state with evidence, review verdict, readiness, rollback, and
-  **Como o time raciocinou** (main session only, plus skills actually used).
+  **How the team reasoned** (main session only, plus skills actually used).
 
 Before starting the loop, write and **PRINT** the stop condition as a verifiable goal,
 derived from the spec's acceptance criteria (if the spec does not exist yet, derive it from
@@ -93,7 +93,7 @@ check (tests, readiness) and leave its output visible before declaring yourself 
 claim a criterion passed without the evidence of its execution in the transcript.
 
 ## Cost rules
-- No background agents, including Explore. Follow only the selected column. For M/G,
+- No background agents, including Explore. Follow only the selected column. For M/L,
   wait for one read-only Explore summary (paths, conventions, commands, nearest tests)
   before reading only the missing ranges. Never duplicate exploration.
 - Default to Edit. For CRLF reread the exact lines and retry Edit. No Python or shell
@@ -107,7 +107,7 @@ claim a criterion passed without the evidence of its execution in the transcript
 
 ## Loop
 1. **Plan.** Record the base commit before changes. Resume an existing spec from its first unchecked AC and Progress log. Otherwise, for
-**any size**, numbered rules with "Pronto quando" or acceptance criteria are the spec.
+**any size**, numbered rules with "Done when" or acceptance criteria are the spec.
 Save the request verbatim in `specs/<id>.md` (use the project's full file id, e.g.
 `004-app-csv-export`). Add minimal frontmatter (id, repo, theme, title, status, created,
 spec_version: 3), extract a separate checklist with checks, and keep the original text
@@ -116,11 +116,11 @@ Keep extracted ACs outside it as `- [ ] AC-1: When …, then … — check: <com
 No rewritten request, rationale or alternatives. Include required Behavior
 change metadata where applicable. This takes precedence over the full template.
    For new specs without supplied criteria use the table and spec-writing. Read affected
-   maps only when selected. G: run ranger-architect-reviewer before implementation,
+   maps only when selected. L: run ranger-architect-reviewer before implementation,
    using architecture-design for an ADR if needed. Resolve blockers first.
-   M/G: dispatch ranger-acceptance-tester with the spec path and test conventions only.
+   M/L: dispatch ranger-acceptance-tester with the spec path and test conventions only.
    Require failing tests for the right reasons. Return disputed tests to the spec,
-   never delete or weaken them. P: write those tests in the main session.
+   never delete or weaken them. S: write those tests in the main session.
 2. **Implement** — implement in the main session, following the project's conventions.
    **Incremental (one criterion at a time):** work through the spec's acceptance criteria one
    by one. After each AC-n is verified with its declared `check`, **mark it `[x]`** and update
@@ -130,18 +130,18 @@ change metadata where applicable. This takes precedence over the full template.
    the next one resumes from the first unchecked item.
 3. **Verify.** Follow the test budget above with ranger-test-runner as selected.
    Once green, save `git diff <base>..HEAD > <tmp>/review.diff` and record HEAD.
-   P/M: one foreground general-purpose reviewer (review-combined) with
+   S/M: one foreground general-purpose reviewer (review-combined) with
    `reviewers/combined.md` next to this skill and the diff file. No parallel code or
    security reviewer except the mandatory sensitive-change audit above.
-   G: send the file to ranger-code-reviewer and ranger-security-auditor together
+   L: send the file to ranger-code-reviewer and ranger-security-auditor together
    in the foreground, plus ranger-design-reviewer for UI. Audit auth or payment
    changes immediately. For AI behavior run ranger-eval-runner. If a named reviewer
    is unavailable use a general agent with the corresponding review instructions,
    or a separate main-session pass if there are no agents.
 4. **Fix.** Failures, regressions or BLOCKERs stop progression. Fix, retest and
-   inspect only the delta since reviewed HEAD. In P/M verify fixes locally without
-   another review call unless risk escalates. In G recall only affected reviewers.
-5. **Consolidate.** Skip this step and archive validation for P without an existing
+   inspect only the delta since reviewed HEAD. In S/M verify fixes locally without
+   another review call unless risk escalates. In L recall only affected reviewers.
+5. **Consolidate.** Skip this step and archive validation for S without an existing
    capability map. Otherwise apply the spec's Behavior change section to the behavior map,
    in this same branch: the first Added item of a capability creates its file from
    `behavior-template.md`; an Added `B-new` gets the file's next number (write it back in the
@@ -149,9 +149,9 @@ change metadata where applicable. This takes precedence over the full template.
    id to `specs:` and set `updated:`. Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py` instead (in PowerShell without bash: `./.claude/hooks/run-hook.cmd` with the same script). The launcher picks a working Python (python3, python, py -3), so never call `python3` directly: on Windows it is often the Microsoft Store shortcut. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
    Resolve errors and consolidation warnings. For no_behavior_change: true skip map
    edits only. Commit the map in the satellite and the spec in the hub when split.
-6. **Readiness.** For P/M or an explicit no-deploy request (including G), use exactly six lines.
+6. **Readiness.** For S/M or an explicit no-deploy request (including L), use exactly six lines.
 Record actual results, never assume "none". Missing evidence or failures mean NO-GO.
-Full readiness is mandatory before any deploy and for G unless deployment is excluded.
+Full readiness is mandatory before any deploy and for L unless deployment is excluded.
 
 ```
 Tests: <command and counts>
@@ -177,7 +177,7 @@ when deployment is in scope. After explicit chat approval and full GO, run the d
 through gate-guard confirmation, check health and roll back on failure. Never deploy
 on a reservation or without approval. Irreversible deletion stays blocked.
 
-End every build report (including blockers) with **Como o time raciocinou** as the
+End every build report (including blockers) with **How the team reasoned** as the
 heading of the last block. At most 12 lines including the heading, ≤120 characters
 each. One bullet per actual agent and skill, plus the main session. Combine repeated
 calls by role. Use the short verdicts, omit skipped work and add nothing afterwards.

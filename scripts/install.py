@@ -64,7 +64,7 @@ HOOK_FILES = ("gate-guard.py", "gate-policy.json", "py.sh", "run-hook.cmd")
 # sync with claude/skills/.
 METHODOLOGY_SKILLS = ("architecture-design", "design-excellence", "eval-harness", "observability",
                       "release-readiness", "spec-writing")
-# Methodology skills merged into a command in 3.5.0 (product-discovery -> idea, repo-standards
+# Methodology skills merged into a command in 3.6.0 (product-discovery -> idea, repo-standards
 # -> repo-setup/resources/standard.md, retrospective -> retro). An older install left them as
 # folders next to the ranger-* commands; install() and --uninstall remove them, but only when
 # they carry SKILL_MARKER, so a user's own skill with one of these names survives.
