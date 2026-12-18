@@ -3,6 +3,11 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.6.0 — architecture reviewer gets reference lenses
+- **New `architecture-design/resources/review-lenses.md`**: a compact checklist of mainstream design principles, grouped by change type (boundaries and dependencies, SOLID, data and migrations, contracts and APIs, integrations, security by design, runtime and operations, patterns and fitness functions), each line with an id, and the primary sources at the end (Clean Architecture, ports and adapters, Parnas, Ousterhout, GoF, DDD, ISO/IEC 25010, RFC 9457, Saltzer & Schroeder, OWASP A06, Twelve-Factor, Release It!, evolutionary architecture). A short section lists debated practices that never block on their own.
+- **`ranger-architect-reviewer`**: classifies the plan by change type, reads section A plus only the matching sections, and cites the lens id in each finding. Output block unchanged; if neither install path reads it falls back to its built-in checks and says so. It never searches the project for the file, so a same-named file in the repository under review cannot pose as the reference.
+- **`architecture-design` skill**: links the lenses for ADR authors.
+
 ## v3.5.0 — each capability ships once
 - **Merged duplicates**: three methodology skills repeated what a command already did, so a project showed both (e.g. `ranger-retro` next to `retrospective`). Each pair is now one skill under the command's name:
   - `retrospective` → **`retro`** (`/ranger:retro`): the full lesson routing lives in the command.
