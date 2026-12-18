@@ -1,17 +1,8 @@
----
-name: repo-standards
-description: >
-  Defines the ecosystem's canonical repository standard, as verifiable P0/P1/P2 items. Use
-  whenever a new repository is created, when the user asks for repository standardization or
-  an audit, or when an ecosystem repo is touched for the first time in a session, even
-  without an explicit request.
----
-
 # Repository standard
 
-The standard is a list of verifiable items, each with a severity. The `ranger-repo-auditor` subagent
-audits a repo against this list (read-only); the `/ranger:repo-setup` command applies the file
-fixes in the main session.
+The standard is a list of verifiable items, each with a severity. The `ranger-repo-auditor`
+subagent audits a repo against this list (read-only); `/ranger:repo-setup` applies the file
+fixes in the main session. This file is the only copy of the standard: edit it here.
 
 ## P0 — blocks (the repo is not considered standardized)
 1. `CLAUDE.md` at the root, derived from the `setup` skill template (`CLAUDE.template.md`), with the "What this project is"
@@ -42,12 +33,6 @@ fixes in the main session.
 14. A coherent merge convention: **merge commit** in repositories that use `git subtree`
     (squash or rebase break the subtree metadata); squash elsewhere.
 15. The ecosystem's standard labels.
-
-## How to apply (the main session builds)
-For each item in FAIL, generate the minimal change that fixes it. Items that require a GitHub
-API call (permissions, branch protection, repo creation) **are not applied directly**: they fall
-in the `gate-guard`'s `permissions` group (`ask`), with the report up front and explicit
-approval per action. The `ranger-repo-auditor` only verifies; it never writes.
 
 ## Detecting how `.claude/` is installed
 The ecosystem can have more than one convention side by side (e.g. files committed directly,
