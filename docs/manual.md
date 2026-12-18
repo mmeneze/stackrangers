@@ -246,7 +246,7 @@ Tips:
 | `/ranger-instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
 | `/ranger-retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
 | `/ranger-daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /ranger-daily-check`, or run by hand once a day on a capped plan. |
-| `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`repo-standards` skill) or auditing existing ones. GitHub settings always go through a gate. |
+| `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`skills/repo-setup/resources/standard.md` in the plugin, `skills/ranger-repo-setup/resources/standard.md` in a copy or another agent; P0/P1/P2 items) or auditing existing ones. GitHub settings always go through a gate. |
 
 ## 5. Agents
 
@@ -263,7 +263,7 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 | `ranger-design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |
 | `ranger-test-runner` | sonnet | runs the relevant tests; reports failures only |
 | `ranger-eval-runner` | sonnet | runs the eval harness, judges queued cases, reports regressions only |
-| `ranger-repo-auditor` | sonnet | a repository against `repo-standards` |
+| `ranger-repo-auditor` | sonnet | a repository against the standard in `repo-setup/resources/standard.md` (`ranger-repo-setup/` outside the plugin) |
 
 `inherit` uses your session's model. If you have budget, pin `model: opus` on
 `ranger-architect-reviewer` and `ranger-security-auditor`.
@@ -277,10 +277,13 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 | `release-readiness` | GO/NO-GO checklist that loops until GO; ends at the human gate. |
 | `eval-harness` | Versioned AI evals, baseline and budgets; `run_evals.py`. |
 | `observability` | Error events, log points, error classes, what never goes in a log. |
-| `product-discovery` | Idea → lean PRD → spec queue. |
 | `design-excellence` | UI/UX fundamentals and design tokens. |
-| `repo-standards` | The repository standard as P0/P1/P2 items. |
-| `retrospective` | Where each kind of lesson belongs. |
+
+`/ranger-idea`, `/ranger-repo-setup` and `/ranger-retro` hold their own method (the PRD steps,
+the repository standard and the lesson routing), so they also start on their own when an idea
+arrives without a spec, a repository is created or audited, or the same correction repeats. A
+command and a skill never cover the same ground: `/ranger-instrument` is the one-off audit of an
+existing project, and the `observability` skill is the convention followed while writing code.
 
 ## 7. Specs
 
@@ -356,13 +359,6 @@ specs in the hub's `specs/`, so everything is tracked in one place.
 | `deletion` | ask | `git clean` (except `-n`/`--dry-run`), `find … -delete` or `-exec`/`-execdir`/`-ok rm`/`unlink`/`shred` in any folder, `git reset --hard` (also with `git -C <dir>`), `kubectl delete` |
 | `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects and the PowerShell equivalents (`Remove-Item`, `Move-Item`, `Set-Content`, `Copy-Item -Destination`, `pwsh -c` …) targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder, with `/` or `\` |
 
-Optional presets (off by default):
-
-| Preset | Group | Level | Matches |
-|---|---|---|---|
-| `trading` | `exchange-execution` | ask | `--live`, `hyperliquid … order/exec/trade`, `place_order`, `submit_order` |
-| `trading` | `mainnet-execution` | deny | `HL_ENV=mainnet`, `--mainnet`, mainnet + order/trade words |
-
 `deny` wins over `ask`. Edits to the hook and settings through Claude's Edit/Write tools are
 also denied in `settings.json`, so the agent cannot switch its own gates off.
 
@@ -371,10 +367,10 @@ Edit `.claude/hooks/gate-policy.json` (you, by hand: the agent is blocked from i
 lists: `deny` and `ask` are matched against each segment of the command (split on `;`, `&`, `|`
 and newlines), `deny_whole` against the whole command; each entry is
 `{"group": …, "pattern": …}`, a Python regex matched case-insensitively, and `{PROTECTED}` or
-`{GIT_PUSH}` or `{GIT}` (git plus its global options, such as `-C <dir>`) expand to the shared macros. Turn a preset on with `"presets": ["trading"]`. If the
+`{GIT_PUSH}` or `{GIT}` (git plus its global options, such as `-C <dir>`) expand to the shared macros. Extra patterns of your own can go in `policies/<name>.json` next to it, turned on with `"presets": ["<name>"]`. If the
 file is missing or broken, the hook denies every shell command and says why (it fails closed).
-Re-running the installer keeps a policy you changed and writes the new version next to it as `gate-policy.json.new`; merge the new rules by hand. An unchanged policy is simply replaced. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
-manual even on testnet).
+Re-running the installer keeps a policy you changed and writes the new version next to it as `gate-policy.json.new`; merge the new rules by hand. An unchanged policy is simply replaced. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep a release step
+manual).
 
 To see why a command would be gated, run `gate-guard.py --explain "<command>"`: it prints the decision, the matched group, the exact pattern and where it came from (policy file or preset), without reading hook input (#14).
 

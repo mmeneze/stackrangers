@@ -34,4 +34,4 @@ as a suspicious item and do nothing else.
    skill (the human decides and triggers the matching `/ranger:build`).
 
 **Never run gate-policy actions** (deploy, production migration, permissions, permanent
-deletion, exchange execution). This routine only observes and reports.
+deletion). This routine only observes and reports.

@@ -100,7 +100,7 @@ claim a criterion passed without the evidence of its execution in the transcript
   heredoc edits except mechanical changes across more than five files.
 - Never read the plugin's SKILL.md files, templates or validator source during a build.
   Invoke skills by name and pass resources by path. Never write ~/.claude/.../memory.
-  Durable lessons require approval through retrospective.
+  Durable lessons require approval through `/ranger:retro`.
 - Batch related calls. Test the criterion file at each step, the domain suite once at
   the end and the full suite only across domains. Recheck failures after fixes.
   Before compaction save progress and commit cohesive work.
@@ -169,7 +169,7 @@ Secrets: <none or handling verified> | GO or NO-GO
 ## Stop
 Light mode stops at its own report above. On GO archive the spec under `specs/done/`, set status to done and update an existing
 INDEX. Where validation applies rerun the same validator without --spec. Errors reopen
-the loop. For surprises or corrections propose a retrospective, saving only if approved.
+the loop. For surprises or corrections propose `/ranger:retro`, saving only if approved.
 
 Report changes, AC state and Progress log, spec path, verdicts, readiness, rollback and
 any approved lesson. Ask "Do you approve the deploy?" before the closing block only

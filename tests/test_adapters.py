@@ -282,7 +282,6 @@ class Installer(unittest.TestCase):
                          ".github/agents/ranger-code-reviewer.agent.md",
                          ".github/hooks/stackrangers/gate-guard.py",
                          ".github/hooks/stackrangers/gate-policy.json",
-                         ".github/hooks/stackrangers/policies/trading.json",
                          ".github/hooks/stackrangers.json",
                          "AGENTS.md"):
             self.assertIn(expected, out)
@@ -580,6 +579,38 @@ class Installer(unittest.TestCase):
         with open(os.path.join(dest, ".kiro", "skills", "retrospective", "SKILL.md"),
                   encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "name: retrospective\n\nMine.\n")
+
+    def test_install_removes_skills_merged_into_commands(self):
+        # 3.5.0 merged product-discovery, repo-standards and retrospective into commands.
+        # Upgrading drops the copies an older install wrote, but never a user's own skill.
+        skills = self.path(".github", "skills")
+        for name in install.RETIRED_SKILLS:
+            self.write_file(os.path.join(skills, name, "SKILL.md"), "name: %s\n" % name)
+            self.write_file(os.path.join(skills, name, install.SKILL_MARKER),
+                            install._skill_marker_text(name))
+        self.write_file(self.path(".kiro", "skills", "retrospective", "SKILL.md"), "Mine.\n")
+        out = self.run_install("copilot")
+        for name in install.RETIRED_SKILLS:
+            self.assertFalse(os.path.exists(os.path.join(skills, name)), name)
+            self.assertIn(name, out)
+        self.assertTrue(os.path.isfile(os.path.join(skills, "ranger-retro", "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(
+            skills, "ranger-repo-setup", "resources", "standard.md")))
+        self.run_install("kiro")
+        self.assertTrue(os.path.isfile(self.path(".kiro", "skills", "retrospective", "SKILL.md")))
+
+    def test_each_capability_ships_once(self):
+        # No methodology skill may duplicate a command (the 3.5.0 merge), and the repo
+        # auditor must point at the standard's one copy.
+        self.assertFalse(set(install.RETIRED_SKILLS) & set(os.listdir(
+            os.path.join(ROOT, "claude", "skills"))))
+        with open(os.path.join(ROOT, "claude", "agents", "ranger-repo-auditor.md"),
+                  encoding="utf-8") as handle:
+            self.assertIn("skills/repo-setup/resources/standard.md", handle.read())
+        self.run_install("copilot")
+        with open(self.path(".github", "agents", "ranger-repo-auditor.agent.md"),
+                  encoding="utf-8") as handle:
+            self.assertIn("skills/ranger-repo-setup/resources/standard.md", handle.read())
 
     def test_uninstall_is_idempotent_and_needs_no_payload(self):
         self.assertIn("nothing StackRangers found", self.run_uninstall("copilot"))

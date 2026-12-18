@@ -11,6 +11,26 @@
 # It never overwrites a .claude/settings.json you wrote yourself, backs up the previous
 # StackRangers settings before replacing them, and never overwrites CLAUDE.md.
 
+# True when folder $1 is a StackRangers skill named $2: it has the marker an installer writes,
+# or its SKILL.md hashes to one of the sha256 values in $3 (CR stripped, so CRLF copies match).
+stackrangers_skill() {
+  local folder="$1" name="$2" hashes="$3" marker sum
+  marker="$folder/.stackrangers-installed"
+  if [ -f "$marker" ] && grep -Eqx "StackRangers skill '$name' installed by install\.(py|sh)" "$marker"; then
+    return 0
+  fi
+  [ -f "$folder/SKILL.md" ] || return 1
+  if command -v sha256sum >/dev/null 2>&1; then
+    sum="$(tr -d '\r' < "$folder/SKILL.md" | sha256sum | cut -c1-64)"
+  elif command -v shasum >/dev/null 2>&1; then
+    sum="$(tr -d '\r' < "$folder/SKILL.md" | shasum -a 256 | cut -c1-64)"
+  else
+    return 1
+  fi
+  case " $hashes " in *" $sum "*) return 0 ;; esac
+  return 1
+}
+
 # Everything runs inside main(), called on the last line, so a truncated download
 # (curl | bash) cannot run half a script.
 main() {
@@ -107,7 +127,31 @@ main() {
   done
   rm -f .claude/CLAUDE.template.md
 
+  # 3.5.0 merged three methodology skills into commands (product-discovery -> ranger-idea,
+  # repo-standards -> ranger-repo-setup, retrospective -> ranger-retro). Remove an old copy only
+  # when it is provably StackRangers': it carries the install marker, or its SKILL.md is
+  # byte for byte a version StackRangers shipped (sha256 below, line endings ignored). Anything
+  # else is a skill of the user's own with the same name and stays.
+  local retired_hashes="dbfcc8767c62bd99885f137f6b20aad2fa59c46651fbbc241078d2e142faebb1 f5a7ea5f6bb1868247febd8feb1fb1b109e56742f66bd40fe241dec62a75ec10 f7bf1d52ff028516bc302824d645fc6ed8d8a428c37cc98473d58ea9528ee84c 223a3daf0b2a79e21152b158805a65d7d145eb52c38b309b5242062df5dd5a34 8c889721dcfb64c6768ee84c0ecab8a03bcd91a962e3771c467deafddf3ed0e9 a0904534e0f5b209b4af2ef4e39dbb79b0ba7731f1736f09d88978876649cdb9 c598eb36580fdb75d7b86489765a0c241f34ab396d45684ebce32989be2d6b2b 8fd405c76043097412f37ae74b5528b333b41ffe9e11d50c8127abafad1e4154 b8c85ddf04ec062d3c13eb1bb7663ad32fa7c9a051da78271637a78881f0902d bb57c4d0576a620256a3269ffa68bad0d30b45436670e19586e867c527dae89f"
+  for old in product-discovery repo-standards retrospective; do
+    [ -d ".claude/skills/$old" ] || continue
+    if stackrangers_skill ".claude/skills/$old" "$old" "$retired_hashes"; then
+      rm -rf ".claude/skills/$old"
+      echo "StackRangers: removed .claude/skills/$old (merged into a /ranger-* command)."
+    else
+      echo "StackRangers: kept .claude/skills/$old: it is not a copy StackRangers installed. If it is"
+      echo "              an old StackRangers skill you edited, delete it; /ranger-* covers it now."
+    fi
+  done
+
   cp -R "$tmp/payload/." .claude/
+  # Marker that proves to a later install or upgrade that StackRangers wrote the skill folder.
+  local skill
+  for skill in "$tmp/payload/skills"/*/; do
+    skill="$(basename "$skill")"
+    printf "StackRangers skill '%s' installed by install.sh\n" "$skill" \
+      > ".claude/skills/$skill/.stackrangers-installed"
+  done
   chmod +x .claude/hooks/py.sh .claude/hooks/gate-guard.py .claude/hooks/run-hook.cmd 2>/dev/null || true
 
   if [ ! -f CLAUDE.md ]; then

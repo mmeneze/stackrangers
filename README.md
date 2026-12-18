@@ -158,8 +158,10 @@ For Codex, use `$ranger-build add CSV export`.
 ## Skills
 
 `spec-writing`, `architecture-design`, `release-readiness`, `eval-harness`, `observability`,
-`product-discovery`, `design-excellence`, `repo-standards`, `retrospective`. Skills are
-methodology the main session applies; they trigger on their own or as `/<skill-name>`.
+`design-excellence`. Skills are methodology the main session applies; they trigger on their own
+or as `/<skill-name>`. Each capability ships once: the PRD method lives in `/ranger-idea`, the
+repository standard in `/ranger-repo-setup` and the lesson routing in `/ranger-retro`, and those
+three commands also start on their own when the situation calls for them.
 
 ## Gates
 
@@ -181,8 +183,7 @@ methodology the main session applies; they trigger on their own or as `/<skill-n
 >    through. Run untrusted work in an isolated environment.
 
 Patterns live in [`claude/hooks/gate-policy.json`](claude/hooks/gate-policy.json); tune them per
-project. Optional presets add groups: `trading` asks before exchange execution and denies
-mainnet (real-money) orders. Details in the [manual](docs/manual.md#gates).
+project. Details in the [manual](docs/manual.md#gates).
 
 ---
 
@@ -205,7 +206,7 @@ shipped none, at a higher token cost. v1.0.0 includes the changes made to cut th
 claude/              # the payload: the "ranger" plugin, or your project's .claude/ when copied
   .claude-plugin/    # plugin.json
   agents/            # 7 read-only subagents (ranger-*)
-  skills/            # 7 ranger-* commands + 9 methodology skills
+  skills/            # 7 ranger-* commands + 6 methodology skills
                      # (setup/resources/CLAUDE.template.md: the operating contract)
   hooks/             # gate-guard.py + gate-policy.json (patterns) + policies/ (presets)
                      # + py.sh and run-hook.cmd (Python finders, fail closed)
