@@ -179,17 +179,17 @@ nothing. No payload is fetched, so a downloaded `install.py` can uninstall on it
 
 ### How the build chooses its scope
 
-The build prints `Tamanho: M — <motivo>` with the actual class and a one-line reason before any work.
+The build prints `Size: M — <reason>` with the actual class and a one-line reason before any work.
 It uses the highest matching risk. Escalate and run missing checks if scope grows.
 
-- **G** — architecture, data model or migration, auth change, payments, new external integration
+- **L** — architecture, data model or migration, auth change, payments, new external integration
   or ambiguity. Clarify ambiguous scope or gate policy before dependent work.
 - **M** — multiple modules or a new endpoint/MCP tool reusing existing auth.
-  Example: `Tamanho: M — best-times adds an MCP tool under the existing read scope.`
-- **P** — one module, no new table, service, integration, exposed surface or auth change.
-  Default unmatched work to G.
+  Example: `Size: M — a new export endpoint reuses the existing read scope.`
+- **S** — one module, no new table, service, integration, exposed surface or auth change.
+  Default unmatched work to L.
 
-| Stage | P | M | G |
+| Stage | S | M | L |
 |---|---|---|---|
 | Explore | direct reads | foreground | foreground |
 | Spec if missing | ≤15 lines | short | full + ADR for architecture |
@@ -206,7 +206,7 @@ always requires full readiness and explicit human approval.
 
 ### Light mode
 
-After the size line the build prints `Modo: leve` or `Modo: completo`. P tasks run light by
+After the size line the build prints `Mode: light` or `Mode: full`. S tasks run light by
 default; `/ranger-build --light <description>` also runs an M task light, and `--full` forces
 the complete flow. Light mode keeps the quality bar and drops the ceremony:
 
@@ -217,7 +217,7 @@ the complete flow. Light mode keeps the quality bar and drops the ceremony:
 - the final gate is unchanged: the full test suite (and lint, if the project has it) runs with
   visible output, followed by the six-line readiness block. Any failure is NO-GO.
 
-G work, auth, secrets, payments, migrations, deploys, new integrations and new exposed surface
+L work, auth, secrets, payments, migrations, deploys, new integrations and new exposed surface
 never run light. If light work grows into one of those, the build says so, keeps the tests and
 switches to the complete flow. Light mode never deploys.
 
@@ -228,7 +228,7 @@ one boundary case per data rule. At 30 or more, the tester explains why.
 
 Reviews use the accumulated diff. Fix blockers before continuing. The short checkpoint
 covers tests, lint, reviews, rollback, migrations and secrets. The final report ends with
-**Como o time raciocinou**, at most 12 lines about the work actually performed.
+**How the team reasoned**, at most 12 lines about the work actually performed.
 
 Tips:
 - Give the goal, not the steps. Add constraints that matter ("no new dependencies", "keep the
