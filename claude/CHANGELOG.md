@@ -3,7 +3,7 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
-## v3.6.0 — each capability ships once
+## v3.5.0 — each capability ships once
 - **Merged duplicates**: three methodology skills repeated what a command already did, so a project showed both (e.g. `ranger-retro` next to `retrospective`). Each pair is now one skill under the command's name:
   - `retrospective` → **`retro`** (`/ranger:retro`): the full lesson routing lives in the command.
   - `product-discovery` → **`idea`** (`/ranger:idea`): the PRD method lives in the command.

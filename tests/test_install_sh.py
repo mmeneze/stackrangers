@@ -1,5 +1,5 @@
 """scripts/install.sh (copy install into .claude/): upgrading removes the skills merged into
-commands in 3.6.0 only when StackRangers provably wrote them (stdlib unittest)."""
+commands in 3.5.0 only when StackRangers provably wrote them (stdlib unittest)."""
 
 import os
 import shutil

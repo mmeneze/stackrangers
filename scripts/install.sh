@@ -127,7 +127,7 @@ main() {
   done
   rm -f .claude/CLAUDE.template.md
 
-  # 3.6.0 merged three methodology skills into commands (product-discovery -> ranger-idea,
+  # 3.5.0 merged three methodology skills into commands (product-discovery -> ranger-idea,
   # repo-standards -> ranger-repo-setup, retrospective -> ranger-retro). Remove an old copy only
   # when it is provably StackRangers': it carries the install marker, or its SKILL.md is
   # byte for byte a version StackRangers shipped (sha256 below, line endings ignored). Anything
