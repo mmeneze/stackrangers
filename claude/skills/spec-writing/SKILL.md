@@ -9,7 +9,7 @@ description: >
 # Short design doc
 
 Resume an existing spec from its first unchecked AC and Progress log. Otherwise, for
-**any size**, numbered rules with "Pronto quando" or acceptance criteria are the spec.
+**any size**, numbered rules with "Done when" or acceptance criteria are the spec.
 Save the request verbatim in `specs/<id>.md` (use the project's full file id, e.g.
 `004-app-csv-export`). Add minimal frontmatter (id, repo, theme, title, status, created,
 spec_version: 3), extract a separate checklist with checks, and keep the original text
@@ -17,7 +17,7 @@ unchanged inside a backtick fence longer than any in the request (minimum three)
 Keep extracted ACs outside it as `- [ ] AC-1: When …, then … — check: <command>`.
 No rewritten request, rationale or alternatives. Include required Behavior
 change metadata where applicable. This takes precedence over the full template.
-For P/M builds use the selected short format. The full template below applies to G without a supplied spec.
+For S/M builds use the selected short format. The full template below applies to L without a supplied spec.
 
 Before coding something non-trivial, produce a lean document (1 page). **Do not write it from
 memory**: copy the template in [`resources/spec-template.md`](resources/spec-template.md) and

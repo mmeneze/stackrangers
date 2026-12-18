@@ -18,12 +18,12 @@ class BuildContract(unittest.TestCase):
         skills = Path(__file__).resolve().parents[1] / "claude" / "skills"
         build = (skills / "build" / "SKILL.md").read_text(encoding="utf-8")
         triage, loop = build.split("## Loop", 1)
-        self.assertIn("Tamanho: M —", triage)
+        self.assertIn("Size: M —", triage)
         self.assertIn("| Explore | direct reads | foreground | foreground |", triage)
         self.assertIn("| Code review | combined once | combined once | dedicated |", triage)
         self.assertTrue((skills / "build" / "reviewers" / "combined.md").is_file())
         stop = loop.split("## Stop", 1)[1]
-        for marker in ("Como o time raciocinou", "12 lines", "120 characters"):
+        for marker in ("How the team reasoned", "12 lines", "120 characters"):
             self.assertIn(marker, stop)
         for skill in ("build", "spec-writing"):
             text = (skills / skill / "SKILL.md").read_text(encoding="utf-8")
@@ -35,14 +35,14 @@ class BuildContract(unittest.TestCase):
         build = (skills / "build" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("argument-hint: \"[--light|--full]", build)
         light = build.split("## Light mode", 1)[1].split("\n## ", 1)[0]
-        for marker in ("P runs light by default", "`--light`", "`--full`", "never run",
+        for marker in ("S runs light by default", "`--light`", "`--full`", "never run",
                        "No spec file", "No subagents", "One review, in the main session",
                        "Final gate (mandatory)", "never deploys", "Escalate", "15 turns",
-                       "Como o time raciocinou"):
+                       "How the team reasoned"):
             self.assertIn(marker, light)
-        for trigger in ("G,", "auth", "secrets", "payments", "migrations", "deploys"):
+        for trigger in ("L,", "auth", "secrets", "payments", "migrations", "deploys"):
             self.assertIn(trigger, light)
-        self.assertIn("Modo: leve", build.split("## Light mode", 1)[0])
+        self.assertIn("Mode: light", build.split("## Light mode", 1)[0])
         self.assertIn("Light mode stops at its own report", build.split("## Stop", 1)[1])
 
     def test_validator_runs_through_the_python_launcher(self):
@@ -73,10 +73,10 @@ class BuildContract(unittest.TestCase):
                 lines = agent.read_text(encoding="utf-8").strip().splitlines()
                 if lines[-1].strip() == "```":
                     lines.pop()
-                labels = ("VEREDITO:", "RACIOCÍNIO:", "ACHADOS:", "CUSTO:")
+                labels = ("VERDICT:", "REASONING:", "FINDINGS:", "COST:")
                 self.assertEqual([line.split()[0] for line in lines[-6:]
                                   if line.startswith(labels)], list(labels))
-                self.assertTrue(lines[-1].startswith("CUSTO:"))
+                self.assertTrue(lines[-1].startswith("COST:"))
 
     def test_plugin_shell_access(self):
         for tool, root in (("Bash", "/opt/Ranger Plugin"),
@@ -127,3 +127,5 @@ class ArchitectureLenses(unittest.TestCase):
         self.assertIn(".claude/" + self.LENSES, agent)
         self.assertLess(agent.index("${CLAUDE_PLUGIN_ROOT}/" + self.LENSES), agent.index(".claude/" + self.LENSES))
         self.assertIn("cite the lens id", agent)
+        self.assertIn("Never search the project", agent)
+        self.assertNotIn("**/architecture-design", agent)

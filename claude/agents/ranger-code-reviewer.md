@@ -1,7 +1,7 @@
 ---
 name: ranger-code-reviewer
 description: >
-  Read-only correctness and maintainability review. In build use separately for G only.
+  Read-only correctness and maintainability review. In build use separately for L only.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -46,8 +46,8 @@ Return only this block, at most six lines. Give a brief evidence-based rationale
 List up to three prioritized findings (one line each, include file:line and impact),
 or "none". Flag additional blockers by count. Any blocker stops the loop.
 ```
-VEREDITO: OK | CONCERNS | BLOCKER
-RACIOCÍNIO: <one line on what you checked and why>
-ACHADOS: <file:line — finding and action, or none>
-CUSTO: <files read> arquivos, <commands run> comandos
+VERDICT: OK | CONCERNS | BLOCKER
+REASONING: <one line on what you checked and why>
+FINDINGS: <file:line — finding and action, or none>
+COST: <files read> files, <commands run> commands
 ```
