@@ -10,9 +10,9 @@ description: >
 # Release readiness review
 
 ## Build checkpoint
-For P/M or an explicit no-deploy request (including G), use exactly six lines.
+For S/M or an explicit no-deploy request (including L), use exactly six lines.
 Record actual results, never assume "none". Missing evidence or failures mean NO-GO.
-Full readiness is mandatory before any deploy and for G unless deployment is excluded.
+Full readiness is mandatory before any deploy and for L unless deployment is excluded.
 
 ```
 Tests: <command and counts>

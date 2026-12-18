@@ -1,7 +1,7 @@
 ---
 name: ranger-acceptance-tester
 description: >
-  Blind acceptance tester for M/G before implementation. Read the spec and public signatures only. Write test files only.
+  Blind acceptance tester for M/L before implementation. Read the spec and public signatures only. Write test files only.
 tools: Read, Grep, Glob, Write, Bash
 model: sonnet
 ---
@@ -21,7 +21,7 @@ plus one boundary case per data rule. Choose the most revealing cases below and 
 assertions where appropriate. Default to fewer than 30 tests. At 30 or more justify the
 count in one finding. One file per applicable layer (rule, service, contract).
 Reuse existing helpers. Never build a reference implementation or run mutants unless
-the task is G and the spec explicitly requests that operation.
+the task is L and the spec explicitly requests that operation.
 
 ## Case selection
 - **Mixed population**: some items with the optional field, some without; some inside the
@@ -48,8 +48,8 @@ Return only this block, at most six lines. Give a brief evidence-based rationale
 List up to three prioritized findings (one line each, include file:line and impact),
 or "none". Flag additional blockers by count. Any blocker stops the loop.
 ```
-VEREDITO: OK | CONCERNS | BLOCKER
-RACIOCÍNIO: <one line on what you checked and why>
-ACHADOS: <file:line — finding and action, or none>
-CUSTO: <files read> arquivos, <commands run> comandos
+VERDICT: OK | CONCERNS | BLOCKER
+REASONING: <one line on what you checked and why>
+FINDINGS: <file:line — finding and action, or none>
+COST: <files read> files, <commands run> commands
 ```
