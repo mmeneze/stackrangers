@@ -183,8 +183,7 @@ three commands also start on their own when the situation calls for them.
 >    through. Run untrusted work in an isolated environment.
 
 Patterns live in [`claude/hooks/gate-policy.json`](claude/hooks/gate-policy.json); tune them per
-project. Optional presets add groups: `trading` asks before exchange execution and denies
-mainnet (real-money) orders. Details in the [manual](docs/manual.md#gates).
+project. Details in the [manual](docs/manual.md#gates).
 
 ---
 

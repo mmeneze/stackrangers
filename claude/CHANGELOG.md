@@ -12,6 +12,11 @@ the version here and in `VERSION`, and describe the change.
 - **Upgrading**: `scripts/install.py` and `scripts/install.sh` remove the old `product-discovery`, `repo-standards` and `retrospective` folders only when StackRangers provably wrote them: the install marker, or (for older copy installs, which had no marker) a SKILL.md identical to a version StackRangers shipped, compared by sha256. A user's own skill with one of those names is kept, and `install.sh` says so. `install.sh` now writes the marker into every skill it copies. Plugin installs get it on update.
 - **Kept on purpose**: `/ranger:instrument` (one-off audit of an existing project) and the `observability` skill (the convention followed while writing code) stay separate; their descriptions now say which is which. Reviewer agents and the skills they audit against (`design-excellence` and `ranger-design-reviewer`, `architecture-design` and `ranger-architect-reviewer`) are writer/checker pairs, not duplicates.
 - **Docs**: README, manual and website list 6 methodology skills and the merged commands.
+## v3.4.3 — no bundled presets
+- **gate-policy**: the optional preset that shipped in `hooks/policies/` was out of scope for a general dev team and is gone. The preset mechanism stays for policies of your own (`"presets": ["<name>"]` reads `hooks/policies/<name>.json`).
+- **Docs and examples**: the eval-harness examples, the acceptance tester's budget and the release checklist now use neutral examples; a test cap tied to one benchmark task is gone.
+- **Upgrading**: the installer replaces `hooks/policies/` with the bundled one, so a preset you kept there must be copied back by hand; a `gate-policy.json` that still names a missing preset fails closed and says so.
+
 ## v3.4.2 — every shipped text in English
 - **Agent report block**: the four closing labels are now `VERDICT:`, `REASONING:`, `FINDINGS:` and `COST:` (were Portuguese), and `COST:` reads `<n> files, <n> commands`. All eight `ranger-*` agents and `reviewers/combined.md` use them; nothing in the hooks or installer parses them.
 - **`/ranger-build`**: the triage line is `Size: S|M|L — <reason>` (size classes were P/M/G), the mode line is `Mode: light` / `Mode: full`, the closing block is **How the team reasoned**, and supplied rules may use "Done when". Same rules, only the words changed.
@@ -220,8 +225,7 @@ stay on the copy instead, run the installer again: it removes the old `/skr:*` f
   **closed** when the policy is missing, invalid or names an unknown preset, and also when the
   hook itself breaks: every shell command is denied with the reason, instead of running
   unchecked.
-- **Presets**: `exchange-execution` (ask) and `mainnet-execution` (deny) moved to the optional
-  `trading` preset (`hooks/policies/trading.json`), off by default.
+- **Presets**: optional extra policy files in `hooks/policies/<name>.json`, off by default.
 - **Windows and PowerShell**: the hook now also checks Claude Code's PowerShell tool (matcher
   `Bash|PowerShell`). New deny patterns for `Remove-Item -Recurse`, `rd /s`, `del /s` of a drive
   root, `Windows`, `Users`, `Program Files` or the profile, `format D:`, `Format-Volume`,
@@ -238,8 +242,7 @@ stay on the copy instead, run the installer again: it removes the old `/skr:*` f
 - `validate_specs.py` and `run_evals.py` no longer crash on Windows consoles with a legacy code
   page: characters the console cannot show are replaced.
 
-**Upgrading:** run the installer again. If your project used the exchange gates, add
-`"presets": ["trading"]` to `.claude/hooks/gate-policy.json` by hand. If you keep your own
+**Upgrading:** run the installer again. If you keep your own
 `settings.json`, change the gate hook's matcher from `Bash` to `Bash|PowerShell`. If you had
 edited the patterns in `gate-guard.py`, move them into `gate-policy.json`.
 

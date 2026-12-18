@@ -402,7 +402,8 @@ def install(payload, dest, target, log=print, dry_run=False):
     else:
         if os.path.isdir(policies_dst):
             shutil.rmtree(policies_dst)
-        shutil.copytree(policies_src, policies_dst)
+        if os.path.isdir(policies_src):
+            shutil.copytree(policies_src, policies_dst)
         for name in ("py.sh", "run-hook.cmd"):
             path = os.path.join(hooks_dst, name)
             os.chmod(path, os.stat(path).st_mode | 0o111)
