@@ -1,12 +1,12 @@
 [
   {
-    "id": "example-exact-parser",
+    "id": "example-exact-slugify",
     "kind": "regression",
-    "input": "MARKET X\nRICE 5KG 25.90\nTOTAL 25.90",
+    "input": "Hello, World!",
     "check": {
       "type": "exact",
-      "command": "node scripts/parse-receipt-cli.js --field total",
-      "expected": "25.90"
+      "command": "node scripts/slugify-cli.js",
+      "expected": "hello-world"
     },
     "budget": { "max_seconds": 10 }
   },
@@ -23,11 +23,11 @@
   {
     "id": "example-llm-judge-summary",
     "kind": "capability",
-    "input": "invoice with 3 unusual streaming charges and 1 refund",
+    "input": "release notes with 2 breaking changes and 1 security fix",
     "check": {
       "type": "llm_judge",
-      "command": "node scripts/summarize-invoice-cli.js",
-      "criteria": "The summary mentions the 3 unusual charges AND the refund, without making up amounts."
+      "command": "node scripts/summarize-release-notes-cli.js",
+      "criteria": "The summary mentions both breaking changes AND the security fix, without making up details."
     },
     "budget": { "max_seconds": 60, "max_tokens": 4000 }
   }

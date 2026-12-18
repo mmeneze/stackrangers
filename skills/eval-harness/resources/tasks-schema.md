@@ -17,7 +17,7 @@ evals/
 ## Task fields
 | Field | Required | Values |
 |---|---|---|
-| `id` | yes | unique slug (e.g. `invoice-parse-receipt-without-total`) |
+| `id` | yes | unique slug (e.g. `slugify-empty-input`) |
 | `kind` | yes | `regression` (must pass ~100%; a drop **blocks the merge**) or `capability` (measures progress; does not block) |
 | `input` | yes | the case input (string; goes to the `check.command`'s stdin) |
 | `check.type` | yes | `exact` \| `contains` \| `regex` \| `command` \| `llm_judge` |
@@ -40,16 +40,16 @@ evals/
 - **A human** for the ambiguous: if two experts would disagree on the verdict, the task does
   not belong in the harness; refine it or leave it out.
 
-## Example 1 — `exact` (deterministic parser)
+## Example 1 — `exact` (deterministic function)
 ```json
 {
-  "id": "receipt-simple-total",
+  "id": "slugify-strips-punctuation",
   "kind": "regression",
-  "input": "MARKET X\nRICE 5KG 25.90\nTOTAL 25.90",
+  "input": "Hello, World!",
   "check": {
     "type": "exact",
-    "command": "node scripts/parse-receipt-cli.js --field total",
-    "expected": "25.90"
+    "command": "node scripts/slugify-cli.js",
+    "expected": "hello-world"
   },
   "budget": { "max_seconds": 10 }
 }
@@ -72,13 +72,13 @@ evals/
 ## Example 3 — `llm_judge` (subjective; the agent judges, not the runner)
 ```json
 {
-  "id": "invoice-summary-covers-key-items",
+  "id": "release-summary-covers-key-items",
   "kind": "capability",
-  "input": "invoice with 3 unusual streaming charges and 1 refund",
+  "input": "release notes with 2 breaking changes and 1 security fix",
   "check": {
     "type": "llm_judge",
-    "command": "node scripts/summarize-invoice-cli.js",
-    "criteria": "The summary mentions the 3 unusual charges AND the refund, without making up amounts. Passes only if all four items appear."
+    "command": "node scripts/summarize-release-notes-cli.js",
+    "criteria": "The summary mentions both breaking changes AND the security fix, without making up details. Passes only if all three items appear."
   },
   "budget": { "max_seconds": 60, "max_tokens": 4000 }
 }
@@ -87,7 +87,7 @@ evals/
 ## Baseline (`evals/baseline.json`)
 ```json
 {
-  "receipt-simple-total": { "pass": true, "seconds": 0.4 },
+  "slugify-strips-punctuation": { "pass": true, "seconds": 0.4 },
   "webhook-rejects-unsigned-payload": { "pass": true, "seconds": 1.1 }
 }
 ```

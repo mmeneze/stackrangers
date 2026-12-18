@@ -54,8 +54,8 @@ reporting NO-GO and stopping.
 - [ ] **Secrets and config** — the required environment variables are documented and present
       at the destination; nothing sensitive in the diff.
 - [ ] **Blast radius assessed** — what breaks in the worst case and who is affected is clear.
-- [ ] **Dead-man's switch** (when applicable, e.g. exchange execution) — confirmed active and at
-      the right level (exchange, not process).
+- [ ] **Kill switch** (when applicable, e.g. a job that acts on an external system) — confirmed
+      active and enforced outside the process it stops.
 
 ## Reuse the evidence (token savings)
 If an item was already verified **on the current HEAD** within this loop (e.g. `ranger-test-runner`
