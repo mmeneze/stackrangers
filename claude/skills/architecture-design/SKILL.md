@@ -24,4 +24,7 @@ Record the decision in a short format:
 - **Blast radius** — how far the damage reaches in the worst case.
 - **Reversibility** — can it be undone? If not, it becomes a human gate.
 
+Design principles by change type (boundaries, SOLID, data, contracts, integrations, security,
+runtime, patterns), with sources: [`resources/review-lenses.md`](resources/review-lenses.md).
+
 The `ranger-architect-reviewer` subagent validates this design before implementation.
