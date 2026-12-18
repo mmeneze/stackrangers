@@ -282,7 +282,6 @@ class Installer(unittest.TestCase):
                          ".github/agents/ranger-code-reviewer.agent.md",
                          ".github/hooks/stackrangers/gate-guard.py",
                          ".github/hooks/stackrangers/gate-policy.json",
-                         ".github/hooks/stackrangers/policies/trading.json",
                          ".github/hooks/stackrangers.json",
                          "AGENTS.md"):
             self.assertIn(expected, out)

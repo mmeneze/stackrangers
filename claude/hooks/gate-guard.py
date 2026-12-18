@@ -17,9 +17,8 @@ When a shell command matches a pattern of the policy, the hook picks one of two 
              project deletion, and changes to the guardrails themselves.
 
 The patterns live in gate-policy.json, next to this file, so they can be tuned per
-project without touching code. Optional presets live in policies/<name>.json and are
-turned on with "presets": ["<name>"] in gate-policy.json (e.g. "trading" for exchange
-execution: testnet asks, mainnet is denied).
+project without touching code. Optional presets of your own can live in
+policies/<name>.json and are turned on with "presets": ["<name>"] in gate-policy.json.
 
 Idea: "approval is always human; execution can be the agent's". Routine work runs
 without prompts through the settings.json allowlist; sensitive work becomes a

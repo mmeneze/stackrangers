@@ -356,13 +356,6 @@ specs in the hub's `specs/`, so everything is tracked in one place.
 | `deletion` | ask | `git clean` (except `-n`/`--dry-run`), `find … -delete` or `-exec`/`-execdir`/`-ok rm`/`unlink`/`shred` in any folder, `git reset --hard` (also with `git -C <dir>`), `kubectl delete` |
 | `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects and the PowerShell equivalents (`Remove-Item`, `Move-Item`, `Set-Content`, `Copy-Item -Destination`, `pwsh -c` …) targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder, with `/` or `\` |
 
-Optional presets (off by default):
-
-| Preset | Group | Level | Matches |
-|---|---|---|---|
-| `trading` | `exchange-execution` | ask | `--live`, `hyperliquid … order/exec/trade`, `place_order`, `submit_order` |
-| `trading` | `mainnet-execution` | deny | `HL_ENV=mainnet`, `--mainnet`, mainnet + order/trade words |
-
 `deny` wins over `ask`. Edits to the hook and settings through Claude's Edit/Write tools are
 also denied in `settings.json`, so the agent cannot switch its own gates off.
 
@@ -371,10 +364,10 @@ Edit `.claude/hooks/gate-policy.json` (you, by hand: the agent is blocked from i
 lists: `deny` and `ask` are matched against each segment of the command (split on `;`, `&`, `|`
 and newlines), `deny_whole` against the whole command; each entry is
 `{"group": …, "pattern": …}`, a Python regex matched case-insensitively, and `{PROTECTED}` or
-`{GIT_PUSH}` or `{GIT}` (git plus its global options, such as `-C <dir>`) expand to the shared macros. Turn a preset on with `"presets": ["trading"]`. If the
+`{GIT_PUSH}` or `{GIT}` (git plus its global options, such as `-C <dir>`) expand to the shared macros. Extra patterns of your own can go in `policies/<name>.json` next to it, turned on with `"presets": ["<name>"]`. If the
 file is missing or broken, the hook denies every shell command and says why (it fails closed).
-Re-running the installer keeps a policy you changed and writes the new version next to it as `gate-policy.json.new`; merge the new rules by hand. An unchanged policy is simply replaced. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep order execution
-manual even on testnet).
+Re-running the installer keeps a policy you changed and writes the new version next to it as `gate-policy.json.new`; merge the new rules by hand. An unchanged policy is simply replaced. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep a release step
+manual).
 
 To see why a command would be gated, run `gate-guard.py --explain "<command>"`: it prints the decision, the matched group, the exact pattern and where it came from (policy file or preset), without reading hook input (#14).
 
