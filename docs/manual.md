@@ -247,11 +247,34 @@ Tips:
 | Command | Use it for |
 |---|---|
 | `/ranger-build [--light\|--full] <description>` | Building a feature or fix end to end (above). |
+| `/ranger-check [PR number \| base..head]` | Reviewing a finished change before merge, whoever wrote it (below). Changes nothing. |
 | `/ranger-idea <description>` | An idea with no spec yet: lean PRD (`specs/PRD-<slug>.md`), validation questions for you, architecture review, and an ordered queue of specs. Then run `/ranger-build` on the first spec. |
 | `/ranger-instrument [area]` | Auditing error handling and logging; writes `docs/observability-audit.md` with findings and a log-point plan. Changes nothing. |
 | `/ranger-retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
 | `/ranger-daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /ranger-daily-check`, or run by hand once a day on a capped plan. |
 | `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`skills/repo-setup/resources/standard.md` in the plugin, `skills/ranger-repo-setup/resources/standard.md` in a copy or another agent; P0/P1/P2 items) or auditing existing ones. GitHub settings always go through a gate. |
+
+### Checking a change you did not build
+
+`/ranger-check` works in any git repository, with no spec, `CLAUDE.md` or setup.
+
+| You type | It checks |
+|---|---|
+| `/ranger-check` | this branch since the default branch, plus uncommitted and untracked files |
+| `/ranger-check 42` | GitHub pull request 42, fetched and never checked out |
+| `/ranger-check main..topic` | what `topic` adds to `main` |
+
+1. A script (`skills/check/scripts/scan_diff.py`, standard library only) collects the diff and scans
+   it for hidden characters, credentials, code that runs at install or in CI, agent configuration,
+   dependencies, obfuscated code and skipped tests. It never prints a credential.
+2. `ranger-code-reviewer` reads the diff. `ranger-security-auditor` joins when the scan finds
+   something or the change is sensitive, and `ranger-design-reviewer` joins for UI.
+3. Your own local change gets a test run. For someone else's change it reads the CI result, because
+   running their tests would run their code.
+4. It ends in **GO** or **NO-GO**, with what it did not check.
+
+The scan matches patterns: it finds common tricks, not every malicious change. It never comments on
+the pull request, approves or merges. Fetching by number needs the GitHub remote to be `origin`.
 
 ## 5. Agents
 

@@ -20,6 +20,9 @@ shell command and MCP call in the projects that install it.
 - **`scripts/install.sh`** and **`scripts/install.py`** write into your project. They install one
   pinned release and stop, before writing anything, when its tag no longer points at the pinned
   commit. The script itself comes from `main`: read it before you run it.
+- **`claude/skills/check/`** reads changes written by strangers. The skill and
+  `scripts/scan_diff.py` must treat them as data: never check them out, run their code or print a
+  credential they contain, and report nothing as safe when the change could not be collected.
 
 The gate hook is a conservative backstop, not a sandbox: it sees shell commands, MCP calls, edits of
 the guardrails and reads of `.env`, and matches patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the

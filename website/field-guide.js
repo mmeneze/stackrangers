@@ -64,6 +64,7 @@ export const commands = [
   ['setup', 'Prepare StackRangers for the current project.', 'Prepara o StackRangers no projeto atual.'],
   ['idea', 'Turn an idea into a concise PRD, an architecture review and specs ready to build.', 'Transforma uma ideia em PRD e especificações prontas para implementar.'],
   ['build', 'Implement a feature and verify its acceptance criteria.', 'Implementa uma funcionalidade e verifica os critérios de aceite.'],
+  ['check', 'Review a finished change or pull request before merge, whoever wrote it.', 'Revisa uma alteração ou um pull request antes do merge, seja quem for o autor.'],
   ['instrument', 'Audit error handling and logging.', 'Audita o tratamento de erros e os registros.'],
   ['repo-setup', 'Audit or standardize a repository against verifiable P0/P1/P2 items.', 'Audita ou padroniza um repositório.'],
   ['daily-check', 'Diagnose repository health and triage work.', 'Faz a triagem e diagnostica a saúde do repositório.'],
