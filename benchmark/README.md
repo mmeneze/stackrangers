@@ -97,9 +97,18 @@ codebases and their hidden tests private.
 | 2026-12-10-r1 | private-001 | v1.3.0 (as MnzTeam) | Superpowers 7.0.2 | 1–1: StackRangers 0 escaped bugs vs 3; Superpowers 31% cheaper |
 | 2026-12-14-r2 | private-001 | v3.0.0 (ranger plugin) | Superpowers 7.0.2 (round 1 result, not re-run) | 1–1: StackRangers 1 escaped bug vs 3; Superpowers 25% cheaper |
 | 2026-12-14-r3 | private-002 | v3.1.0 | Superpowers 7.0.2 | 0–2: no escaped bugs on either side; Superpowers 74% cheaper, 65% faster and no intervention vs 1 |
+| 2026-12-22-r4 | private-002 | v3.8.1 (default) | Superpowers 7.1.0 | 0–1: no escaped bugs on either side; Superpowers 40% cheaper |
+| 2026-12-22-r5 | private-002 | v3.8.1 (`--light`) | Superpowers 7.1.0 (same run as round 4) | 0–1: no escaped bugs, same cost; StackRangers needed 1 intervention |
+| 2026-12-22-r6 | private-001 | v3.8.1 (default) | Superpowers 7.1.0 | 0–2: StackRangers 2 escaped bugs vs 1; Superpowers 51% cheaper |
 
 Round 2 replays the same task against the recorded round 1 result. Its hidden tests found one medium bug in StackRangers 3.0.0 that its own reviewers missed (the hour map drops unscored posts once one post has a score).
 
 Round 3 used a new task that neither side had seen. It was small and well specified, and
-StackRangers lost it: the same quality at 3.8 times the cost. The light mode added in v3.3.0 answers
-that result and still has to be measured on this task.
+StackRangers lost it: the same quality at 3.8 times the cost. Light mode (v3.3.0) was built in response.
+
+Rounds 4 to 6 ran on the same day with Superpowers 7.1.0. Default mode was named as the deciding run
+before anything started, so light mode is its own round. StackRangers got cheaper on both tasks
+(US$12.40 to 7.88, and 17.64 to 11.00) but missed both cost targets, and on private-001 it let two bugs
+through. Superpowers' own cost on private-002 went from US$3.27 to 4.73 between versions, so small
+differences between rounds mean little. One bug in round 6 is debatable: StackRangers left unscored
+posts out of the hour map on purpose; without it the bugs tie at 1 and Superpowers still wins on cost.

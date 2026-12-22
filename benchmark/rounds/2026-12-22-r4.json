@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-22-r4",
+  "date": "2026-12-22",
+  "task": "private-002",
+  "notes": "Headless, same commit, model, neutral instructions and request for every run, one run at a time. The clones held no earlier solution. Which run decides was written down before the first one started. Replay of the round 3 task, Superpowers first this time. StackRangers 3.8.1 in its default mode chose size M and the full flow. Quality tied (14 of 14 hidden tests each) and it needed no intervention, but it cost 1.67 times as much and took 1.6 times as long. Against round 3, StackRangers went from US$12.40 to 7.88 and from 28.5 to 21.6 minutes, while Superpowers went from US$3.27 to 4.73 on the same task, so part of any difference between rounds is noise. The target set after round 3 was at most 1.5 times the cost of Superpowers: missed. n = 1.",
+  "sides": [
+    {
+      "name": "stackrangers",
+      "version": "v3.8.1 (default)",
+      "model": "Sonnet 5.5",
+      "order": 2,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "tokens": 156018,
+        "interventions": 0,
+        "cost_usd": 7.88
+      },
+      "extra": {
+        "active_minutes": 21.6,
+        "tests_added": 23,
+        "hidden_tests": "14/14"
+      }
+    },
+    {
+      "name": "superpowers",
+      "version": "7.1.0",
+      "model": "Sonnet 5.5",
+      "order": 1,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "tokens": 91970,
+        "interventions": 0,
+        "cost_usd": 4.73
+      },
+      "extra": {
+        "active_minutes": 13.6,
+        "tests_added": 32,
+        "hidden_tests": "14/14"
+      }
+    }
+  ]
+}
