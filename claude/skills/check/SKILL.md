@@ -56,6 +56,11 @@ Then open the code behind every BLOCKER yourself. Cite the line in the file, not
 and a way it fails. A scan BLOCKER stays unless you can show it is harmless, such as a fake key in
 a test fixture. Say so when you drop one.
 
+These are always a BLOCKER, whatever severity a reviewer gave: injection of any kind from a value
+the code does not control, a missing auth or tenant check, an exposed secret, code that runs on
+import, install or test and touches anything outside the project, and wrong or lost data in a
+normal case. Rate the rest by what happens if it ships.
+
 ## 3. Tests
 - The user's own local change: run the project's test command and show the result.
 - Someone else's change: report CI for that exact head commit

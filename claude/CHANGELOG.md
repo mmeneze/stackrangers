@@ -9,7 +9,7 @@ the version here and in `VERSION`, and describe the change.
 - **Download and run**: also catches `| /bin/bash`, `| sudo -E bash`, `bash <(curl …)`, `bash -c "$(curl …)"`, `| tee f | bash` and `iex (irm …)`, in any letter case. `| python3 -m json.tool` and similar filters are not flagged.
 - **Renamed files** are scanned whole, and paths containing ` b/` are read correctly.
 - **Your own secrets**: an untracked `.env` or key file is reported without copying its content to the temporary diff.
-- **Skill**: says that exit code 1 means findings, not failure, and that a small change still gets a reviewer.
+- **Skill**: says that exit code 1 means findings, not failure, that a small change still gets a reviewer, and which defects are always a BLOCKER.
 
 ## v3.8.0 — check any change before merge
 - **New `/ranger:check`** (`/ranger-check` in the other agents): reviews a finished change, whoever or whatever wrote it, and ends in GO or NO-GO. It takes a pull request number, a `base..head` range, or nothing for the current branch. No spec or setup needed.

@@ -86,9 +86,10 @@ LINES = [
      # download | [tee file |] [sudo -E -u root] [/usr/bin/env] [/bin/]bash
      r"(?i:" + FETCH + r"[^\n|]{0,300}\|\s{0,9}(?:tee\b[^\n|]{0,200}\|\s{0,9})?"
      r"(?:sudo\s{1,9}(?:-\S{1,20}\s{1,9}(?:[\w-]{1,30}\s{1,9})??){0,4})?(?:(?:/usr/bin/)?env\s{1,9})?(?:/[\w./-]{0,40}/)?"
-     # A shell runs what it reads. The others do so only without a program of their own (-c, -m, -pe).
+     # A shell runs what it reads. The others do so only without a program of their own (-c, -m, -pe, a file).
      r"(?:(?:(?:ba|z|da|k|fi|pw)?sh|powershell|iex|Invoke-Expression)\b"
-     r"|(?:python[\d.]{0,5}|node|deno|perl|ruby|php)\s{0,9}(?:-\s{0,9})?(?:$|[;&|\"'`)])))"
+     r"|(?:python[\d.]{0,5}|node|deno|perl|ruby|php)\b"
+     r"(?!\s{1,9}(?:-\w{1,9}\s{1,9}){0,3}(?:-\w{0,9}[cmenpr]\b|--(?:eval|print)\b|[\w./~$\"']))))"
      # bash <(download), bash -c "$(download)", eval "$(download)", iex(download)
      r"|(?i:(?:\b(?:(?:ba|z|da|k)?sh|source|eval|python[\d.]{0,5}|iex|Invoke-Expression)|(?:^|\s)\.)\s{0,9}(?:-\w{1,9}\s{1,9})?"
      r"(?:<\s{0,9})?[\"']?(?:<\(|\$?\(|`)\s{0,9}" + FETCH + ")",
