@@ -273,7 +273,9 @@ Tips:
    running their tests would run their code.
 4. It ends in **GO** or **NO-GO**, with what it did not check.
 
-The scan matches patterns: it finds common tricks, not every malicious change. It never comments on
+The scan matches patterns, line by line: it finds common tricks, not every malicious change. In a
+copy install the script is part of the project, so to judge a stranger's work pass its number or
+range from your own branch instead of checking the branch out. It never comments on
 the pull request, approves or merges. Fetching by number needs the GitHub remote to be `origin`.
 
 ## 5. Agents
