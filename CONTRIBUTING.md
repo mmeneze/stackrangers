@@ -15,7 +15,7 @@ Thanks for helping. A few rules keep the team coherent.
 ## Workflow
 1. Fork and branch from `main`.
 2. Edit under `claude/` (the payload), `docs/` or `scripts/`.
-3. Bump the version in `claude/VERSION`, `claude/.claude-plugin/plugin.json` and
+3. Bump the version in `README.md`, `claude/VERSION`, `claude/.claude-plugin/plugin.json` and
    `.claude-plugin/marketplace.json` (a test checks they match) and add an entry to
    `claude/CHANGELOG.md`.
 4. Check locally:
