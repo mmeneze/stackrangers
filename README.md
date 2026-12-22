@@ -5,8 +5,8 @@
 **Spec tools tell your agent what to build. StackRangers checks what it built.**
 
 An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro. You describe
-what to build; the agent plans, implements and tests it in a loop; read-only reviewers check every
-change; and anything irreversible stops at a gate that a deterministic hook enforces, on macOS,
+what to build; the agent plans, implements and tests it in a loop; every change is reviewed,
+by separate read-only reviewers when it is large or risky; and anything irreversible stops at a gate that a deterministic hook enforces, on macOS,
 Linux and Windows.
 
 ```
