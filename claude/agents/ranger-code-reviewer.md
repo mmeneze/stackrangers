@@ -31,7 +31,8 @@ severity. **You do not edit files**: you only read, analyze and report.
   `filter`, `if (any item has X) use only X`). If one item can change the treatment of all the
   others, or items without an optional field vanish, it is a BLOCKER unless a test feeds it a
   **mixed population** (some with the field, some without). A passing suite of all-with or
-  all-without data proves nothing here.
+  all-without data proves nothing here. Items that were shown before and now disappear are a
+  BLOCKER even when the author did it on purpose, unless the request asks for it.
 - **Coverage**: does the change come with tests that match the risk it introduces?
 - **Scope**: does the diff do only what it should, with no unrelated changes hidden in it?
 

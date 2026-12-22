@@ -23,7 +23,7 @@ Linux and Windows.
   or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
 </p>
 
-> Built by MnzAI Labs. v3.8.1. Apache-2.0.
+> Built by MnzAI Labs. v3.9.0. Apache-2.0.
 
 ---
 
@@ -50,16 +50,18 @@ reviews missed.
   be resumed.
 - **Round 6**: StackRangers lost on bugs and on cost. One of its two bugs was already there in round 2.
 
-On these two tasks Superpowers 7.1.0 did better than the full workflow. Six rounds on two tasks are a
+On these two tasks Superpowers 7.1.0 did better than the full workflow. Since v3.9.0, medium tasks that
+add no new access rules run in light mode by default; that change has not been measured yet. Six rounds on two tasks are a
 signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
 
 ---
 
 ## Why StackRangers
 
-- **One command builds the whole feature.** `/ranger-build` writes a short spec with checkable
-  acceptance criteria, implements it, runs the tests and the reviewers, fixes what they find and
-  stops only when a verifiable condition is met, or at a gate.
+- **One command builds the whole feature.** `/ranger-build` sets checkable acceptance criteria,
+  implements them, runs the tests, reviews the change, fixes what it finds and stops only when a
+  verifiable condition is met, or at a gate. Large or risky work gets a written spec and separate
+  reviewers; small and medium work runs in a light mode, reviewed once in the main session.
 - **Reviewers that only review.** Seven read-only reviewers (architecture, security, code,
   design, tests, AI evals, repo standards) run in isolated contexts and return short verdicts.
   They never edit code, so the main session stays the single builder.

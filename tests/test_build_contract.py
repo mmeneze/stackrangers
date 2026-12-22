@@ -35,7 +35,7 @@ class BuildContract(unittest.TestCase):
         build = (skills / "build" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("argument-hint: \"[--light|--full]", build)
         light = build.split("## Light mode", 1)[1].split("\n## ", 1)[0]
-        for marker in ("S runs light by default", "`--light`", "`--full`", "never run",
+        for marker in ("S and M run light by default", "reuses an existing auth check or scope", "`--light`", "`--full`", "never run",
                        "No spec file", "No subagents", "One review, in the main session",
                        "Final gate (mandatory)", "never deploys", "Escalate", "15 turns",
                        "How the team reasoned"):
@@ -98,6 +98,30 @@ class BuildContract(unittest.TestCase):
                 with self.subTest(tool=tool, command=command):
                     self.assertEqual(decision(command, tool=tool,
                                               env={"CLAUDE_PLUGIN_ROOT": root}), expected)
+
+    def test_inline_code_stops_at_the_end_of_its_command(self):
+        root = "/opt/Ranger Plugin"
+        launch = f'V="{root}/skills/spec-writing/scripts/validate_specs.py"; H="{root}/hooks/py.sh"; bash "$H" "$V" --root .'
+        edit = """node -e "
+const fs=require('fs');const p='specs/004.md';let s=fs.readFileSync(p,'utf8');
+s=s.replace('a: B-new','a B-new:');fs.writeFileSync(p,s);
+" """
+        cases = [
+            ("allow", f'cd "/work/app" && {edit}&& {launch} 2>&1 | grep -E "004|SUMMARY"; sed -n 1,9p specs/004.md'),
+            ("allow", "python -c 'open(\"a;b\",\"w\")'; cat \".claude/settings.json\""),
+            # The same command, its arguments and glued quotes still count.
+            ("deny", f'{edit}&& node -e "require(\'fs\').writeFileSync(\'{root}/hooks/x\',\'\')"'),
+            ("deny", f'python -c "import sys; open(sys.argv[1],\'w\')" "{root}/hooks/x"'),
+            ("deny", 'python -c "a=1; b=2 | 3; open(\'.claude/hooks/x\',\'w\')"'),
+            ("deny", 'python -c "x=\\"a\\"; open(\'.claude/hooks/x\',\'w\')"'),
+            ("deny", 'python -c "open(\'""".claude/hooks/x""\',\'w\')"'),
+            ("deny", "python -c 'x=1; open(\"'\".claude/hooks/x\"'\",\"w\")'"),
+            # With a substitution, quotes nest: the whole text counts, as before.
+            ("deny", 'python -c "$(echo "x=1; open(\'.claude/hooks/x\',\'w\')")"'),
+        ]
+        for expected, command in cases:
+            with self.subTest(command=command):
+                self.assertEqual(decision(command, env={"CLAUDE_PLUGIN_ROOT": root}), expected)
 
     def test_native_edits_remain_blocked(self):
         root = "/opt/Ranger Plugin"

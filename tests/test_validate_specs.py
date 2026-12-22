@@ -62,6 +62,7 @@ class ValidateSpecs(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertRule(out, "WARN", "S8")
         self.assertIn("not consolidated yet", out)
+        self.assertRegex(out, r"`### B-\d+: <short name>`")
 
     def test_capability_of_other_repo_not_verified(self):
         code, out = run("other_repo")

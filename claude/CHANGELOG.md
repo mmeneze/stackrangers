@@ -3,6 +3,14 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.9.0 — light mode for medium tasks, and the defects of rounds 4 to 6
+- **`/ranger:build` runs M tasks light by default**, including a new endpoint or MCP tool that reuses an existing auth check or scope unchanged. L work, auth changes, secrets, payments, migrations, deploys, new integrations and surface that is public or needs new access rules still run full. `--full` forces the complete flow. In round 5 light mode matched Superpowers in quality and cost, where the full flow cost 1.7 times as much. This default itself has not been measured yet.
+- **Checks run in the foreground**: the build never ends a turn to wait for a background command. In a headless run that stopped the work halfway (the one intervention of round 5).
+- **Spec validator, S8**: when a behavior is missing from the map, the message shows the expected heading, `### B-1: <short name>`. The build may read `behavior-template.md` when it creates a map.
+- **gate-guard, false positive**: inline `python -c` / `node -e` code was denied when a guardrail path appeared only in a *later* command of the same line. The rule now stops at the end of that command. Arguments, glued quotes and code with `$( )`, `$''` or backticks are checked as before.
+- **Reviewers**: items that were shown before and now disappear are a BLOCKER even when it was on purpose, unless the request asks for it. Filters for personal data in free text are tried with an @handle, an e-mail and a profile link with and without `https://`.
+- **Upgrading a copy install**: if you edited your `gate-policy.json`, take the first `deny_whole` entry from `gate-policy.json.new`. Plugin installs get it on update.
+
 ## v3.8.1 — the check scanner closes the gaps its first live run found
 - **Hidden instructions**: invisible tag characters after a black flag emoji were not reported. Only the flags of England, Scotland and Wales pass now. Runs of variation selectors are a BLOCKER, and more invisible characters are flagged.
 - **Long lines**: a credential or install script after the 20,000th character of a line was missed. Whole lines are scanned now, in every file type.

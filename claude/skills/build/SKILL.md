@@ -43,13 +43,15 @@ Then print `Mode: light` or `Mode: full` with the reason, and follow **Light mod
 when it is light.
 
 ## Light mode
-For small, well-specified work. Same quality bar (tests first, one review, final test gate),
-without the ceremony around it.
+For small and medium work with clear requirements. Same quality bar (tests first, one
+review, final test gate), without the ceremony around it.
 
-- **When.** S runs light by default. `--light` makes M run light too. L, auth, secrets,
-  payments, migrations, deploys, a new external integration or new exposed surface never run
-  light: print `Mode: full — <reason>` and follow the table. `--full` turns light off.
-  An S that resumes an existing spec or changes an existing capability map runs full.
+- **When.** S and M run light by default. A new endpoint or MCP tool is still light when it
+  reuses an existing auth check or scope unchanged. L, auth changes, secrets, payments,
+  migrations, deploys, a new external integration or a surface that is public or needs new
+  access rules never run light, not even with `--light`: print `Mode: full — <reason>` and
+  follow the table. `--full` turns light off. `--light` changes nothing here: it only states the
+  default. Work that resumes an existing spec or changes an existing capability map runs full.
 - **No spec file.** Do not write, archive or index a spec; skip behavior maps and the spec
   validator. Print the acceptance criteria as `AC-1: When …, then … — check: <command>` in
   the goal (supplied criteria verbatim). The transcript is the record.
@@ -61,8 +63,8 @@ without the ceremony around it.
   against `reviewers/combined.md` (next to this skill). Print its four-line block. A BLOCKER
   is fixed and the area's tests rerun, with no second review.
 - **Final gate (mandatory).** Run the project's full test command once and lint if the project
-  has it, with the output visible, then print the six-line readiness block below. Any failure
-  is NO-GO. Light mode never deploys: deployment always goes through the full flow.
+  has it, in the foreground with the output visible (see **Cost rules**), then print the
+  six-line readiness block below. Any failure is NO-GO. Light mode never deploys: deployment always goes through the full flow.
 - **Escalate** to full (and say so) the moment scope hits a full-mode trigger above. Keep
   the tests already written; then create the spec from the printed ACs.
 - **Commit** once green, or per cohesive group of ACs if the work spans several steps.
@@ -98,9 +100,14 @@ claim a criterion passed without the evidence of its execution in the transcript
   before reading only the missing ranges. Never duplicate exploration.
 - Default to Edit. For CRLF reread the exact lines and retry Edit. No Python or shell
   heredoc edits except mechanical changes across more than five files.
-- Never read the plugin's SKILL.md files, templates or validator source during a build.
+- Never read the plugin's SKILL.md files, templates or validator source during a build
+  (exception: `behavior-template.md`, when step 5 creates a map).
   Invoke skills by name and pass resources by path. Never write ~/.claude/.../memory.
   Durable lessons require approval through `/ranger:retro`.
+- Run tests, lint and other checks in the foreground, with the longest timeout the tool
+  allows for slow suites. Never end a turn to wait for a background command: a headless run
+  stops there, unfinished. If a check outlasts the timeout, run it in the background and poll
+  its output in the same turn until it exits.
 - Batch related calls. Test the criterion file at each step, the domain suite once at
   the end and the full suite only across domains. Recheck failures after fixes.
   Before compaction save progress and commit cohesive work.
@@ -145,7 +152,8 @@ change metadata where applicable. This takes precedence over the full template.
    capability map. Otherwise apply the spec's Behavior change section to the behavior map,
    in this same branch: the first Added item of a capability creates its file from
    `behavior-template.md`; an Added `B-new` gets the file's next number (write it back in the
-   spec); Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
+   spec); each behavior is a heading, `### B-1: <short name>`, with its MUST / MUST NOT / MAY
+   rule below; Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
    id to `specs:` and set `updated:`. Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py` instead (in PowerShell without bash: `./.claude/hooks/run-hook.cmd` with the same script). The launcher picks a working Python (python3, python, py -3), so never call `python3` directly: on Windows it is often the Microsoft Store shortcut. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
    Resolve errors and consolidation warnings. For no_behavior_change: true skip map
    edits only. Commit the map in the satellite and the spec in the hub when split.

@@ -18,6 +18,9 @@ report risks. **You never edit files**: you only read, analyze and return a verd
 - **Untrusted input**: injection (SQL/command/template), XSS, unsafe deserialization, path
   traversal; missing validation/sanitization.
 - **Dependencies**: packages with known CVEs, abandoned versions, incompatible licenses.
+- **Personal data in free text**: when titles, captions, names or messages are returned or
+  shown, try an @handle, an e-mail and a profile link with and without `https://` against the
+  filter. A filter that only knows one form leaks the others.
 - **Transport and data**: sensitive data without encryption; missing TLS; permissive CORS.
 - **AI-specific** (if any): prompt injection, exfiltration through tools, missing input/output
   guardrails, training/RAG data with PII.
