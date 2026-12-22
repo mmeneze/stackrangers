@@ -29,23 +29,29 @@ Linux and Windows.
 
 ## Benchmark: where it wins and where it loses
 
-Same request, same commit, same model, against Superpowers 7.0.2 (December 2026). An escaped bug is
-a blocker or medium bug that the workflow's own tests and reviews missed.
+Same request, same commit, same model, against Superpowers 7.0.2 (rounds 1 to 3) and 7.1.0 (rounds 4
+to 6), December 2026. An escaped bug is a blocker or medium bug that the workflow's own tests and
+reviews missed.
 
 | Round | Task | StackRangers | Escaped bugs | Cost (API-equivalent) |
 |---|---|---|---|---|
 | 1 | A | v1.3.0 | **0** vs 3 | US$19.26 vs **13.16** |
 | 2 | A, replayed | v3.0.0 | **1** vs 3 (round 1 result) | US$17.64 vs **13.16** |
 | 3 | B, new and small | v3.1.0 | 0 vs 0 | US$12.40 vs **3.27** |
+| 4 | B, replayed | v3.8.1 | 0 vs 0 | US$7.88 vs **4.73** |
+| 5 | B, replayed | v3.8.1 with `--light` | 0 vs 0 | US$4.75 vs 4.73 (round 4 result) |
+| 6 | A, replayed | v3.8.1 | 2 vs **1** | US$11.00 vs **5.42** |
 
 - **Round 1**: one of the three bugs was a blocker that broke the feature's central rule while every
-  test passed.
-- **Round 3**: StackRangers lost. Quality tied, at 3.8 times the cost and 2.9 times the time (28.5 vs
-  9.9 minutes), and it needed one human intervention against none.
+  test passed. No later round has repeated that advantage as clearly.
+- **Rounds 3 and 4**: same quality at a higher cost. StackRangers went from 3.8 to 1.7 times the cost
+  of Superpowers, and from one human intervention to none.
+- **Round 5**: light mode matched Superpowers in quality and cost, but stopped once halfway and had to
+  be resumed.
+- **Round 6**: StackRangers lost on bugs and on cost. One of its two bugs was already there in round 2.
 
-On a small, well-specified task the full workflow is not worth its cost. Light mode (v3.3.0, the
-default for small tasks) was built in response, and **we have not measured it yet**. Three rounds are
-a signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
+On these two tasks Superpowers 7.1.0 did better than the full workflow. Six rounds on two tasks are a
+signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
 
 ---
 

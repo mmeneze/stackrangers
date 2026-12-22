@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-22-r5",
+  "date": "2026-12-22",
+  "task": "private-002",
+  "notes": "Headless, same commit, model, neutral instructions and request for every run, one run at a time. The clones held no earlier solution. Which run decides was written down before the first one started. Light mode (--light) on the same task, compared with the Superpowers run of round 4 (one run, used in both rounds). It is reported apart and does not replace round 4. Same quality and the same cost, with one intervention: the agent started the full test run in the background and ended its turn to wait for it, which ends a headless run, so the operator had to resume it. Its cost includes that second turn. n = 1.",
+  "sides": [
+    {
+      "name": "stackrangers",
+      "version": "v3.8.1 (--light)",
+      "model": "Sonnet 5.5",
+      "order": 3,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "tokens": 65112,
+        "interventions": 1,
+        "cost_usd": 4.75
+      },
+      "extra": {
+        "active_minutes": 12.3,
+        "tests_added": 21,
+        "hidden_tests": "14/14"
+      }
+    },
+    {
+      "name": "superpowers",
+      "version": "7.1.0 (same run as round 4)",
+      "model": "Sonnet 5.5",
+      "order": 1,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "tokens": 91970,
+        "interventions": 0,
+        "cost_usd": 4.73
+      },
+      "extra": {
+        "active_minutes": 13.6,
+        "tests_added": 32,
+        "hidden_tests": "14/14"
+      }
+    }
+  ]
+}

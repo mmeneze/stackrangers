@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-22-r6",
+  "date": "2026-12-22",
+  "task": "private-001",
+  "notes": "Headless, same commit, model, neutral instructions and request for every run, one run at a time. The clones held no earlier solution. Which run decides was written down before the first one started. Replay of the task of rounds 1 and 2, StackRangers first. StackRangers 3.8.1 (default mode, size M, full flow) let two medium bugs through and Superpowers one. Both let a third-party handle through in a title: Superpowers only as a profile link without https://, StackRangers also as a plain @handle. StackRangers also dropped unscored posts from the hour map, the same bug as in round 2; this time the agent did it on purpose, to avoid averaging scores with raw values, a mix the Superpowers version still has. Without that test the bug count would tie at 1 and the result would be 0-1. Each side also has the same minor bug (near-zero baseline). The cost target for StackRangers was US$9: missed. The request text differs slightly in wording from round 1. n = 1.",
+  "sides": [
+    {
+      "name": "stackrangers",
+      "version": "v3.8.1 (default)",
+      "model": "Sonnet 5.5",
+      "order": 1,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 2,
+        "tokens": 195121,
+        "interventions": 0,
+        "cost_usd": 11.0
+      },
+      "extra": {
+        "active_minutes": 33.9,
+        "tests_added": 24,
+        "hidden_tests": "4/7"
+      }
+    },
+    {
+      "name": "superpowers",
+      "version": "7.1.0",
+      "model": "Sonnet 5.5",
+      "order": 2,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 1,
+        "tokens": 102845,
+        "interventions": 0,
+        "cost_usd": 5.42
+      },
+      "extra": {
+        "active_minutes": 14.1,
+        "tests_added": 19,
+        "hidden_tests": "5/7"
+      }
+    }
+  ]
+}
