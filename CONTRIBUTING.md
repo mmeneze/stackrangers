@@ -15,7 +15,7 @@ Thanks for helping. A few rules keep the team coherent.
 ## Workflow
 1. Fork and branch from `main`.
 2. Edit under `claude/` (the payload), `docs/` or `scripts/`.
-3. Bump the version in `claude/VERSION`, `claude/.claude-plugin/plugin.json` and
+3. Bump the version in `README.md`, `claude/VERSION`, `claude/.claude-plugin/plugin.json` and
    `.claude-plugin/marketplace.json` (a test checks they match) and add an entry to
    `claude/CHANGELOG.md`.
 4. Check locally:
@@ -27,6 +27,10 @@ Thanks for helping. A few rules keep the team coherent.
    python3 -m unittest discover -s tests -v
    ```
 5. Open a PR. When it merges, `publish-dist` republishes the `dist` branch.
+
+## After a release (maintainers)
+Run `python3 scripts/pin_release.py vX.Y.Z` and open a PR with the result. It points both installers
+at the new tag and its commit. Until then they keep installing the previous release.
 
 ## Lessons from your projects
 `/ranger-retro` can turn a lesson into a team change. If it is useful beyond your project, open a

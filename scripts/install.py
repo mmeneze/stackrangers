@@ -53,6 +53,9 @@ import sys
 import tempfile
 
 REPO_URL = "https://github.com/mmeneze/stackrangers.git"
+# The pinned release. Update with scripts/pin_release.py, never by hand.
+PINNED_REF = "v3.6.0"
+PINNED_COMMIT = "44d9c9f3f4b61e84e542f8629dd662b9c9ac3eb2"
 TARGETS = ("copilot", "kiro", "codex", "cursor")
 # Hook configs shared with other tools: StackRangers' entries are merged into them.
 SHARED_CONFIGS = ("codex", "cursor")
@@ -621,10 +624,21 @@ def local_payload(script):
     return candidate if os.path.isfile(os.path.join(candidate, "VERSION")) else ""
 
 
-def fetch_payload(ref, tmp):
+class CommitMismatch(Exception):
+    """The ref does not point at the expected commit."""
+
+
+def fetch_payload(ref, tmp, commit=None, repo=None):
+    """Clone ref and return its payload folder. With commit, refuse any other commit: a tag can be
+    moved, a commit cannot."""
     clone = os.path.join(tmp, "stackrangers")
-    subprocess.run(["git", "clone", "--quiet", "--depth", "1", "--branch", ref, REPO_URL, clone],
-                   check=True)
+    subprocess.run(["git", "-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1",
+                    "--branch", ref, "--", repo or REPO_URL, clone], check=True)
+    got = subprocess.run(["git", "-C", clone, "rev-parse", "HEAD"], check=True,
+                         stdout=subprocess.PIPE).stdout.decode().strip()
+    if commit and got != commit:
+        raise CommitMismatch(f"{ref} points at {got}, but the expected commit is {commit}")
+    print(f"Source: {ref}, commit {got}{' (verified)' if commit else ''}")
     # The dist branch is the payload itself; a main checkout has it under claude/.
     return os.path.join(clone, "claude") if os.path.isdir(os.path.join(clone, "claude")) else clone
 
@@ -663,13 +677,18 @@ def main(argv=None):
                         help="remove StackRangers' files for --target (AGENTS.md is kept)")
     parser.add_argument("--dest", default=".", help="project root (default: current folder)")
     parser.add_argument("--source", help="payload folder (the claude/ folder of a checkout)")
-    parser.add_argument("--ref", help="branch or tag to clone (default: dist)")
+    parser.add_argument("--ref", help="branch or tag to clone (default: "
+                                      f"{PINNED_REF}, checked against its commit)")
+    parser.add_argument("--commit", help="full commit sha the ref must point at")
     parser.add_argument("--dry-run", action="store_true",
                         help="print every file that would be created, replaced or merged "
                              "(including the merged hook config) and write nothing")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
+
+    if args.source and (args.ref or args.commit):
+        parser.error("--source installs a local folder: it cannot be combined with --ref or --commit")
 
     dest = os.path.abspath(args.dest)
     if os.path.abspath(os.path.expanduser("~")) == dest:
@@ -684,14 +703,20 @@ def main(argv=None):
         print(f"StackRangers: uninstalling ({args.target}) from {dest}")
         return uninstall(dest, args.target)
 
-    here = "" if args.ref else local_payload(globals().get("__file__") or "")
+    here = "" if args.ref or args.commit else local_payload(globals().get("__file__") or "")
     with tempfile.TemporaryDirectory() as tmp:
         if args.source:
             payload = os.path.abspath(args.source)
         elif here:
             payload = os.path.abspath(here)
         else:
-            payload = fetch_payload(args.ref or "dist", tmp)
+            commit = args.commit or (None if args.ref else PINNED_COMMIT)
+            try:
+                payload = fetch_payload(args.ref or PINNED_REF, tmp, commit)
+            except CommitMismatch as error:
+                print(f"StackRangers: STOPPED, nothing was installed. {error}.\n"
+                      "Report it: https://github.com/mmeneze/stackrangers/security", file=sys.stderr)
+                return 1
         if not os.path.isfile(os.path.join(payload, "hooks", "gate-guard.py")):
             print(f"StackRangers: {payload} is not a StackRangers payload.", file=sys.stderr)
             return 2

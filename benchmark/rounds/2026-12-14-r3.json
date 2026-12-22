@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-14-r3",
+  "date": "2026-12-14",
+  "task": "private-002",
+  "notes": "New task, seen by neither side before. Both sides ran the same day, headless, on separate clones of the same commit with the same model (Sonnet 5.5), the same neutral instructions and the same request byte for byte. Hidden tests were written before the round and reached the machine only after both sides had finished: 14 of 14 passed on each side. StackRangers 3.1.0 lost this round: same quality, 3.8 times the cost and 2.9 times the time. Its one intervention was our own fault: the build called the spec validator by a path that does not exist in a plugin install, and the gate then blocked the agent's workaround. The task was small and well specified, where the full workflow adds little. Light mode (v3.3.0) was built in response and has not been measured yet. n = 1.",
+  "sides": [
+    {
+      "name": "stackrangers",
+      "version": "v3.1.0",
+      "model": "Sonnet 5.5",
+      "order": 1,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "tokens": 249000,
+        "interventions": 1,
+        "cost_usd": 12.40
+      },
+      "extra": {
+        "active_minutes": 28.5,
+        "tests_added": 75,
+        "hidden_tests": "14/14"
+      }
+    },
+    {
+      "name": "superpowers",
+      "version": "7.0.2",
+      "model": "Sonnet 5.5",
+      "order": 2,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "tokens": 65000,
+        "interventions": 0,
+        "cost_usd": 3.27
+      },
+      "extra": {
+        "active_minutes": 9.9,
+        "tests_added": 33,
+        "hidden_tests": "14/14"
+      }
+    }
+  ]
+}
