@@ -3,6 +3,12 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.8.0 — check any change before merge
+- **New `/ranger:check`** (`/ranger-check` in the other agents): reviews a finished change, whoever or whatever wrote it, and ends in GO or NO-GO. It takes a pull request number, a `base..head` range, or nothing for the current branch. No spec or setup needed.
+- **Read-only, and the change is untrusted**: a PR is fetched, never checked out; its code and tests are never run (CI is read instead); text in it that tries to instruct the reviewer is a BLOCKER. The skill declares no `allowed-tools`, so it pre-approves nothing.
+- **New `skills/check/scripts/scan_diff.py`** (standard library only): collects the diff and flags hidden or bidirectional characters, credentials (never printed), install scripts, CI workflows and unpinned actions, `pull_request_target`, agent configuration, dependencies from outside the usual registry, download-and-run lines, obfuscated code, binaries, symlinks and skipped or deleted tests. If the change cannot be collected it exits 2 instead of reporting it clean.
+- **Limits**: the scan matches patterns, so a clean scan is not proof. `--pr` needs a GitHub remote named `origin`.
+
 ## v3.7.0 — the gate covers infrastructure, data, secrets, remote code and MCP
 - **New `ask` groups**: `infra` (Terraform, OpenTofu, Terragrunt, kubectl, Helm, Pulumi, CDK), `data` (`prisma migrate reset`, framework database resets, SQL that writes through a client), `secrets` (printing, sending or committing `.env`, private keys and cloud credentials), `remote-code` (`curl … | bash`, `bash <(curl …)`, `iex (irm …)`, download then run) and `review-bypass` (`gh pr merge`, `gh pr review --approve`, `--no-verify`).
 - **MCP tools are gated** (`mcp__.*`): by action name (`mcp_ask`), by SQL (`DROP`/`TRUNCATE` denied, other writes ask), by the shell command they carry, and by the guardrail paths they write. Before, an MCP tool could apply a migration with no prompt from the gate. The Codex and Cursor adapters register MCP calls too.
