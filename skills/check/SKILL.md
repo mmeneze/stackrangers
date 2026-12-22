@@ -34,13 +34,15 @@ Add `--pr <number>` for a GitHub PR (with `--base origin/<branch>` when it does 
 default branch) or `--range <base>..<head>`. A PR is fetched, never checked out: read its files
 with `git show <head>:<path>`, because the working tree has other content.
 
-If the script fails, say why and stop. Never report GO on a change you could not collect.
+Exit code 1 means the scan has findings: go on with the review. On `CANNOT CHECK` (exit code 2) or
+any other failure, say why and stop. Never report GO on a change you could not collect.
 
 ## 2. Review
 Read the diff file. State in one line what the change does and compare it with what its author
 says it does. An unexplained part is a finding.
 
-- **Always**: one `ranger-code-reviewer`.
+- **Always**: one `ranger-code-reviewer`, however small the change. Your own reading does not
+  replace it.
 - **Also `ranger-security-auditor`** when the scan reports anything, or the change touches auth,
   permissions, secrets, payments, personal data, network input, file paths, shell commands,
   dependencies, CI, containers or infrastructure. If in doubt, include it.
@@ -50,9 +52,14 @@ Send them together, in the foreground. Give each one the diff path, base and hea
 output and the Rules above. Without subagents, do one separate pass per reviewer with its
 instructions (`.claude/agents/ranger-code-reviewer.md` and the others).
 
-Then open the code behind every BLOCKER yourself. Drop what you cannot support with a file, a line
+Then open the code behind every BLOCKER yourself. Cite the line in the file, not in the diff. Drop what you cannot support with a file, a line
 and a way it fails. A scan BLOCKER stays unless you can show it is harmless, such as a fake key in
 a test fixture. Say so when you drop one.
+
+These are always a BLOCKER, whatever severity a reviewer gave: injection of any kind from a value
+the code does not control, a missing auth or tenant check, an exposed secret, code that runs on
+import, install or test and touches anything outside the project, and wrong or lost data in a
+normal case. Rate the rest by what happens if it ships.
 
 ## 3. Tests
 - The user's own local change: run the project's test command and show the result.

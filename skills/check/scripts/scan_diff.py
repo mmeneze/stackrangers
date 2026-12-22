@@ -17,22 +17,30 @@ import sys
 import tempfile
 
 MAX_UNTRACKED = 300
-MAX_SCAN = 20000   # characters of one line the patterns read; a longer line is itself a finding
+WINDOW = 20000     # the patterns read a long line in windows, so a slow match cannot stall the scan
+OVERLAP = 600      # longer than any match, so nothing hides across two windows
 MAX_SHOWN = 60
 
-DIFF = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"]
+# --no-renames: a renamed file is shown whole, so its old lines are scanned too.
+DIFF = ["diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"]
 
 # Bidirectional controls reorder what a reviewer sees; tag characters carry invisible text.
 BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
-TAGS = re.compile("(?<![\U0001f3f4\U000e0020-\U000e007f])[\U000e0000-\U000e007f]")
-ZERO_WIDTH = re.compile("[\u200b\u2060-\u2064\ufeff]")
+# The only legitimate tags are the flags of England, Scotland and Wales, removed before the search.
+FLAGS = re.compile("\U0001f3f4(?:" + "|".join(
+    "".join(chr(0xE0000 + ord(c)) for c in name) for name in ("gbeng", "gbsct", "gbwls")) + ")\U000e007f")
+TAGS = re.compile("[\U000e0000-\U000e007f]")
+# One variation selector styles a character; two in a row can only carry hidden data.
+# So can one after a letter or a space, which it never styles.
+SELECTORS = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]{2}|[A-Za-z ][\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+ZERO_WIDTH = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200e\u200f\u2060-\u2064\u2800\u3164\ufeff\U000e0100-\U000e01ef]")
 
 SECRETS = re.compile(
     r"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}"
     r"|\bgithub_pat_[A-Za-z0-9_]{40}|\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32}|\bsk_live_[A-Za-z0-9]{20}"
     r"|\bxox[abprs]-[A-Za-z0-9-]{20}|\bAIza[A-Za-z0-9_-]{35}|\bnpm_[A-Za-z0-9]{36}")
 SECRET_FILE = re.compile(
-    r"(?:^|/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)"
+    r"(?:^|/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)|\.netrc|\.pgpass"
     r"|[^/]*\.(?:pem|p12|pfx|key|keystore|jks))$", re.I)
 
 # (kind, file pattern, message): files whose mere change deserves a look.
@@ -59,6 +67,8 @@ GENERATED = re.compile(r"\.(?:min\.(?:js|css)|map|svg|csv|json|lock|snap|ipynb|m
 PROSE = re.compile(r"\.(?:md|mdx|rst|adoc|txt)$", re.I)
 WORKFLOW = re.compile(r"(?:^|/)\.github/(?:workflows|actions)/", re.I)
 
+FETCH = r"\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b"
+
 # (kind, level, only in files matching or None, line pattern, message)
 LINES = [
     ("auto-run", "LOOK", r"(?:^|/)package\.json$", r'"(?:pre|post)?install"\s*:|"prepare"\s*:',
@@ -73,8 +83,16 @@ LINES = [
      r"\bgit\+(?:https?|ssh)://|\bhttp://|\"resolved\"\s*:\s*\"(?!https://registry\.(?:npmjs\.org|yarnpkg\.com)/)|--(?:extra-)?index-url",
      "a package that does not come from the usual registry"),
     ("remote-code", "BLOCKER", None,
-     r"\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|]{0,300}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b"
-     r"|\b(?:curl|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n|]{0,300}\|\s*(?:iex|Invoke-Expression|python3?|node)\b",
+     # download | [tee file |] [sudo -E -u root] [/usr/bin/env] [/bin/]bash
+     r"(?i:" + FETCH + r"[^\n|]{0,300}\|\s{0,9}(?:tee\b[^\n|]{0,200}\|\s{0,9})?"
+     r"(?:sudo\s{1,9}(?:-\S{1,20}\s{1,9}(?:[\w-]{1,30}\s{1,9})??){0,4})?(?:(?:/usr/bin/)?env\s{1,9})?(?:/[\w./-]{0,40}/)?"
+     # A shell runs what it reads. The others do so only without a program of their own (-c, -m, -pe, a file).
+     r"(?:(?:(?:ba|z|da|k|fi|pw)?sh|powershell|iex|Invoke-Expression)\b"
+     r"|(?:python[\d.]{0,5}|node|deno|perl|ruby|php)\b"
+     r"(?!\s{1,9}(?:-\w{1,9}\s{1,9}){0,3}(?:-\w{0,9}[cmenpr]\b|--(?:eval|print)\b|[\w./~$\"']))))"
+     # bash <(download), bash -c "$(download)", eval "$(download)", iex(download)
+     r"|(?i:(?:\b(?:(?:ba|z|da|k)?sh|source|eval|python[\d.]{0,5}|iex|Invoke-Expression)|(?:^|\s)\.)\s{0,9}(?:-\w{1,9}\s{1,9})?"
+     r"(?:<\s{0,9})?[\"']?(?:<\(|\$?\(|`)\s{0,9}" + FETCH + ")",
      "downloads and runs code in one step"),
     ("obfuscated", "BLOCKER", None,
      r"\b(?:eval|exec|Function)\s*\(\s*(?:atob|unescape|Buffer\.from|base64\.|__import__|codecs\.|bytes\.fromhex|zlib\.|marshal\.|String\.fromCharCode)",
@@ -148,10 +166,15 @@ def collect(args):
     untracked = [p for p in git("ls-files", "--others", "--exclude-standard", "-z").split("\0") if p]
     if len(untracked) > MAX_UNTRACKED:
         raise CannotCollect(f"{len(untracked)} untracked files; ignore or commit them first")
+    if any(re.search(r"[\x00-\x1f\x7f]", path) for path in untracked):
+        raise CannotCollect("an untracked file has control characters in its name; rename it first")
     nested = [path for path in untracked if path.endswith("/")]
     if nested:
         raise CannotCollect(f"{nested[0]} is another git repository inside this one; ignore it first")
     for path in untracked:   # exit code 1 only means "the files differ"
+        if SECRET_FILE.search(path):   # report it, but do not copy the user's own secrets anywhere
+            text += f"diff --git a/{path} b/{path}\nnew file mode 100644\n"
+            continue
         text += git(*DIFF, "--no-index", "--", "/dev/null", path, ok=(0, 1))
     return "this branch and its uncommitted changes", base, head + " + working tree", text
 
@@ -162,6 +185,18 @@ def clean(path):
     if path.startswith('"') and path.endswith('"'):
         path = path[1:-1]
     return path[2:] if path[:2] in ("a/", "b/") else path
+
+
+def header_path(line):
+    """The path in a `diff --git a/X b/X` line. Both halves are the same path, so the middle
+    splits them even when the path itself contains " b/"."""
+    rest = line[len("diff --git "):].rstrip("\r")
+    return clean(rest[len(rest) // 2 + 1:])
+
+
+def windows(line):
+    """The whole line, in pieces of bounded size."""
+    return [line[start:start + WINDOW] for start in range(0, max(len(line) - OVERLAP, 1), WINDOW - OVERLAP)]
 
 
 def parse(text):
@@ -180,7 +215,7 @@ def parse(text):
                 number, old, new = number + 1, old - 1, new - 1
             continue
         if line.startswith("diff --git "):
-            current = {"path": clean(re.sub(r'^.* (?="?b/)', "", line)), "new": False, "deleted": False,
+            current = {"path": header_path(line), "new": False, "deleted": False,
                        "binary": False, "symlink": False, "added": [], "removed": 0}
             files.append(current)
         elif current is None:
@@ -192,8 +227,6 @@ def parse(text):
             old, number, new = int(hunk.group(1) or 1), int(hunk.group(2)), int(hunk.group(3) or 1)
         elif line.startswith("+++ ") and line[4:].rstrip() != "/dev/null":
             current["path"] = clean(line[4:])
-        elif line.startswith("rename to "):
-            current["path"] = clean(line[10:])
         elif line.startswith("new file mode"):
             current["new"], current["symlink"] = True, line.rstrip().endswith("120000")
         elif line.startswith("deleted file mode"):
@@ -228,17 +261,17 @@ def scan(files):
         if item["symlink"]:
             report("LOOK", "symlink", "a new symbolic link; check where it points")
         for number, full in item["added"]:
-            line = full[:MAX_SCAN]
-            if BIDI.search(full) or TAGS.search(full):
+            pieces = windows(full)
+            if BIDI.search(full) or TAGS.search(FLAGS.sub("", full)) or SELECTORS.search(full):
                 report("BLOCKER", "hidden-text", "invisible characters that change or hide what the line says", number)
             elif ZERO_WIDTH.search(full[1:]):
-                report("LOOK", "hidden-text", "zero-width characters", number)
-            if SECRETS.search(line):
+                report("LOOK", "hidden-text", "invisible characters", number)
+            if any(SECRETS.search(piece) for piece in pieces):
                 report("BLOCKER", "secret", "looks like a real credential (value not shown)", number)
             if len(full) > 1000 and not GENERATED.search(path) and not LOCK_FILE.search(path):
                 report("LOOK", "obfuscated", f"a line of {len(full)} characters", number)
             for kind, level, where, pattern, message in LINES:
-                if (where is None or where.search(path)) and pattern.search(line):
+                if (where is None or where.search(path)) and any(pattern.search(piece) for piece in pieces):
                     # Prose does not run: an install line in a README deserves a look, not a stop.
                     report("LOOK" if PROSE.search(path) else level, kind, message, number)
     return sorted(found, key=lambda f: f[0] != "BLOCKER")
