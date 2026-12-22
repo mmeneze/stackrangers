@@ -24,8 +24,10 @@ To install it in Claude Code from its own marketplace:
 ## What it runs on your machine
 
 - **A PreToolUse hook** (`hooks/gate-guard.py`, started by `hooks/py.sh` with your local
-  Python 3.8+) checks each shell command and each edit of the guardrails. Deploys, pushes to
-  main, production migrations and permission changes ask you first. Catastrophic commands, such
+  Python 3.8+) checks each shell command, each MCP tool call, each edit of the guardrails and
+  each read of a `.env` file. Deploys, infrastructure and database changes, permission changes,
+  secrets files, downloaded scripts, and merging or skipping checks ask you first. Reading `.env`
+  is denied. Catastrophic commands, such
   as deleting a root or home folder, disk wipes or `DROP`/`TRUNCATE`, are always denied. Without
   Python, the gate fails closed and blocks shell commands.
 - **A Stop hook** runs `skills/spec-writing/scripts/validate_specs.py` on the project's `specs/`

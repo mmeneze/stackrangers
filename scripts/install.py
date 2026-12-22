@@ -30,7 +30,7 @@ codex (OpenAI Codex CLI and IDE extension):
 cursor:
   .agents/skills/<skill>/            skills (/ranger-build)
   .cursor/hooks/stackrangers/        gate hook and policy
-  .cursor/hooks.json                 beforeShellExecution + preToolUse, merged into an existing file
+  .cursor/hooks.json                 beforeShellExecution + beforeMCPExecution + preToolUse, merged into an existing file
 All: AGENTS.md from the template when the project has none (an existing one is never changed).
 
 The payload is the `claude/` folder of a StackRangers checkout. Without --source, the folder
@@ -194,7 +194,7 @@ def hook_config(target):
         win = hooks.replace("/", "\\")
         top = '"$(git rev-parse --show-toplevel)"'
         return {"hooks": {"PreToolUse": [{
-            "matcher": "Bash|apply_patch",
+            "matcher": "^(?:Bash|apply_patch|mcp__.*)$",
             "hooks": [{
                 "type": "command",
                 "command": f"PY_SH_ON_MISSING=2 bash {top}/{hooks}/py.sh {top}/{hooks}/gate-guard.py --agent codex",
@@ -214,6 +214,7 @@ def hook_config(target):
         entry = {"command": command, "timeout": 30}
         return {"version": 1, "hooks": {
             "beforeShellExecution": [dict(entry)],
+            "beforeMCPExecution": [dict(entry)],
             "preToolUse": [dict(entry, matcher="Write|Edit|Delete|MultiEdit|StrReplace|ApplyPatch|apply_patch")],
         }}
     return {
