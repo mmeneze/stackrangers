@@ -34,7 +34,8 @@ Add `--pr <number>` for a GitHub PR (with `--base origin/<branch>` when it does 
 default branch) or `--range <base>..<head>`. A PR is fetched, never checked out: read its files
 with `git show <head>:<path>`, because the working tree has other content.
 
-If the script fails, say why and stop. Never report GO on a change you could not collect.
+Exit code 1 means the scan has findings: go on with the review. On `CANNOT CHECK` (exit code 2) or
+any other failure, say why and stop. Never report GO on a change you could not collect.
 
 ## 2. Review
 Read the diff file. State in one line what the change does and compare it with what its author

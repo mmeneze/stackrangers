@@ -3,6 +3,14 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.8.1 — the check scanner closes the gaps its first live run found
+- **Hidden instructions**: invisible tag characters after a black flag emoji were not reported. Only the flags of England, Scotland and Wales pass now. Runs of variation selectors are a BLOCKER, and more invisible characters are flagged.
+- **Long lines**: a credential or install script after the 20,000th character of a line was missed. Whole lines are scanned now, in every file type.
+- **Download and run**: also catches `| /bin/bash`, `| sudo -E bash`, `bash <(curl …)`, `bash -c "$(curl …)"` and `iex (irm …)`.
+- **Renamed files** are scanned whole, and paths containing ` b/` are read correctly.
+- **Your own secrets**: an untracked `.env` or key file is reported without copying its content to the temporary diff.
+- **Skill**: says that exit code 1 means findings, not failure.
+
 ## v3.8.0 — check any change before merge
 - **New `/ranger:check`** (`/ranger-check` in the other agents): reviews a finished change, whoever or whatever wrote it, and ends in GO or NO-GO. It takes a pull request number, a `base..head` range, or nothing for the current branch. No spec or setup needed.
 - **Read-only, and the change is untrusted**: a PR is fetched, never checked out; its code and tests are never run (CI is read instead); text in it that tries to instruct the reviewer is a BLOCKER. The skill declares no `allowed-tools`, so it pre-approves nothing.
