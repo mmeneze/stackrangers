@@ -49,6 +49,15 @@
             "command": "PY_SH_ON_MISSING=2 bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/py.sh\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate-guard.py\""
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PY_SH_ON_MISSING=2 bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/py.sh\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate-guard.py\""
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -56,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'StackRangers gates: routine work runs without prompts. Sensitive commands (deploy, push to main, production migration, permissions, local deletions (git clean, find -delete, git reset --hard)) become a ONE-TAP prompt: approve and the agent runs it. The catastrophic (deleting a root, home or drive, disk wipes, DROP/TRUNCATE, dropdb, project deletion, changes to the guardrails) stays blocked (deny) for you to run by hand.'"
+            "command": "echo 'StackRangers gates: routine work runs without prompts. Sensitive calls (deploy, live infrastructure, database writes, permissions, local deletions, secrets files, downloaded scripts, merging or skipping checks, and MCP tools that change or delete) become a ONE-TAP prompt: approve and the agent runs it. The catastrophic (deleting a root, home or drive, disk wipes, DROP/TRUNCATE, dropdb, project deletion, changes to the guardrails) stays blocked (deny) for you to run by hand.'"
           }
         ]
       }

@@ -76,12 +76,17 @@ curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/i
 Or, from a clone of this repository:
 
 ```bash
-bash /path/to/stackrangers/scripts/install.sh            # installs the dist branch
-bash /path/to/stackrangers/scripts/install.sh --ref v2.0.0  # a specific release tag
+bash /path/to/stackrangers/scripts/install.sh                 # the pinned release
+bash /path/to/stackrangers/scripts/install.sh --ref v3.6.0    # another release tag
+bash /path/to/stackrangers/scripts/install.sh --ref dist      # the latest merged version, unreleased
 ```
 
+With no option, the installer downloads one pinned release and compares its commit with the one
+written in the script. If the tag was moved, it stops and writes nothing. With `--ref` the version
+is your choice and only the commit is printed; add `--commit <full-sha>` to have it checked.
+
 What the installer does:
-- copies the payload (the `dist` branch) into `.claude/`, keeping any other files you have there;
+- copies the payload into `.claude/`, keeping any other files you have there;
 - never overwrites a `.claude/settings.json` you wrote yourself: it saves the StackRangers
   version as `.claude/settings.stackrangers.json` and asks you to merge `permissions` and `hooks`;
 - creates `CLAUDE.md` from the template if you do not have one;
@@ -104,7 +109,7 @@ python3 install.py --target copilot      # GitHub Copilot (VS Code and the Copil
 python3 install.py --target codex        # OpenAI Codex (CLI and IDE extension)
 python3 install.py --target cursor       # Cursor
 python3 install.py --target kiro         # Kiro
-python3 install.py --target copilot --ref v2.1.0   # a specific release tag
+python3 install.py --target copilot --ref v3.6.0   # another release tag
 python3 install.py --target copilot --dry-run      # preview only: list the files, write nothing
 ```
 
@@ -379,31 +384,45 @@ specs in the hub's `specs/`, so everything is tracked in one place.
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade`, `flyway migrate` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `gh … collaborator/permission`, `chmod -R`, `chown` |
 | `deletion` | deny | `rm -rf /`, `~`, `$HOME` (any flag form); `find / -delete`; Windows: `Remove-Item -Recurse`, `rd /s`, `del /s` of a drive root, `Windows`, `Users`, `Program Files` or the profile, `format D:`, `Format-Volume`, `Clear-Disk`, `vssadmin delete shadows`; macOS and Linux: `diskutil eraseDisk/eraseVolume`, `mkfs`, `dd of=/dev/<disk>`; `dropdb`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `supabase projects delete`; `gh repo delete`; `terraform destroy` (and `kubectl delete` as ask) |
-| `deletion` | ask | `git clean` (except `-n`/`--dry-run`), `find … -delete` or `-exec`/`-execdir`/`-ok rm`/`unlink`/`shred` in any folder, `git reset --hard` (also with `git -C <dir>`), `kubectl delete` |
+| `deletion` | ask | `git clean` (except `-n`/`--dry-run`), `find … -delete` or `-exec`/`-execdir`/`-ok rm`/`unlink`/`shred` in any folder, `git reset --hard` (also with `git -C <dir>`), `git checkout -- .`, `git restore .`, `git stash drop`, `xargs rm`, `docker compose down -v`, `aws s3 rb` and other cloud deletions, `kubectl delete` |
+| `infra` | ask | `terraform`/`tofu`/`terragrunt apply`, `kubectl apply`/`scale`/`drain`, `helm upgrade`, `pulumi up`, `cdk deploy` (plans and `--dry-run` stay routine) |
+| `data` | ask | `prisma migrate reset`, `rails db:drop`, `redis-cli flushall`, SQL that writes through `psql`, `mysql` or `sqlite3` |
+| `secrets` | ask | printing, searching, sending or committing `.env`, private keys or cloud credentials (`.env.example` is fine) |
+| `secrets` | deny | opening `.env` with the Read tool (Claude Code) |
+| `remote-code` | ask | `curl … \| bash`, `bash <(curl …)`, `iex (irm …)`, downloading a script and running it |
+| `review-bypass` | ask | `gh pr merge`, `gh pr review --approve`, `--no-verify`, `core.hooksPath=/dev/null` |
+| `mcp-change` | ask | MCP tools that delete, deploy, migrate, merge or change secrets and permissions |
 | `self-protect` | deny | `rm`/`mv`/`cp`/`sed -i`/`git checkout`/`python -c`/redirects and the PowerShell equivalents (`Remove-Item`, `Move-Item`, `Set-Content`, `Copy-Item -Destination`, `pwsh -c` …) targeting `.claude/hooks`, `.claude/settings*.json` or the whole `.claude/` folder, with `/` or `\` |
 
 `deny` wins over `ask`. Edits to the hook and settings through Claude's Edit/Write tools are
 also denied in `settings.json`, so the agent cannot switch its own gates off.
 
 ### Tuning
-Edit `.claude/hooks/gate-policy.json` (you, by hand: the agent is blocked from it). It has three
+Edit `.claude/hooks/gate-policy.json` (you, by hand: the agent is blocked from it). It has these
 lists: `deny` and `ask` are matched against each segment of the command (split on `;`, `&`, `|`
-and newlines), `deny_whole` against the whole command; each entry is
+and newlines), `deny_whole` and `ask_whole` against the whole command. `mcp_ask` is matched against the action name of an MCP tool (`mcp__github__merge_pull_request` → `merge_pull_request`) and `sql_ask` against the SQL it is given. Each entry is
 `{"group": …, "pattern": …}`, a Python regex matched case-insensitively, and `{PROTECTED}` or
 `{GIT_PUSH}` or `{GIT}` (git plus its global options, such as `-C <dir>`) expand to the shared macros. Extra patterns of your own can go in `policies/<name>.json` next to it, turned on with `"presets": ["<name>"]`. If the
 file is missing or broken, the hook denies every shell command and says why (it fails closed).
 Re-running the installer keeps a policy you changed and writes the new version next to it as `gate-policy.json.new`; merge the new rules by hand. An unchanged policy is simply replaced. A product can also tighten a gate in its `CLAUDE.md` (e.g. keep a release step
 manual).
 
+**MCP tools.** The gate checks every MCP call by its action name, by the SQL it carries (`DROP` and
+`TRUNCATE` are denied, other writes ask), by the shell command it carries and, unless the action
+only reads, by the paths it writes. An action with a harmless name that deletes something, or SQL that
+hides a delete inside a function, still passes: give MCP servers read-only credentials when you can.
+The hook is wired to MCP calls in Claude Code, Codex, Copilot, Cursor and Kiro; this is tested with
+each host's payload format, not yet against live MCP servers.
+
 To see why a command would be gated, run `gate-guard.py --explain "<command>"`: it prints the decision, the matched group, the exact pattern and where it came from (policy file or preset), without reading hook input (#14).
 
-The hook is a conservative backstop, not a sandbox. It sees Bash and PowerShell commands only, matches
-patterns, and fails closed: if the hook input is unreadable, the policy is broken or the hook
+The hook is a conservative backstop, not a sandbox. It sees shell commands, MCP calls, edits of
+the guardrails and reads of `.env`; it matches patterns, and fails closed: if the hook input is unreadable, the policy is broken or the hook
 itself errors, the call is denied with the reason. Run untrusted work in an isolated
-environment, and pin installs to a release tag (`--ref v2.0.0`) when you need reproducibility.
+environment, and keep the installers on their pinned release (the default).
 Known limit: it reads command text, so indirection is not caught: `cd .claude && rm -rf hooks`,
-a script the agent writes and then runs (`bash cleanup.sh` that deletes a folder), or inline code
-such as `python -c "import shutil; shutil.rmtree('dir')"`. For the guardrails themselves, the
+a script the agent writes and then runs (`bash cleanup.sh` that deletes a folder), a glob
+(`cat .en*`), or inline code such as `python -c "import shutil; shutil.rmtree('dir')"`. For the guardrails themselves, the
 Edit/Write deny-list and review cover those; for everything else, see below.
 
 **Lock the target.** For deploy and production migrations, do not rely on the command pattern

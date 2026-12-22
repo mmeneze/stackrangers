@@ -1,7 +1,7 @@
 # Security Policy
 
 StackRangers runs inside your Claude Code sessions. Its `gate-guard.py` hook inspects every
-Bash and PowerShell command in the projects that install it.
+shell command and MCP call in the projects that install it.
 
 ## Sensitive surface
 
@@ -17,13 +17,15 @@ Bash and PowerShell command in the projects that install it.
 - **`claude/settings.json`** (copy mode) defines the permission allowlist that runs without
   prompts; **`claude/hooks/hooks.json`** wires the same gate into the plugin, where it also
   checks file edits against the guardrails.
-- **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
+- **`scripts/install.sh`** and **`scripts/install.py`** write into your project. They install one
+  pinned release and stop, before writing anything, when its tag no longer points at the pinned
+  commit. The script itself comes from `main`: read it before you run it.
 - **`claude/skills/check/`** reads changes written by strangers. The skill and
   `scripts/scan_diff.py` must treat them as data: never check them out, run their code or print a
   credential they contain, and report nothing as safe when the change could not be collected.
 
-The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
-patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the
+The gate hook is a conservative backstop, not a sandbox: it sees shell commands, MCP calls, edits of
+the guardrails and reads of `.env`, and matches patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the
 [known limit and "Lock the target"](docs/manual.md#gates) in the manual. It fails closed: unreadable hook input, a broken policy or an error in the hook
 deny the call instead of letting it through. Keep running untrusted work in an isolated
 environment.

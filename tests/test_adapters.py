@@ -369,7 +369,7 @@ class Installer(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path(".agents", "skills", "spec-writing", "agents")))
         with open(self.path(".codex", "hooks.json"), encoding="utf-8") as handle:
             (group,) = json.load(handle)["hooks"]["PreToolUse"]
-        self.assertEqual(group["matcher"], "Bash|apply_patch")
+        self.assertEqual(group["matcher"], "^(?:Bash|apply_patch|mcp__.*)$")
         self.assertIn("--agent codex", group["hooks"][0]["command"])
         self.assertIn("--agent codex", group["hooks"][0]["commandWindows"])
         with open(self.path(".cursor", "hooks.json"), encoding="utf-8") as handle:

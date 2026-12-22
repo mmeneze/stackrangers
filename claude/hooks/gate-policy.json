@@ -1,13 +1,20 @@
 {
   "version": 1,
-  "description": "StackRangers gate policy. deny wins over ask. Patterns are Python regexes, matched case-insensitively against each command segment (split on ; & | and newlines); deny_whole patterns see the whole command. {NAME} expands a macro. Edit by hand: the agent is blocked from this folder.",
+  "description": "StackRangers gate policy. deny wins over ask. Patterns are Python regexes, matched case-insensitively against each command segment (split on ; & | and newlines); deny_whole and ask_whole patterns see the whole command; mcp_ask patterns see the action name of an MCP tool and sql_ask the SQL it is given. {NAME} expands a macro. Edit by hand: the agent is blocked from this folder.",
   "presets": [],
   "macros": {
     "PROTECTED": "(?:\\.claude(?:[/\\\\](?:hooks\\b|plugins\\b|settings(?:\\.local)?\\.json)|[/\\\\]?(?=[\\s'\\\"]|$))|\\.github[/\\\\](?:hooks\\b|copilot[/\\\\]settings(?:\\.local)?\\.json)|\\.copilot[/\\\\](?:hooks\\b|settings\\.json)|\\.kiro[/\\\\]hooks\\b|\\.(?:codex|cursor)[/\\\\]hooks\\b|\\.codex[/\\\\]config\\.toml)",
     "PLUGIN_CACHE": "\\.claude[/\\\\]plugins[/\\\\]cache\\b(?![^\\s'\\\"]*\\.\\.)",
     "WRITE_VERB": "(?:\\bopen\\s*\\([^)]*['\\\"][wax+]|\\.write|write_?(?:text|bytes|file)|appendfile|\\bunlink|\\bremove|\\brmtree|\\brename|\\.replace\\(|\\bcopy|\\bmove|\\bsymlink|\\bchmod|\\btouch|\\btruncate|\\bmkdir|\\brm\\b|\\bsed\\s+-i|\\bos\\.system|\\bexec|\\bpopen|\\bsubprocess|\\brequire\\(['\\\"]child_process)",
     "GIT_PUSH": "\\bgit(?:\\.exe)?\\b[\"']?(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+push\\b",
-    "GIT": "\\bgit(?:\\.exe)?\\b[\"']?(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*"
+    "GIT": "\\bgit(?:\\.exe)?\\b[\"']?(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*",
+    "SECRET_FILE": "(?<!--exclude[=\\s])(?<!--exclude[=\\s]['\\\"])(?:^|(?<=[\\s'\"=@/\\\\:<(]))(?:\\.env(?:\\.(?!(?:example|sample|template|dist)\\b)[\\w-]+)*(?![\\w.-])|id_(?:rsa|dsa|ecdsa|ed25519)(?![\\w.-])|\\.aws[/\\\\]credentials\\b|\\.netrc\\b|\\.pgpass\\b|\\.git-credentials\\b|\\.kube[/\\\\]config\\b|\\.docker[/\\\\]config\\.json\\b)",
+    "NET": "(?:\\b(?:curl|wget|ncat|netcat|scp|sftp|rsync|rclone|gsutil|iwr|irm|invoke-webrequest|invoke-restmethod)\\b|(?<![\\w.-])nc\\s|\\baws\\b[^\\n;|]{0,200}?\\bs3\\s+(?:cp|sync|mv)\\b|\\bopenssl\\s+s_client\\b)",
+    "FETCH": "\\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|downloadstring)\\b",
+    "SHELL": "(?:[\\w./~-]{0,80}/)?(?:ba|z|da|k|fi)?sh(?:\\.exe)?(?![\\w./-])",
+    "TF": "\\b(?:terraform|tofu|terragrunt)(?:\\.exe)?\\b(?:\\s+-\\S+)*\\s+(?:run-all\\s+|run\\s+(?:--?\\S*\\s+)*)?",
+    "SQL_CLIENT": "(?<!import )(?<!from )\\b(?:psql|mysql|mariadb|sqlite3|sqlcmd|cockroach|clickhouse-client|duckdb|bq|snowsql|usql)\\b",
+    "SQL_WRITE": "\\b(?:delete\\s+from|update\\s+[^;]{1,200}?\\sset|insert\\s+into|merge\\s+into|alter\\s+(?:table|role|user|database|schema|policy|system)|grant\\s+|revoke\\s+|create\\s+(?:or\\s+replace\\s+)?(?:table|index|unique|role|user|policy|function|procedure|trigger|view|schema|database|extension)|drop\\s+)"
   },
   "deny": [
     {
@@ -62,6 +69,11 @@
     {
       "group": "deletion",
       "pattern": "\\bterraform\\s+destroy\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "{TF}(?:destroy\\b|apply\\b.*\\s-destroy\\b)",
+      "note": "also with -chdir=, OpenTofu, Terragrunt and apply -destroy"
     },
     {
       "group": "deletion",
@@ -225,6 +237,190 @@
       "group": "deletion",
       "pattern": "{GIT}\\s+reset\\b.*\\s--hard\\b",
       "note": "git reset --hard discards uncommitted work"
+    },
+    {
+      "group": "infra",
+      "pattern": "{TF}(?:apply|import|taint|state\\s+(?:rm|mv|push))\\b",
+      "note": "plan, validate and show stay routine"
+    },
+    {
+      "group": "infra",
+      "pattern": "\\bkubectl\\b.*\\s(?:apply|replace|patch|scale|drain|edit|set|rollout\\s+(?:undo|restart))\\b",
+      "note": "cluster changes; --dry-run stays routine",
+      "unless": "\\s--dry-run(?:=(?:client|server|true))?(?=\\s|$)"
+    },
+    {
+      "group": "infra",
+      "pattern": "\\bhelm\\b.*\\s(?:install|upgrade|uninstall|delete|rollback)\\b",
+      "note": "helm releases",
+      "unless": "\\s--dry-run(?:=(?:client|server|true))?(?=\\s|$)"
+    },
+    {
+      "group": "infra",
+      "pattern": "\\bpulumi\\b.*\\s(?:up|update|destroy|refresh)\\b"
+    },
+    {
+      "group": "infra",
+      "pattern": "\\b(?:cdk|sst|sam|serverless|sls)\\s+(?:deploy|destroy|remove|delete)\\b"
+    },
+    {
+      "group": "infra",
+      "pattern": "^(?=.*\\baws\\s).*\\scloudformation\\s+(?:deploy|create-stack|update-stack|execute-change-set)\\b"
+    },
+    {
+      "group": "infra",
+      "pattern": "\\bgcloud\\b.*\\sdeploy\\b"
+    },
+    {
+      "group": "deploy",
+      "pattern": "\\b(?:wrangler\\s+(?:pages\\s+)?(?:deploy|publish)|firebase\\s+deploy|netlify\\s+deploy\\b.*\\s--prod)\\b"
+    },
+    {
+      "group": "deploy",
+      "pattern": "\\b(?:(?:pnpm|yarn|bun)\\s+(?:npm\\s+)?publish|cargo\\s+publish|twine\\s+upload|gem\\s+push)\\b",
+      "note": "package registries",
+      "unless": "\\s--dry-run(?=\\s|$)"
+    },
+    {
+      "group": "deploy",
+      "pattern": "\\bgh\\s+(?:release\\s+(?:create|delete|edit|upload)|workflow\\s+run)\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "^(?=.*\\baws\\b)(?=.*\\ss3\\s+(?:rb\\b|rm\\s.*--recursive\\b|sync\\s.*--delete\\b))",
+      "note": "buckets and recursive object deletion",
+      "unless": "\\s--dryrun(?=\\s|$)"
+    },
+    {
+      "group": "deletion",
+      "pattern": "^(?=.*\\baws\\s).*\\s(?:delete|terminate|purge|deregister)-[a-z]"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\b(?:gcloud|az)\\b.*\\s(?:delete|purge)\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bgsutil\\b.*\\s(?:rb|rm)\\b"
+    },
+    {
+      "group": "deletion",
+      "pattern": "\\bdocker\\s+(?:system|volume)\\s+(?:prune|rm)\\b|\\bdocker(?:\\s+|-)compose\\b.*\\sdown\\b.*\\s(?:-v|--volumes)\\b",
+      "note": "Docker data volumes"
+    },
+    {
+      "group": "deletion",
+      "pattern": "^(?=.*\\bxargs\\s).*[\\s/](?:rm|unlink|shred)(?:\\s|$)"
+    },
+    {
+      "group": "deletion",
+      "pattern": "{GIT}\\s+(?:stash\\s+(?:drop|clear)\\b|checkout\\s+(?:-f\\s+)?(?:--\\s+)?\\.(?:\\s|$)|restore\\s+(?!.*--staged\\b(?!.*(?:--worktree|\\s-W\\b)))(?:-\\S+\\s+)*\\.(?:\\s|$))",
+      "note": "discards uncommitted work"
+    },
+    {
+      "group": "data",
+      "pattern": "\\bprisma\\b.*\\s(?:migrate\\s+reset|db\\s+push\\b.*\\s--(?:accept-data-loss|force-reset))\\b",
+      "note": "drops and recreates the database"
+    },
+    {
+      "group": "data",
+      "pattern": "\\bsupabase\\b.*\\sdb\\s+reset\\b.*\\s--(?:linked|db-url)\\b"
+    },
+    {
+      "group": "data",
+      "pattern": "\\b(?:rails|rake)\\b.*\\sdb:(?:drop|reset|schema:load|purge)\\b|\\bartisan\\s+(?:migrate:(?:fresh|reset|refresh)|db:wipe)\\b|\\bmanage\\.py\\s+(?:flush|reset_db)\\b|\\bsequelize\\b.*\\sdb:drop\\b"
+    },
+    {
+      "group": "data",
+      "pattern": "\\bredis-cli\\b.*\\sflush(?:all|db)\\b|\\bdropDatabase\\s*\\(|\\.deleteMany\\s*\\(\\s*(?:\\{\\s*\\})?\\s*\\)"
+    },
+    {
+      "group": "secrets",
+      "pattern": "\\b(?:cat|bat|less|more|head|tail|nl|tac|strings|xxd|od|base64|awk|cut|sort|type|get-content|gc)\\b.*{SECRET_FILE}",
+      "note": "prints a secrets file into the chat; .env.example and similar stay routine"
+    },
+    {
+      "group": "secrets",
+      "pattern": "\\bsed\\b(?!.*\\s-i).*{SECRET_FILE}"
+    },
+    {
+      "group": "secrets",
+      "pattern": "\\b(?:grep|egrep|rg|select-string)\\s+(?:-\\S+\\s+)*[^\\s-]\\S*(?:\\s.*)?\\s\\S*{SECRET_FILE}[\\\"']?(?:\\s+\\d?>\\S+|\\s+\\d?>\\s*\\S+)*\\s*$",
+      "note": "searching inside a secrets file; grep .env .gitignore stays routine"
+    },
+    {
+      "group": "secrets",
+      "pattern": "^(?=.*{NET}).*{SECRET_FILE}",
+      "note": "sends a secrets file over the network"
+    },
+    {
+      "group": "secrets",
+      "pattern": "{GIT}\\s+add\\b.*{SECRET_FILE}",
+      "note": "puts a secrets file in the history"
+    },
+    {
+      "group": "review-bypass",
+      "pattern": "\\bgh\\s+pr\\s+merge\\b|\\bgh\\s+pr\\s+review\\b.*\\s(?:--approve|-a)\\b|\\bgh\\s+api\\b.*/pulls/\\S+/merge\\b",
+      "note": "merging or approving is a human decision"
+    },
+    {
+      "group": "review-bypass",
+      "pattern": "{GIT}\\s+(?:commit|push|merge|rebase|am|cherry-pick)\\b.*\\s--no-verify\\b",
+      "note": "skips the project's own hooks"
+    },
+    {
+      "group": "review-bypass",
+      "pattern": "{GIT}\\s+commit\\s+(?:-\\S+\\s+)*-[a-ln-z]*n[a-z]*(?:\\s|$)",
+      "note": "git commit -n is --no-verify"
+    },
+    {
+      "group": "review-bypass",
+      "pattern": "\\bcore\\.hookspath(?:=|\\s+[\\\"']?(?:/dev/null|nul)\\b)|\\bHUSKY=0\\b"
+    }
+  ],
+  "ask_whole": [
+    {
+      "group": "data",
+      "pattern": "\\A(?=.*{SQL_CLIENT})(?=.*{SQL_WRITE})",
+      "note": "SQL that writes, given or piped to a database client"
+    },
+    {
+      "group": "remote-code",
+      "pattern": "{FETCH}[^\\n;]{0,500}?\\|&?\\s*(?:sudo\\s+(?:-\\S+\\s+)*)?(?:env\\s+(?:\\S+=\\S*\\s+)*)?(?:{SHELL}|(?:[\\w./~-]{0,80}/)?(?:python[\\d.]*|node|perl|ruby|php)\\s*(?:-\\s*)?(?=$|[;&|)\\n])|iex\\b|invoke-expression\\b)",
+      "note": "a download piped into an interpreter"
+    },
+    {
+      "group": "remote-code",
+      "pattern": "(?<![\\w.-])(?:(?:ba|z|da|k|fi)?sh(?:\\.exe)?|eval|source|\\.|iex|invoke-expression)\\s[^\\n;]{0,60}?(?:<\\(|\\$\\(|`|\\()[^\\n;]{0,100}?{FETCH}",
+      "note": "bash <(curl ...), sh -c \"$(curl ...)\", iex (irm ...)"
+    },
+    {
+      "group": "secrets",
+      "pattern": "(?:{SECRET_FILE}|(?:^|[;&|\\n(]\\s*)(?:env|printenv|set|export\\s+-p)(?=\\s*\\|))[^\\n;&|]{0,200}\\|[^\\n;&]{0,200}?{NET}",
+      "note": "a secrets file or the environment piped to the network"
+    }
+  ],
+  "mcp_ask": [
+    {
+      "group": "mcp-change",
+      "pattern": "(?:^|_)(?:delete|destroy|drop|remove|purge|wipe|erase|truncate|reset|terminate|revoke)(?:_|$)",
+      "note": "MCP actions, matched on the action name in snake_case"
+    },
+    {
+      "group": "mcp-change",
+      "pattern": "(?:^|_)(?:deploy|publish|promote|rollback|migrate|migration|restore|pause)(?:_|$)",
+      "unless": "^(?:list|get|read|search|show|describe|fetch|check)_"
+    },
+    {
+      "group": "mcp-change",
+      "pattern": "^merge_|(?:^|_)(?:create|update|rotate|set)_(?:\\w+_)?(?:secrets?|role|permissions?|policy|api_keys?|release)(?:_|$)"
+    }
+  ],
+  "sql_ask": [
+    {
+      "group": "data",
+      "pattern": "{SQL_WRITE}",
+      "note": "SQL sent through an MCP database tool; DROP and TRUNCATE hit the deny list"
     }
   ]
 }
