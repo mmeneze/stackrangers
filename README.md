@@ -6,8 +6,8 @@
 
 An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro. You describe
 what to build; the agent plans, implements and tests it in a loop; every change is reviewed,
-by separate read-only reviewers when it is large or risky; and anything irreversible stops at a gate that a deterministic hook enforces, on macOS,
-Linux and Windows.
+by separate read-only reviewers when it is large or risky; and anything irreversible stops at a gate
+that a deterministic hook enforces, on macOS, Linux and Windows.
 
 ```
 /ranger-build add CSV export to the reports page
