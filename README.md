@@ -90,11 +90,14 @@ The setup skill checks Python for the gate, creates `CLAUDE.md` from the templat
 the optional allowlist. Fill in "What this project is". Type `/ranger:` to find the plugin's skills.
 The repository uses short forms like `/ranger-build` when describing workflows across hosts.
 
-Prefer a copy inside the project (pinned to a version, no plugin)? From your project's root:
+Prefer a copy inside the project (pinned to a release, no plugin)? From your project's root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.sh | bash
 ```
+
+The installer uses one pinned release and checks its commit before it writes anything. Prefer to
+read it first? Download it, open it, then run `bash install.sh`.
 
 This copies the team into `.claude/` and creates `CLAUDE.md` if you do not have one. Use one
 way or the other, not both: the gate would run twice.

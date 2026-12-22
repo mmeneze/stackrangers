@@ -17,7 +17,9 @@ Bash and PowerShell command in the projects that install it.
 - **`claude/settings.json`** (copy mode) defines the permission allowlist that runs without
   prompts; **`claude/hooks/hooks.json`** wires the same gate into the plugin, where it also
   checks file edits against the guardrails.
-- **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
+- **`scripts/install.sh`** and **`scripts/install.py`** write into your project. They install one
+  pinned release and stop, before writing anything, when its tag no longer points at the pinned
+  commit. The script itself comes from `main`: read it before you run it.
 
 The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
 patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the

@@ -76,12 +76,17 @@ curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/i
 Or, from a clone of this repository:
 
 ```bash
-bash /path/to/stackrangers/scripts/install.sh            # installs the dist branch
-bash /path/to/stackrangers/scripts/install.sh --ref v2.0.0  # a specific release tag
+bash /path/to/stackrangers/scripts/install.sh                 # the pinned release
+bash /path/to/stackrangers/scripts/install.sh --ref v3.6.0    # another release tag
+bash /path/to/stackrangers/scripts/install.sh --ref dist      # the latest merged version, unreleased
 ```
 
+With no option, the installer downloads one pinned release and compares its commit with the one
+written in the script. If the tag was moved, it stops and writes nothing. With `--ref` the version
+is your choice and only the commit is printed; add `--commit <full-sha>` to have it checked.
+
 What the installer does:
-- copies the payload (the `dist` branch) into `.claude/`, keeping any other files you have there;
+- copies the payload into `.claude/`, keeping any other files you have there;
 - never overwrites a `.claude/settings.json` you wrote yourself: it saves the StackRangers
   version as `.claude/settings.stackrangers.json` and asks you to merge `permissions` and `hooks`;
 - creates `CLAUDE.md` from the template if you do not have one;
@@ -104,7 +109,7 @@ python3 install.py --target copilot      # GitHub Copilot (VS Code and the Copil
 python3 install.py --target codex        # OpenAI Codex (CLI and IDE extension)
 python3 install.py --target cursor       # Cursor
 python3 install.py --target kiro         # Kiro
-python3 install.py --target copilot --ref v2.1.0   # a specific release tag
+python3 install.py --target copilot --ref v3.6.0   # another release tag
 python3 install.py --target copilot --dry-run      # preview only: list the files, write nothing
 ```
 
@@ -377,7 +382,7 @@ To see why a command would be gated, run `gate-guard.py --explain "<command>"`: 
 The hook is a conservative backstop, not a sandbox. It sees Bash and PowerShell commands only, matches
 patterns, and fails closed: if the hook input is unreadable, the policy is broken or the hook
 itself errors, the call is denied with the reason. Run untrusted work in an isolated
-environment, and pin installs to a release tag (`--ref v2.0.0`) when you need reproducibility.
+environment, and keep the installers on their pinned release (the default).
 Known limit: it reads command text, so indirection is not caught: `cd .claude && rm -rf hooks`,
 a script the agent writes and then runs (`bash cleanup.sh` that deletes a folder), or inline code
 such as `python -c "import shutil; shutil.rmtree('dir')"`. For the guardrails themselves, the
