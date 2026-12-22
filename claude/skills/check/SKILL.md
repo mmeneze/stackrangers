@@ -41,7 +41,8 @@ any other failure, say why and stop. Never report GO on a change you could not c
 Read the diff file. State in one line what the change does and compare it with what its author
 says it does. An unexplained part is a finding.
 
-- **Always**: one `ranger-code-reviewer`.
+- **Always**: one `ranger-code-reviewer`, however small the change. Your own reading does not
+  replace it.
 - **Also `ranger-security-auditor`** when the scan reports anything, or the change touches auth,
   permissions, secrets, payments, personal data, network input, file paths, shell commands,
   dependencies, CI, containers or infrastructure. If in doubt, include it.
@@ -51,7 +52,7 @@ Send them together, in the foreground. Give each one the diff path, base and hea
 output and the Rules above. Without subagents, do one separate pass per reviewer with its
 instructions (`.claude/agents/ranger-code-reviewer.md` and the others).
 
-Then open the code behind every BLOCKER yourself. Drop what you cannot support with a file, a line
+Then open the code behind every BLOCKER yourself. Cite the line in the file, not in the diff. Drop what you cannot support with a file, a line
 and a way it fails. A scan BLOCKER stays unless you can show it is harmless, such as a fake key in
 a test fixture. Say so when you drop one.
 

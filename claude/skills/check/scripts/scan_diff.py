@@ -31,15 +31,16 @@ FLAGS = re.compile("\U0001f3f4(?:" + "|".join(
     "".join(chr(0xE0000 + ord(c)) for c in name) for name in ("gbeng", "gbsct", "gbwls")) + ")\U000e007f")
 TAGS = re.compile("[\U000e0000-\U000e007f]")
 # One variation selector styles a character; two in a row can only carry hidden data.
-SELECTORS = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]{2}")
-ZERO_WIDTH = re.compile("[\u061c\u180e\u200b\u200e\u200f\u2060-\u2064\ufeff\U000e0100-\U000e01ef]")
+# So can one after a letter or a space, which it never styles.
+SELECTORS = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]{2}|[A-Za-z ][\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+ZERO_WIDTH = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200e\u200f\u2060-\u2064\u2800\u3164\ufeff\U000e0100-\U000e01ef]")
 
 SECRETS = re.compile(
     r"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}"
     r"|\bgithub_pat_[A-Za-z0-9_]{40}|\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32}|\bsk_live_[A-Za-z0-9]{20}"
     r"|\bxox[abprs]-[A-Za-z0-9-]{20}|\bAIza[A-Za-z0-9_-]{35}|\bnpm_[A-Za-z0-9]{36}")
 SECRET_FILE = re.compile(
-    r"(?:^|/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)"
+    r"(?:^|/)(?:\.env(?!\.(?:example|sample|template|dist)$)(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)|\.netrc|\.pgpass"
     r"|[^/]*\.(?:pem|p12|pfx|key|keystore|jks))$", re.I)
 
 # (kind, file pattern, message): files whose mere change deserves a look.
@@ -82,12 +83,15 @@ LINES = [
      r"\bgit\+(?:https?|ssh)://|\bhttp://|\"resolved\"\s*:\s*\"(?!https://registry\.(?:npmjs\.org|yarnpkg\.com)/)|--(?:extra-)?index-url",
      "a package that does not come from the usual registry"),
     ("remote-code", "BLOCKER", None,
-     # download | [sudo -E] [/usr/bin/env] [/bin/]bash
-     FETCH + r"[^\n|]{0,300}\|\s{0,9}(?:sudo\s{1,9}(?:-\S{1,20}\s{1,9}){0,4})?(?:(?:/usr/bin/)?env\s{1,9})?(?:/[\w./-]{0,40}/)?"
-             r"(?:(?:ba|z|da|k|fi)?sh|iex|Invoke-Expression|python[\d.]{0,5}|node|perl|ruby)\b"
-     # bash <(download), bash -c "$(download)", eval "$(download)", iex (download)
-     r"|(?:\b(?:(?:ba|z|da|k)?sh|source|eval|python[\d.]{0,5}|iex|Invoke-Expression)|(?:^|\s)\.)\s{1,9}(?:-\w{1,9}\s{1,9})?"
-     r"[\"']?(?:<\(|\$?\(|`)\s{0,9}" + FETCH,
+     # download | [tee file |] [sudo -E -u root] [/usr/bin/env] [/bin/]bash
+     r"(?i:" + FETCH + r"[^\n|]{0,300}\|\s{0,9}(?:tee\b[^\n|]{0,200}\|\s{0,9})?"
+     r"(?:sudo\s{1,9}(?:-\S{1,20}\s{1,9}(?:[\w-]{1,30}\s{1,9})??){0,4})?(?:(?:/usr/bin/)?env\s{1,9})?(?:/[\w./-]{0,40}/)?"
+     # A shell runs what it reads. The others do so only without a program of their own (-c, -m, -pe).
+     r"(?:(?:(?:ba|z|da|k|fi|pw)?sh|powershell|iex|Invoke-Expression)\b"
+     r"|(?:python[\d.]{0,5}|node|deno|perl|ruby|php)\s{0,9}(?:-\s{0,9})?(?:$|[;&|\"'`)])))"
+     # bash <(download), bash -c "$(download)", eval "$(download)", iex(download)
+     r"|(?i:(?:\b(?:(?:ba|z|da|k)?sh|source|eval|python[\d.]{0,5}|iex|Invoke-Expression)|(?:^|\s)\.)\s{0,9}(?:-\w{1,9}\s{1,9})?"
+     r"(?:<\s{0,9})?[\"']?(?:<\(|\$?\(|`)\s{0,9}" + FETCH + ")",
      "downloads and runs code in one step"),
     ("obfuscated", "BLOCKER", None,
      r"\b(?:eval|exec|Function)\s*\(\s*(?:atob|unescape|Buffer\.from|base64\.|__import__|codecs\.|bytes\.fromhex|zlib\.|marshal\.|String\.fromCharCode)",
@@ -161,6 +165,8 @@ def collect(args):
     untracked = [p for p in git("ls-files", "--others", "--exclude-standard", "-z").split("\0") if p]
     if len(untracked) > MAX_UNTRACKED:
         raise CannotCollect(f"{len(untracked)} untracked files; ignore or commit them first")
+    if any(re.search(r"[\x00-\x1f\x7f]", path) for path in untracked):
+        raise CannotCollect("an untracked file has control characters in its name; rename it first")
     nested = [path for path in untracked if path.endswith("/")]
     if nested:
         raise CannotCollect(f"{nested[0]} is another git repository inside this one; ignore it first")
