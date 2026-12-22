@@ -203,7 +203,7 @@ project. Details in the [manual](docs/manual.md#gates).
 StackRangers sits in the same space as spec-driven and workflow frameworks for coding agents.
 Its focus is the **verification layer**: specialist read-only reviewers, a deterministic gate
 hook and evals for AI behavior. Use it when a missed bug or an unwanted
- deploy costs more than the extra tokens; the [benchmark](#benchmark-where-it-wins-and-where-it-loses)
+deploy costs more than the extra tokens; the [benchmark](#benchmark-where-it-wins-and-where-it-loses)
 shows both sides of that trade.
 
 ---
