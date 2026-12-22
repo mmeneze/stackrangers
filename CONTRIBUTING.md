@@ -28,6 +28,10 @@ Thanks for helping. A few rules keep the team coherent.
    ```
 5. Open a PR. When it merges, `publish-dist` republishes the `dist` branch.
 
+## After a release (maintainers)
+Run `python3 scripts/pin_release.py vX.Y.Z` and open a PR with the result. It points both installers
+at the new tag and its commit. Until then they keep installing the previous release.
+
 ## Lessons from your projects
 `/ranger-retro` can turn a lesson into a team change. If it is useful beyond your project, open a
 PR here citing the situation that produced it.

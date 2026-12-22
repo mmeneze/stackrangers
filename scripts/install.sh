@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# StackRangers installer (copy mode): copies the team payload (the `dist` branch or a release
-# tag) into the .claude/ folder of the current git repository. In Claude Code, the plugin is the
+# StackRangers installer (copy mode): copies the team payload (a pinned release, or the
+# branch or tag you name) into the .claude/ folder of the current git repository. In Claude Code, the plugin is the
 # simpler way: /plugin install ranger --marketplace mmeneze/stackrangers
 #
 # Usage (from inside your project):
 #   curl -fsSL https://raw.githubusercontent.com/mmeneze/stackrangers/main/scripts/install.sh | bash
-#   bash install.sh [--ref <branch-or-tag>] [--repo <git-url>]
+#   bash install.sh [--ref <branch-or-tag>] [--commit <full-sha>] [--repo <git-url>]
+#
+# With no option it installs the release pinned below and stops if the tag no longer points at
+# the pinned commit. With --ref you choose the version; add --commit to check it as well.
 #
 # Safe to re-run: it updates the team files and keeps your own files in .claude/.
 # It never overwrites a .claude/settings.json you wrote yourself, backs up the previous
@@ -37,15 +40,29 @@ main() {
   set -euo pipefail
 
   local REPO="https://github.com/mmeneze/stackrangers.git"
-  local REF="dist"
+  # The pinned release. Update with scripts/pin_release.py, never by hand.
+  local PINNED_REF="v3.6.0"
+  local PINNED_COMMIT="44d9c9f3f4b61e84e542f8629dd662b9c9ac3eb2"
+  local REF="" COMMIT=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --ref) REF="$2"; shift 2 ;;
-      --repo) REPO="$2"; shift 2 ;;
-      -h|--help) echo "usage: install.sh [--ref <branch-or-tag>] [--repo <git-url>]"; return 0 ;;
+      --ref|--repo|--commit)
+        [ -n "${2:-}" ] || { echo "StackRangers: $1 needs a value." >&2; return 2; }
+        case "$1" in
+          --ref) REF="$2" ;;
+          --repo) REPO="$2" ;;
+          --commit) COMMIT="$2" ;;
+        esac
+        shift 2 ;;
+      -h|--help) echo "usage: install.sh [--ref <branch-or-tag>] [--commit <full-sha>] [--repo <git-url>]"; return 0 ;;
       *) echo "unknown option: $1" >&2; return 2 ;;
     esac
   done
+
+  if [ -z "$REF" ]; then
+    REF="$PINNED_REF"
+    COMMIT="${COMMIT:-$PINNED_COMMIT}"
+  fi
 
   command -v git >/dev/null || { echo "StackRangers: git is required." >&2; return 1; }
 
@@ -63,8 +80,29 @@ main() {
 
   tmp="$(mktemp -d)"   # global on purpose: the EXIT trap runs after main() returns
   trap 'rm -rf "${tmp:-}"' EXIT
-  git clone --quiet --depth 1 --branch "$REF" "$REPO" "$tmp/payload"
-  rm -rf "$tmp/payload/.git"
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$REF" -- "$REPO" "$tmp/clone"
+
+  # Nothing is written to the project before this check: a tag can be moved, a commit cannot.
+  local got
+  got="$(git -C "$tmp/clone" rev-parse HEAD)"
+  if [ -n "$COMMIT" ] && [ "$got" != "$COMMIT" ]; then
+    echo "StackRangers: STOPPED, nothing was installed. $REF points at $got," >&2
+    echo "              but the expected commit is $COMMIT." >&2
+    echo "              Report it: https://github.com/mmeneze/stackrangers/security" >&2
+    return 1
+  fi
+
+  # The dist branch is the payload itself; main and newer release tags have it under claude/.
+  if [ -f "$tmp/clone/claude/hooks/gate-guard.py" ]; then
+    mv "$tmp/clone/claude" "$tmp/payload"
+  else
+    rm -rf "$tmp/clone/.git"
+    mv "$tmp/clone" "$tmp/payload"
+  fi
+  if [ ! -f "$tmp/payload/hooks/gate-guard.py" ]; then
+    echo "StackRangers: $REF is not a StackRangers payload. Nothing was installed." >&2
+    return 1
+  fi
 
   mkdir -p .claude
 
@@ -166,6 +204,7 @@ main() {
   fi
 
   echo "StackRangers $(cat .claude/VERSION 2>/dev/null || echo '?') installed in $root/.claude/."
+  echo "Source: $REF, commit $got$([ -n "$COMMIT" ] && echo ' (verified)')"
   echo "Open Claude Code in this folder and try: /ranger-build <what you want to build>"
 }
 
