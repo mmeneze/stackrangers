@@ -1,7 +1,7 @@
 # Security Policy
 
 StackRangers runs inside your Claude Code sessions. Its `gate-guard.py` hook inspects every
-Bash and PowerShell command in the projects that install it.
+shell command and MCP call in the projects that install it.
 
 ## Sensitive surface
 
@@ -19,8 +19,8 @@ Bash and PowerShell command in the projects that install it.
   checks file edits against the guardrails.
 - **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
 
-The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
-patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the
+The gate hook is a conservative backstop, not a sandbox: it sees shell commands, MCP calls, edits of
+the guardrails and reads of `.env`, and matches patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the
 [known limit and "Lock the target"](docs/manual.md#gates) in the manual. It fails closed: unreadable hook input, a broken policy or an error in the hook
 deny the call instead of letting it through. Keep running untrusted work in an isolated
 environment.

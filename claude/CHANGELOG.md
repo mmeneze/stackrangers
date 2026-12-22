@@ -3,6 +3,15 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.7.0 — the gate covers infrastructure, data, secrets, remote code and MCP
+- **New `ask` groups**: `infra` (Terraform, OpenTofu, Terragrunt, kubectl, Helm, Pulumi, CDK), `data` (`prisma migrate reset`, framework database resets, SQL that writes through a client), `secrets` (printing, sending or committing `.env`, private keys and cloud credentials), `remote-code` (`curl … | bash`, `bash <(curl …)`, `iex (irm …)`, download then run) and `review-bypass` (`gh pr merge`, `gh pr review --approve`, `--no-verify`).
+- **MCP tools are gated** (`mcp__.*`): by action name (`mcp_ask`), by SQL (`DROP`/`TRUNCATE` denied, other writes ask), by the shell command they carry, and by the guardrail paths they write. Before, an MCP tool could apply a migration with no prompt from the gate. The Codex and Cursor adapters register MCP calls too.
+- **`.env` in the plugin**: opening a `.env` file with Read is now denied in plugin installs, as copy installs already did. `.env.example`, `.sample`, `.template` and `.dist` pass.
+- **More `deletion`**: `git checkout -- .`, `git restore .`, `git stash drop`, `xargs rm`, `docker compose down -v`, bucket and cloud resource deletion ask. `terraform -chdir=… destroy` and `apply -destroy` are now denied; they slipped past the old rule.
+- **Policy file**: new optional lists `ask_whole`, `mcp_ask` and `sql_ask`.
+- **Upgrading**: plugin installs get this on update. Copy installs: if you edited `gate-policy.json`, merge the new lists from `gate-policy.json.new`, and if you wrote your own `settings.json`, add the `mcp__.*` hook. For Codex and Cursor, run the installer again.
+- **Still not caught**: scripts the agent writes and then runs, inline code (`python -c "open('.env')"`), globs (`cat .en*`), and MCP actions whose name hides what they do. Expect a prompt when a commit message quotes a gated command.
+
 ## v3.6.0 — architecture reviewer gets reference lenses
 - **New `architecture-design/resources/review-lenses.md`**: a compact checklist of mainstream design principles, grouped by change type (boundaries and dependencies, SOLID, data and migrations, contracts and APIs, integrations, security by design, runtime and operations, patterns and fitness functions), each line with an id, and the primary sources at the end (Clean Architecture, ports and adapters, Parnas, Ousterhout, GoF, DDD, ISO/IEC 25010, RFC 9457, Saltzer & Schroeder, OWASP A06, Twelve-Factor, Release It!, evolutionary architecture). A short section lists debated practices that never block on their own.
 - **`ranger-architect-reviewer`**: classifies the plan by change type, reads section A plus only the matching sections, and cites the lens id in each finding. Output block unchanged; if neither install path reads it falls back to its built-in checks and says so. It never searches the project for the file, so a same-named file in the repository under review cannot pose as the reference.

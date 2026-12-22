@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-gate-guard.py — PreToolUse hook of StackRangers (matcher: Bash|PowerShell, and in the plugin
-also Edit|Write|MultiEdit|NotebookEdit).
+gate-guard.py — PreToolUse hook of StackRangers (matchers: Bash|PowerShell, every MCP tool, and
+in the plugin also Edit|Write|MultiEdit|NotebookEdit and Read of .env files).
 
 DETERMINISTIC backstop for the gate policy (layered approval) in CLAUDE.md.
 When a shell command matches a pattern of the policy, the hook picks one of two levels:
@@ -30,7 +30,12 @@ with a UTF-8 byte order mark (Windows PowerShell 5.1 adds one when it pipes text
 
 File edits: the plugin cannot ship permission rules, so the hook also denies Edit/Write on the
 guardrails themselves (the hooks folder, settings files, the installed plugins and this
-plugin's own folder). Every other edit passes.
+plugin's own folder), and Read of .env files (.env.example and similar pass). Every other
+edit or read passes.
+
+MCP tools: a call is checked by its action name (mcp_ask: delete_*, deploy_*, merge_* ...), by
+the SQL it is given (the deny list plus sql_ask), by the shell command it carries (every shell
+rule) and, when it can write files, by its paths. The strictest result wins.
 
 Other coding agents: `--agent copilot` (GitHub Copilot in VS Code and the Copilot CLI),
 `--agent codex`, `--agent cursor` and `--agent kiro` read the same policy. Their tool names differ, so a call is classified by its
@@ -88,7 +93,16 @@ PATH_KEYS = ("file_path", "filePath", "notebook_path", "path", "target_file", "t
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$|^\*\*\* Move to: (.+?)\s*$",
                         re.M)
 
-LISTS = ("deny", "deny_whole", "ask")
+LISTS = ("deny", "deny_whole", "ask", "ask_whole", "mcp_ask", "sql_ask")
+
+# .env files hold secrets; the committed samples do not.
+ENV_FILE = re.compile(r"(?:^|/)\.env(?:\.(?!(?:example|sample|template|dist)$)[^/]+)?$")
+# Other agents name MCP tools mcp__server__tool, mcp_server_tool or @server/tool.
+MCP_NAME = re.compile(r"^(?:mcp_|mcp-|@[^/]+/)", re.I)
+MCP_DATABASE = re.compile(r"sql|postgres|supabase|database|(?:^|_)db(?:_|$)|mongo|bigquery|snowflake"
+                          r"|clickhouse|redshift|duckdb|neon|planetscale|turso|maria", re.I)
+MCP_READS = re.compile(r"^(?:read|get|list|search|find|show|view|describe|stat|fetch)(?:_|$)")
+SQL_COMMENT = re.compile(r"/\*.*?\*/|--[^\n]*", re.S)
 
 
 class PolicyError(Exception):
@@ -160,7 +174,7 @@ def _plugin_macros(macros):
 
 
 def load_policy(path):
-    """Returns {"deny": [...], "deny_whole": [...], "ask": [...]} of (group, regex)."""
+    """Returns {list name: [(group, rule, pattern, source), ...]} for every name in LISTS."""
     data = _read_json(path)
     if not isinstance(data, dict) or data.get("version") != 1:
         raise PolicyError(f"{os.path.basename(path)}: expected an object with \"version\": 1")
@@ -177,7 +191,7 @@ def load_policy(path):
     policy = {key: [] for key in LISTS}
     for source, block in sources:
         for key in LISTS:
-            flags = re.IGNORECASE | (re.DOTALL if key == "deny_whole" else 0)
+            flags = re.IGNORECASE | (re.DOTALL if key in ("deny_whole", "ask_whole", "sql_ask") else 0)
             policy[key] += _compile(block.get(key, []), macros, flags, f"{source} {key}")
     if not policy["deny"]:
         raise PolicyError("the policy has no deny patterns")
@@ -410,6 +424,32 @@ def _git_push_gate(command):
     return max(results, key=rank.__getitem__)
 
 
+_FETCH = re.compile(r"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(?:\.exe)?\s", re.I)
+_SAVED_AS = re.compile(r"(?:\s-\w*o\s*|\s--output[=\s]\s*|\s--output-document[=\s]\s*|\s-outfile\s+|>\s*)"
+                       r"([^\s;&|<>]+)", re.I)
+_URL_FILE = re.compile(r"\bhttps?://[^\s?#]*/([\w.-]+)")
+_INTERPRETER = re.compile(r"^(?:(?:ba|z|da|k|fi)?sh|source|\.|python[\d.]*|py|node|perl|ruby|php|pwsh"
+                          r"|powershell)(?:\.exe)?$", re.I)
+
+
+def _runs_download(text):
+    """True when a command downloads a file and a later one runs it (`curl -o i.sh URL &&
+    bash i.sh`). `text` is the normalized command: no quotes, escapes already resolved."""
+    saved = set()
+    for segment in _flat(text):
+        words = [w for w in segment.replace("(", " ").split() if w not in _WRAPPERS]
+        if saved and words:
+            target = words[0]
+            if _INTERPRETER.search(target.rsplit("/", 1)[-1]):
+                target = next((w for w in words[1:] if not w.startswith("-") or w == "-"), "")
+            if target.replace("\\", "/").rsplit("/", 1)[-1] in saved:
+                return True
+        if _FETCH.search(segment + " "):
+            names = _SAVED_AS.findall(segment) + _URL_FILE.findall(segment)
+            saved.update(n.replace("\\", "/").rsplit("/", 1)[-1] for n in names)
+    return False
+
+
 def decide(command, policy):
     """Returns (decision, reason) or (None, None) when the command is routine.
 
@@ -452,7 +492,73 @@ def explain(command, policy):
     for group, regex, pattern, source in policy["ask"]:
         if seg_match(regex):
             return "ask", group, pattern, source
+    # Rules about how commands combine (a download piped into a shell, SQL piped into a client).
+    for group, regex, pattern, source in policy["ask_whole"]:
+        if regex.search(command) or regex.search(normalized):
+            return "ask", group, pattern, source
+    if _runs_download(normalized):
+        return "ask", "remote-code", "(built-in: runs a file it just downloaded)", "-"
     return "allow", None, None, None
+
+
+def _strings(value, keys, found, depth=0, under=False):
+    """Collects the strings stored under one of `keys`, at any depth up to 6."""
+    if depth > 6:
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _strings(item, keys, found, depth + 1, under or str(key).lower() in keys)
+    elif isinstance(value, list):
+        if under and value and all(isinstance(v, str) for v in value):
+            found.append(" ".join(value))  # ["bash", "-c", "..."] or a list of statements
+        else:
+            for item in value:
+                _strings(item, keys, found, depth + 1, under)
+    elif isinstance(value, str) and under:
+        found.append(value)
+
+
+def mcp_decision(tool, tool_input, cwd, policy):
+    """Returns (decision, group or reason, is_reason) for an MCP tool call. The strictest of the
+    checks wins; an action that only reads and carries no SQL or command passes."""
+    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", tool).replace("-", "_").lower()
+    action = snake.rsplit("__", 1)[-1].rsplit("/", 1)[-1]
+    asks = []
+
+    commands = []
+    _strings(tool_input, {"command", "cmd", "script", "shell_command"}, commands)
+    for command in commands:
+        decision, group = decide(command, policy)
+        if decision == "deny":
+            return "deny", group, False
+        if decision:
+            asks.append(group)
+
+    statements = []
+    keys = {"sql", "statement", "statements"}
+    if MCP_DATABASE.search(snake):
+        keys |= {"query", "queries"}
+    _strings(tool_input, keys, statements)
+    for sql in statements:
+        # A comment can hide a keyword (DROP/**/TABLE) or hold a harmless one: read both ways.
+        for text in (sql, SQL_COMMENT.sub(" ", sql)):
+            for group, regex, _pattern, _source in policy["deny"]:
+                if group == "deletion" and regex.search(text):
+                    return "deny", group, False
+            asks += [group for group, regex, _p, _s in policy["sql_ask"] if regex.search(text)]
+
+    if not MCP_READS.search(action):
+        paths = []
+        _paths_in(tool_input, paths)
+        decision, reason = file_decision({}, cwd, paths)
+        if decision:
+            return decision, reason, True
+
+    # mcp_server_tool gives no clean split between server and action, so the whole name is read.
+    names = {action, re.sub(r"^mcp_+", "", snake)} if "__" not in snake else {action}
+    asks += [group for group, regex, _p, _s in policy["mcp_ask"]
+             if any(regex.search(name) for name in names)]
+    return ("ask", asks[0], False) if asks else (None, None, False)
 
 
 def _normalize(path, cwd):
@@ -499,7 +605,8 @@ def _paths_in(value, found, depth=0):
 
 
 def classify(data, agent):
-    """Returns (kind, command, paths, cwd): kind is "shell", "file" or None (not guarded)."""
+    """Returns (kind, command, paths, cwd): kind is "shell", "file", "read", "mcp" or None (not
+    guarded). For "mcp", command is the tool name and paths its input."""
     cwd = data.get("cwd") or ""
     if agent == "claude":
         tool = data.get("tool_name")
@@ -508,6 +615,10 @@ def classify(data, agent):
             return "file", "", None, cwd
         if tool in SHELL_TOOLS:
             return "shell", tool_input.get("command", "") or "", None, cwd
+        if tool == "Read":
+            return "read", "", [str(tool_input.get("file_path") or "")], cwd
+        if isinstance(tool, str) and tool.startswith("mcp__"):
+            return "mcp", tool, tool_input, cwd
         return None, "", None, cwd
     # Copilot sends toolName/toolArgs (toolArgs may be a JSON string); the PascalCase
     # alias and Kiro send tool_name/tool_input.
@@ -524,6 +635,8 @@ def classify(data, agent):
     if not isinstance(tool_input, dict):
         tool_input = {}
     name = tool.lower()
+    if MCP_NAME.search(name) or data.get("hook_event_name") == "beforeMCPExecution":
+        return "mcp", tool, tool_input, cwd
     if name in {t.lower() for t in SHELL_TOOLS} or name in OTHER_SHELL_TOOLS:
         command = tool_input.get("command") or tool_input.get("cmd") or ""
         if isinstance(command, list):  # e.g. ["bash", "-lc", "..."]
@@ -569,6 +682,16 @@ def _emit(decision, reason):
     print(json.dumps(payload))
 
 
+WHY = {
+    "infra": "changes live infrastructure",
+    "data": "changes or deletes stored data",
+    "secrets": "exposes a file that holds credentials",
+    "remote-code": "runs code downloaded from the network without a review",
+    "review-bypass": "skips a review or a project check",
+    "mcp-change": "an MCP tool that changes or deletes something outside this project",
+}
+
+
 def _reason(decision, group):
     if group == "deploy-push-main":
         return ("GATE [deploy]: git push to main or master — human approval required. "
@@ -585,6 +708,9 @@ def _reason(decision, group):
         return (f"GATE [{group}]: catastrophic/irreversible action under the gate "
                 f"policy in CLAUDE.md. The loop does not run this. Review it and run "
                 f"it yourself, by hand, in your terminal.")
+    if group in WHY:
+        return (f"GATE [{group}]: {WHY[group]} — human approval required. "
+                f"Approve to run it, or deny.")
     return (f"GATE [{group}]: irreversible action — human approval required. "
             f"Approve to run it, or deny.")
 
@@ -651,12 +777,23 @@ def main(argv):
         if decision:
             _emit(decision, reason)
         return 0
-    if kind != "shell":
+    if kind == "read":
+        if any(ENV_FILE.search(p.replace("\\", "/").lower()) for p in paths):
+            _emit("deny", "GATE [secrets]: .env files hold credentials, so the agent does not read "
+                          "them. Use .env.example for the variable names, or ask the user.")
+        return 0
+    if kind not in ("shell", "mcp"):
         return 0
 
     try:
         policy = load_policy(policy_path)
-        decision, group = decide(command, policy)
+        if kind == "mcp":
+            decision, group, is_reason = mcp_decision(command, paths, cwd, policy)
+            if is_reason:
+                _emit(decision, group)
+                return 0
+        else:
+            decision, group = decide(command, policy)
     except Exception as exc:  # fail closed: a broken gate must not let commands through
         _emit("deny", f"GATE [policy]: the gate could not check this command ({exc}). "
                       f"Nothing runs until gate-policy.json (next to the gate hook) is fixed by hand.")
