@@ -54,8 +54,8 @@ import tempfile
 
 REPO_URL = "https://github.com/mmeneze/stackrangers.git"
 # The pinned release. Update with scripts/pin_release.py, never by hand.
-PINNED_REF = "v3.8.1"
-PINNED_COMMIT = "a63b7988b267bbf8acb6b7587091a03eae2b298c"
+PINNED_REF = "v3.8.2"
+PINNED_COMMIT = "42547f07400819563ea0be0ab0b0e4ab74b510db"
 TARGETS = ("copilot", "kiro", "codex", "cursor")
 # Hook configs shared with other tools: StackRangers' entries are merged into them.
 SHARED_CONFIGS = ("codex", "cursor")
