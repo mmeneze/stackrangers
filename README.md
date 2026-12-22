@@ -23,18 +23,29 @@ Linux and Windows.
   or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
 </p>
 
-> Built by MnzAI Labs. v2.4.0. Apache-2.0.
+> Built by MnzAI Labs. v3.6.0. Apache-2.0.
 
 ---
 
-## What the reviewers catch
+## Benchmark: where it wins and where it loses
 
-In a side-by-side test (December 2026), the same feature request went to StackRangers v1.3.0 and to
-Superpowers 7.0.2, from the same commit of a real product, with the same model. Both finished with every test green. A blind review then found
-**0 escaped bugs in the StackRangers change and 3 in the other one**, including a blocker that broke
-the feature's central rule while every test passed. StackRangers cost more to get there: about 46%
-more in API-equivalent tokens. One round is a signal, not proof; the [benchmark kit](benchmark/)
-lets anyone repeat it, and new rounds go in its ledger.
+Same request, same commit, same model, against Superpowers 7.0.2 (December 2026). An escaped bug is
+a blocker or medium bug that the workflow's own tests and reviews missed.
+
+| Round | Task | StackRangers | Escaped bugs | Cost (API-equivalent) |
+|---|---|---|---|---|
+| 1 | A | v1.3.0 | **0** vs 3 | US$19.26 vs **13.16** |
+| 2 | A, replayed | v3.0.0 | **1** vs 3 (round 1 result) | US$17.64 vs **13.16** |
+| 3 | B, new and small | v3.1.0 | 0 vs 0 | US$12.40 vs **3.27** |
+
+- **Round 1**: one of the three bugs was a blocker that broke the feature's central rule while every
+  test passed.
+- **Round 3**: StackRangers lost. Quality tied, at 3.8 times the cost and 2.9 times the time (28.5 vs
+  9.9 minutes), and it needed one human intervention against none.
+
+On a small, well-specified task the full workflow is not worth its cost. Light mode (v3.3.0, the
+default for small tasks) was built in response, and **we have not measured it yet**. Three rounds are
+a signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
 
 ---
 
@@ -191,11 +202,9 @@ project. Details in the [manual](docs/manual.md#gates).
 
 StackRangers sits in the same space as spec-driven and workflow frameworks for coding agents.
 Its focus is the **verification layer**: specialist read-only reviewers, a deterministic gate
-hook and evals for AI behavior. In a side-by-side test on a real feature (December 2026), it
-tied a general-purpose workflow plugin on rework and human interventions; in a blind review,
-the other run shipped 3 bugs that passed its own tests (one blocking) and StackRangers' run
-shipped none, at a higher token cost. v1.0.0 includes the changes made to cut that cost
-(delta re-reviews, evidence reuse, capped reports).
+hook and evals for AI behavior. Use it when a missed bug or an unwanted
+ deploy costs more than the extra tokens; the [benchmark](#benchmark-where-it-wins-and-where-it-loses)
+shows both sides of that trade.
 
 ---
 
@@ -205,16 +214,17 @@ shipped none, at a higher token cost. v1.0.0 includes the changes made to cut th
 .claude-plugin/marketplace.json      # the "stackrangers" marketplace, listing the plugin
 claude/              # the payload: the "ranger" plugin, or your project's .claude/ when copied
   .claude-plugin/    # plugin.json
-  agents/            # 7 read-only subagents (ranger-*)
-  skills/            # 7 ranger-* commands + 6 methodology skills
+  agents/            # 8 subagents (ranger-*): 7 reviewers + the acceptance tester
+  skills/            # 7 commands (/ranger:*) + 6 methodology skills
                      # (setup/resources/CLAUDE.template.md: the operating contract)
-  hooks/             # gate-guard.py + gate-policy.json (patterns) + policies/ (presets)
+  hooks/             # gate-guard.py + gate-policy.json (patterns)
                      # + py.sh and run-hook.cmd (Python finders, fail closed)
                      # + hooks.json (plugin hooks)
   settings.json      # copy mode: permission allowlist + hooks
   CHANGELOG.md, VERSION
 docs/manual.md       # user manual
-scripts/install.sh   # copy-mode installer
+scripts/install.sh   # copy-mode installer (install.py: Copilot, Codex, Cursor, Kiro)
+benchmark/           # side-by-side test kit and its ledger
 tests/               # gate and spec validator tests (CI on Linux, macOS and Windows)
 .github/workflows/publish-dist.yml   # publishes claude/ to the dist branch
 ```

@@ -95,7 +95,11 @@ codebases and their hidden tests private.
 | Round | Task | StackRangers | Other side | Result |
 |---|---|---|---|---|
 | 2026-12-10-r1 | private-001 | v1.3.0 (as MnzTeam) | Superpowers 7.0.2 | 1–1: StackRangers 0 escaped bugs vs 3; Superpowers 31% cheaper |
-
 | 2026-12-14-r2 | private-001 | v3.0.0 (ranger plugin) | Superpowers 7.0.2 (round 1 result, not re-run) | 1–1: StackRangers 1 escaped bug vs 3; Superpowers 25% cheaper |
+| 2026-12-14-r3 | private-002 | v3.1.0 | Superpowers 7.0.2 | 0–2: no escaped bugs on either side; Superpowers 74% cheaper, 65% faster and no intervention vs 1 |
 
-Round 2 replays the same task against the recorded round 1 result. Its hidden tests found one medium bug in StackRangers 3.0.0 that its own reviewers missed (the hour map drops unscored posts once one post has a score). The next round should use a new task, so a framework cannot have been tuned to this one.
+Round 2 replays the same task against the recorded round 1 result. Its hidden tests found one medium bug in StackRangers 3.0.0 that its own reviewers missed (the hour map drops unscored posts once one post has a score).
+
+Round 3 used a new task that neither side had seen. It was small and well specified, and
+StackRangers lost it: the same quality at 3.8 times the cost. The light mode added in v3.3.0 answers
+that result and still has to be measured on this task.
