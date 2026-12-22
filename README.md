@@ -23,7 +23,7 @@ Linux and Windows.
   or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
 </p>
 
-> Built by MnzAI Labs. v3.6.0. Apache-2.0.
+> Built by MnzAI Labs. v3.7.0. Apache-2.0.
 
 ---
 
