@@ -3,6 +3,12 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.8.2 — an accurate plugin listing
+- **Plugin README**: said StackRangers makes no network calls, but `/ranger:check <PR>` fetches the pull request from GitHub and may read its CI status. The new "Data and network" section says so.
+- **Plugin README**: now shows what the full build flow costs, including the rounds it lost, and that the gate is not a sandbox.
+- **`plugin.json`**: the description says what the plugin does and that it needs Python 3.8+.
+- No change in behavior.
+
 ## v3.8.1 — the check scanner closes the gaps its first live run found
 - **Hidden instructions**: invisible tag characters after a black flag emoji were not reported. Only the flags of England, Scotland and Wales pass now. Runs of variation selectors are a BLOCKER, and more invisible characters are flagged.
 - **Long lines**: a credential or install script after the 20,000th character of a line was missed. Whole lines are scanned now, in every file type.

@@ -1,53 +1,80 @@
 # StackRangers
 
-**Spec tools tell your agent what to build. StackRangers checks what it built.**
+StackRangers adds a verification layer to Claude Code. It reviews finished changes, builds
+features with tests and separate reviewers, and stops risky commands until you approve them.
 
-StackRangers is an agentic engineering team for Claude Code. Describe a feature with
-`/ranger:build`. The agent writes a short spec with checkable acceptance criteria, implements it,
-runs your tests and sends the change to read-only reviewers for architecture, security, code,
-design, tests, AI evals and repo standards. It fixes what they find and stops only when the
-criteria are met or a gate needs you.
+## What you can do with it
 
-```
-/ranger:build add CSV export to the reports page
-```
+- `/ranger:check 42` reviews pull request 42 and ends in GO or NO-GO. It treats the change as
+  untrusted: it never checks it out or runs its code. With no number, it reviews your current
+  branch.
+- `/ranger:build add CSV export to the reports page` sets acceptance criteria, implements the
+  feature, runs your tests and fixes what the review finds. Small tasks use a lighter flow with no
+  subagents.
+- `/ranger:instrument src/api` audits error handling and logging and proposes where to add log
+  points. It changes nothing.
 
-Type `/ranger:` to see the other skills: `check`, `idea`, `setup`, `daily-check`, `instrument`,
-`repo-setup` and `retro`.
+Type `/ranger:` to see the other skills.
 
-To install it in Claude Code from its own marketplace:
+## The approval gate
 
-```
-/plugin install ranger --marketplace mmeneze/stackrangers
-```
+A hook checks shell commands, MCP tool calls, edits to the guardrails and reads of `.env` files
+before they run.
 
-## What it runs on your machine
+- It asks you first about deploys, infrastructure and database changes, permission changes, access
+  to secrets files, downloaded scripts, and merging or skipping checks.
+- It always denies commands such as deleting a root or home folder, disk wipes and `DROP TABLE`,
+  and opening `.env` with the Read tool.
 
-- **A PreToolUse hook** (`hooks/gate-guard.py`, started by `hooks/py.sh` with your local
-  Python 3.8+) checks each shell command, each MCP tool call, each edit of the guardrails and
-  each read of a `.env` file. Deploys, infrastructure and database changes, permission changes,
-  secrets files, downloaded scripts, and merging or skipping checks ask you first. Reading `.env`
-  is denied. Catastrophic commands, such
-  as deleting a root or home folder, disk wipes or `DROP`/`TRUNCATE`, are always denied. Without
-  Python, the gate fails closed and blocks shell commands.
-- **A Stop hook** runs `skills/spec-writing/scripts/validate_specs.py` on the project's `specs/`
-  and `docs/behavior/` and reports structural errors. It never blocks a session.
-- **A SessionStart hook** prints a one-line reminder of how the gates work.
+The gate matches command text. It is not a sandbox: it does not inspect a script the agent writes
+and then runs. Keep production credentials out of the agent's environment.
 
-## Data and network
+## What it costs
 
-StackRangers makes no network calls and sends nothing off your machine. It reads your project's
-files and writes specs and docs inside your repository. It stores nothing else.
+The full build flow costs more than a lighter workflow. In our latest benchmark (v3.8.1, December
+2026) it cost 1.7 and 2.0 times as much as another workflow plugin on two tasks and did not catch
+more bugs: none escaped on either side in one, and 2 escaped against 1 in the other. The light flow
+matched that plugin's cost and quality on the smaller task, but needed one human intervention. In
+older rounds the full flow let fewer bugs through on one of the tasks (0 and 1 against 3). These are
+single runs on two tasks: a signal, not proof.
+[All the numbers](https://github.com/mmeneze/stackrangers/tree/main/benchmark).
+
+## What runs on your machine
+
+- A **PreToolUse hook** runs the gate with your local Python 3.8 or later, using only the standard
+  library. Without Python, it blocks shell commands instead of letting them through.
+- A **Stop hook** checks the structure of the project's specs and behavior docs. It never blocks a
+  session.
+- A **SessionStart hook** prints a short reminder of how the gate works.
 
 `settings.json` in this folder is the template that the copy installer (`scripts/install.sh`)
 writes to a project's `.claude/settings.json` for installs without the plugin. The plugin's own
 hooks are the three above, in `hooks/hooks.json`.
 
-## More
+## Data and network
 
-- Site: https://stackrangers.mnzailabs.com
-- Manual, benchmark kit and other hosts (Copilot, Codex, Cursor, Kiro):
-  https://github.com/mmeneze/stackrangers
-- Issues: https://github.com/mmeneze/stackrangers/issues
+StackRangers has no telemetry and sends nothing to its authors. To review a pull request,
+`/ranger:check` fetches it from the repository's GitHub remote with git, and may read its CI status
+with the GitHub CLI, using the access you already have. It saves the collected diff on your machine,
+outside the repository. Builds write code, tests, specs and docs in your project and run your
+project's own commands, which may use the network.
+
+## Install from its own marketplace
+
+```sh
+claude plugin marketplace add mmeneze/stackrangers
+claude plugin install ranger@stackrangers
+```
+
+Then open a new Claude Code session in your project and run `/ranger:setup`, or go straight to
+`/ranger:check`.
+
+## Support
+
+- [Site](https://stackrangers.mnzailabs.com)
+- [Manual](https://github.com/mmeneze/stackrangers/blob/main/docs/manual.md), also for Copilot,
+  Codex, Cursor and Kiro
+- [Issues](https://github.com/mmeneze/stackrangers/issues)
+- [Security reports](https://github.com/mmeneze/stackrangers/security)
 
 Apache-2.0. Built by MnzAI Labs.
