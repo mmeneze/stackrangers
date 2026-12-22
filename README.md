@@ -46,6 +46,9 @@ lets anyone repeat it, and new rounds go in its ledger.
 - **Reviewers that only review.** Seven read-only reviewers (architecture, security, code,
   design, tests, AI evals, repo standards) run in isolated contexts and return short verdicts.
   They never edit code, so the main session stays the single builder.
+- **Checks work it did not build.** `/ranger-check 42` reviews a pull request from anyone, or the
+  branch another agent left you. It treats the change as untrusted: it never checks it out or runs
+  its code, and a script scans it for hidden characters, leaked keys, install scripts and CI traps.
 - **Gates in code, not in prose.** The `gate-guard` hook inspects every shell command and every
   edit of the guardrails, in each agent. Deploys, production migrations and permission changes
   need your approval; catastrophic commands (`rm -rf /`, `Remove-Item -Recurse C:\`, `DROP TABLE`,
@@ -135,6 +138,7 @@ For Codex, use `$ranger-build add CSV export`.
 | Command | What it does |
 |---|---|
 | `/ranger-build <description>` | Builds a feature end to end: goal → spec & plan → implement → verify → fix & repeat → readiness → stop at the gate. |
+| `/ranger-check [PR \| base..head]` | Reviews a finished change before merge, whoever wrote it: your branch, a pull request or another agent's work. Read-only, no setup, ends in GO or NO-GO. |
 | `/ranger-idea <description>` | Turns an idea into a lean PRD, an architecture review and a queue of specs ready for `/ranger-build`. Implements nothing. |
 | `/ranger-instrument [area]` | Audits error handling and logging and proposes a plan of log points. Changes nothing. |
 | `/ranger-retro [scope]` | Turns a repeated correction or surprise into a durable instruction (CLAUDE.md line, skill, hook or eval). |
@@ -206,7 +210,7 @@ shipped none, at a higher token cost. v1.0.0 includes the changes made to cut th
 claude/              # the payload: the "ranger" plugin, or your project's .claude/ when copied
   .claude-plugin/    # plugin.json
   agents/            # 7 read-only subagents (ranger-*)
-  skills/            # 7 ranger-* commands + 6 methodology skills
+  skills/            # 8 ranger-* commands + 6 methodology skills
                      # (setup/resources/CLAUDE.template.md: the operating contract)
   hooks/             # gate-guard.py + gate-policy.json (patterns) + policies/ (presets)
                      # + py.sh and run-hook.cmd (Python finders, fail closed)

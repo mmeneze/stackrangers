@@ -18,6 +18,9 @@ Bash and PowerShell command in the projects that install it.
   prompts; **`claude/hooks/hooks.json`** wires the same gate into the plugin, where it also
   checks file edits against the guardrails.
 - **`scripts/install.sh`** writes into your project's `.claude/`. Read it before piping it to bash.
+- **`claude/skills/check/`** reads changes written by strangers. The skill and
+  `scripts/scan_diff.py` must treat them as data: never check them out, run their code or print a
+  credential they contain, and report nothing as safe when the change could not be collected.
 
 The gate hook is a conservative backstop, not a sandbox: it only sees shell commands and matches
 patterns. Scripts the agent runs (`bash cleanup.sh`, `python -c …`) are not inspected; see the

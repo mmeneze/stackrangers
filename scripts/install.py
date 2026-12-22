@@ -73,7 +73,8 @@ SKILL_MARKER = ".stackrangers-installed"
 # The command skills. In the Claude Code plugin they are namespaced (/ranger:build), so the
 # payload keeps the short names; every other host has no namespace, so the installer writes
 # them as ranger-<name> (/ranger-build, $ranger-build) to keep generic names like /build free.
-COMMAND_SKILLS = ("build", "daily-check", "idea", "instrument", "repo-setup", "retro", "setup")
+COMMAND_SKILLS = ("build", "check", "daily-check", "idea", "instrument", "repo-setup", "retro",
+                  "setup")
 _COMMANDS = "|".join(re.escape(name) for name in COMMAND_SKILLS)
 
 

@@ -101,7 +101,7 @@ main() {
   # they become ranger-<name> (/ranger-build), as in v2. A payload older than 3.0.0 already
   # has ranger-* folders and is left as it is.
   local cmd md
-  for cmd in build daily-check idea instrument repo-setup retro setup; do
+  for cmd in build check daily-check idea instrument repo-setup retro setup; do
     if [ -d "$tmp/payload/skills/$cmd" ]; then
       mv "$tmp/payload/skills/$cmd" "$tmp/payload/skills/ranger-$cmd"
       sed -e "s/^name: $cmd\$/name: ranger-$cmd/" "$tmp/payload/skills/ranger-$cmd/SKILL.md" \
@@ -109,8 +109,8 @@ main() {
     fi
   done
   find "$tmp/payload" -name '*.md' -type f | while IFS= read -r md; do
-    sed -E -e 's#/ranger:(build|daily-check|idea|instrument|repo-setup|retro|setup)#/ranger-\1#g' \
-      -e 's#skills/(build|daily-check|idea|instrument|repo-setup|retro|setup)/#skills/ranger-\1/#g' \
+    sed -E -e 's#/ranger:(build|check|daily-check|idea|instrument|repo-setup|retro|setup)#/ranger-\1#g' \
+      -e 's#skills/(build|check|daily-check|idea|instrument|repo-setup|retro|setup)/#skills/ranger-\1/#g' \
       "$md" > "$md.tmp" && mv "$md.tmp" "$md"
   done
 

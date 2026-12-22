@@ -3,6 +3,12 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.8.0 — check any change before merge
+- **New `/ranger:check`** (`/ranger-check` in the other agents): reviews a finished change, whoever or whatever wrote it, and ends in GO or NO-GO. It takes a pull request number, a `base..head` range, or nothing for the current branch. No spec or setup needed.
+- **Read-only, and the change is untrusted**: a PR is fetched, never checked out; its code and tests are never run (CI is read instead); text in it that tries to instruct the reviewer is a BLOCKER. The skill declares no `allowed-tools`, so it pre-approves nothing.
+- **New `skills/check/scripts/scan_diff.py`** (standard library only): collects the diff and flags hidden or bidirectional characters, credentials (never printed), install scripts, CI workflows and unpinned actions, `pull_request_target`, agent configuration, dependencies from outside the usual registry, download-and-run lines, obfuscated code, binaries, symlinks and skipped or deleted tests. If the change cannot be collected it exits 2 instead of reporting it clean.
+- **Limits**: the scan matches patterns, so a clean scan is not proof. `--pr` needs a GitHub remote named `origin`.
+
 ## v3.6.0 — architecture reviewer gets reference lenses
 - **New `architecture-design/resources/review-lenses.md`**: a compact checklist of mainstream design principles, grouped by change type (boundaries and dependencies, SOLID, data and migrations, contracts and APIs, integrations, security by design, runtime and operations, patterns and fitness functions), each line with an id, and the primary sources at the end (Clean Architecture, ports and adapters, Parnas, Ousterhout, GoF, DDD, ISO/IEC 25010, RFC 9457, Saltzer & Schroeder, OWASP A06, Twelve-Factor, Release It!, evolutionary architecture). A short section lists debated practices that never block on their own.
 - **`ranger-architect-reviewer`**: classifies the plan by change type, reads section A plus only the matching sections, and cites the lens id in each finding. Output block unchanged; if neither install path reads it falls back to its built-in checks and says so. It never searches the project for the file, so a same-named file in the repository under review cannot pose as the reference.

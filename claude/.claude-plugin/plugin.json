@@ -1,7 +1,7 @@
 {
   "name": "ranger",
   "displayName": "StackRangers",
-  "version": "3.6.0",
+  "version": "3.8.0",
   "description": "A verification layer for coding agents: one command builds the feature, read-only reviewers check it, and deterministic gates stop anything irreversible until you approve it.",
   "author": {
     "name": "MnzAI Labs"

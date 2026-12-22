@@ -12,7 +12,7 @@ criteria are met or a gate needs you.
 /ranger:build add CSV export to the reports page
 ```
 
-Type `/ranger:` to see the other skills: `idea`, `setup`, `daily-check`, `instrument`,
+Type `/ranger:` to see the other skills: `check`, `idea`, `setup`, `daily-check`, `instrument`,
 `repo-setup` and `retro`.
 
 To install it in Claude Code from its own marketplace:
