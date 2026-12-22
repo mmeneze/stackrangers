@@ -5,7 +5,7 @@ the version here and in `VERSION`, and describe the change.
 
 ## v3.8.2 — an accurate plugin listing
 - **Plugin README**: said StackRangers makes no network calls, but `/ranger:check <PR>` fetches the pull request from GitHub and may read its CI status. The new "Data and network" section says so.
-- **Plugin README**: now shows what the full build flow costs, including the round it lost, and that the gate is not a sandbox.
+- **Plugin README**: now shows what the full build flow costs, including the rounds it lost, and that the gate is not a sandbox.
 - **`plugin.json`**: the description says what the plugin does and that it needs Python 3.8+.
 - No change in behavior.
 

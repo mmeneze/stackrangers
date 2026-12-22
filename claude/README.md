@@ -31,10 +31,12 @@ and then runs. Keep production credentials out of the agent's environment.
 
 ## What it costs
 
-The full build flow uses more tokens than a lighter workflow. In three benchmark rounds against
-another workflow plugin, it cost 1.3 to 3.8 times as much. On one task it let 0 and 1 serious bugs
-through, against 3. On a second, small task quality was equal, so the extra cost bought nothing.
-Two tasks are a signal, not proof. The light flow has not been measured yet.
+The full build flow costs more than a lighter workflow. In our latest benchmark (v3.8.1, December
+2026) it cost 1.7 and 2.0 times as much as another workflow plugin on two tasks and did not catch
+more bugs: none escaped on either side in one, and 2 escaped against 1 in the other. The light flow
+matched that plugin's cost and quality on the smaller task, but needed one human intervention. In
+older rounds the full flow let fewer bugs through on one of the tasks (0 and 1 against 3). These are
+single runs on two tasks: a signal, not proof.
 [All the numbers](https://github.com/mmeneze/stackrangers/tree/main/benchmark).
 
 ## What runs on your machine
