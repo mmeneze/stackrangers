@@ -17,12 +17,13 @@ Full readiness is mandatory before any deploy and for L unless deployment is exc
 ```
 Tests: <command and counts>
 Lint: <result or justified N/A>
-Reviews: <verdicts, no open BLOCKER>
+Reviews: <verdicts; no open BLOCKER; findings not fixed: n>
 Rollback: revert <commits and any recovery steps>
 Migrations: <none or plan>
 Secrets: <none or handling verified> | GO or NO-GO
 ```
 
+Never GO with a known violation of the request, whatever severity the reviewer gave it.
 Short GO covers the build only. For standalone releases and deployment use the full checklist below.
 
 ## Full review
@@ -40,7 +41,8 @@ reporting NO-GO and stopping.
 - [ ] **Green evals** (when the change touches AI) — `run_evals.py` with no regression in the
       regression set; **baseline intact** (not updated without human approval). Run it through
       `ranger-eval-runner`.
-- [ ] **No BLOCKER** — `ranger-code-reviewer` and `ranger-security-auditor` returned with no open BLOCKER.
+- [ ] **No BLOCKER** — `ranger-code-reviewer` and `ranger-security-auditor` returned with no open BLOCKER,
+      and no open finding breaks a prohibition or criterion of the request.
 - [ ] **Specs and behavior map valid** — `validate_specs.py --spec <active spec>` exits 0 with
       no S8 warning left, and the Behavior change section is consolidated into
       `docs/behavior/` (or the spec sets `no_behavior_change: true`). N/A when the change has

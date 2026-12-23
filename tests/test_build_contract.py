@@ -36,7 +36,8 @@ class BuildContract(unittest.TestCase):
         self.assertIn("argument-hint: \"[--light|--full]", build)
         light = build.split("## Light mode", 1)[1].split("\n## ", 1)[0]
         for marker in ("S and M run light by default", "reuses an existing auth check or scope", "`--light`", "`--full`", "never run",
-                       "No spec file", "No subagents", "One review, in the main session",
+                       "No spec file", "No subagents, except one reviewer for M", "One review",
+                       "one independent reviewer", "Not fixed",
                        "Final gate (mandatory)", "never deploys", "Escalate", "15 turns",
                        "How the team reasoned"):
             self.assertIn(marker, light)
@@ -44,6 +45,27 @@ class BuildContract(unittest.TestCase):
             self.assertIn(trigger, light)
         self.assertIn("Mode: light", build.split("## Light mode", 1)[0])
         self.assertIn("Light mode stops at its own report", build.split("## Stop", 1)[1])
+
+    def test_findings_are_judged_against_the_request(self):
+        root = Path(__file__).resolve().parents[1] / "claude"
+        build = (root / "skills/build/SKILL.md").read_text(encoding="utf-8")
+        rules = build.split("## Findings against the request", 1)[1].split("\n## ", 1)[0]
+        for marker in ("in every mode and size", "**BLOCKER**", "Never declare GO with a known violation",
+                       "**Not fixed** list", "or `none`", "must not break another rule"):
+            self.assertIn(marker, rules)
+        review = build.split("## Independent review", 1)[1].split("\n## ", 1)[0]
+        for marker in ("One foreground", "`review.diff`", "`request.md`", "reviewers/combined.md", "no agents"):
+            self.assertIn(marker, review)
+        self.assertIn("**Not fixed**", build.split("## Stop", 1)[1])
+        ready = "Reviews: <verdicts; no open BLOCKER; findings not fixed: n>"
+        self.assertIn(ready, build)
+        self.assertIn(ready, (root / "skills/release-readiness/SKILL.md").read_text(encoding="utf-8"))
+        for path in ("skills/build/reviewers/combined.md", "agents/ranger-code-reviewer.md",
+                     "agents/ranger-security-auditor.md"):
+            with self.subTest(path=path):
+                text = (root / path).read_text(encoding="utf-8")
+                for marker in ("prohibition and criterion", "concrete", "BLOCKER, however small", "Quote the rule"):
+                    self.assertIn(marker, text.replace("\n  ", " "))
 
     def test_validator_runs_through_the_python_launcher(self):
         skills = Path(__file__).resolve().parents[1] / "claude" / "skills"

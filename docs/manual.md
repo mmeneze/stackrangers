@@ -219,8 +219,11 @@ keeps the quality bar and drops the ceremony:
 
 - no spec file, archive, behavior map or spec validator: the acceptance criteria are printed
   in the goal and the transcript is the record;
-- no subagents: the main session writes the failing tests first (at most two per criterion),
-  implements, and reviews its own diff once against the combined review checklist;
+- no explorer, tester or test-runner agents: the main session writes the failing tests first (at
+  most two per criterion) and implements;
+- one review. **S**: the main session checks its own diff once. **M**: one independent reviewer gets
+  only the diff, your request word for word and the combined review checklist, not the author's
+  view of the work;
 - the final gate is unchanged: the full test suite (and lint, if the project has it) runs with
   visible output, followed by the six-line readiness block. Any failure is NO-GO.
 
@@ -234,7 +237,10 @@ are saved verbatim, with separate checkboxes and checks. The main session implem
 one criterion at a time and records evidence. Blind tests are limited to two per AC plus
 one boundary case per data rule. At 30 or more, the tester explains why.
 
-Reviews use the accumulated diff. Fix blockers before continuing. The short checkpoint
+Reviews use the accumulated diff. Fix blockers before continuing. In every mode, each finding is
+compared with the prohibitions and criteria of your request: if it breaks one, it is a BLOCKER
+whatever severity the reviewer gave it, and the build cannot end in GO. The report has a
+**Not fixed** list with every finding left open and why. The short checkpoint
 covers tests, lint, reviews, rollback, migrations and secrets. The final report ends with
 **How the team reasoned**, at most 12 lines about the work actually performed.
 

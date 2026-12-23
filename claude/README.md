@@ -10,7 +10,7 @@ features with tests and separate reviewers, and stops risky commands until you a
   branch.
 - `/ranger:build add CSV export to the reports page` sets acceptance criteria, implements the
   feature, runs your tests and fixes what the review finds. Small and medium tasks use a
-  lighter flow with no subagents.
+  lighter flow; medium ones still get one independent reviewer.
 - `/ranger:instrument src/api` audits error handling and logging and proposes where to add log
   points. It changes nothing.
 

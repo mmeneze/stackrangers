@@ -55,24 +55,30 @@ review, final test gate), without the ceremony around it.
 - **No spec file.** Do not write, archive or index a spec; skip behavior maps and the spec
   validator. Print the acceptance criteria as `AC-1: When …, then … — check: <command>` in
   the goal (supplied criteria verbatim). The transcript is the record.
-- **No subagents.** No Explore, acceptance tester, test runner or reviewer agents. Read only
-  the files you change and their nearest tests.
+- **No subagents, except one reviewer for M.** No Explore, acceptance tester or test runner.
+  Read only the files you change and their nearest tests.
 - **Tests first.** Per AC, write at most two failing tests (plus one boundary case per data
   rule), see them fail for the right reason, then implement. Reuse existing test helpers.
-- **One review, in the main session.** Once green, run `git diff <base>` once and check it
-  against `reviewers/combined.md` (next to this skill). Print its four-line block. A BLOCKER
-  is fixed and the area's tests rerun, with no second review.
+- **One review.** Once green, commit. Then:
+  - **S**: read `git diff <base>..HEAD` once in the main session and check it against the
+    request and `reviewers/combined.md` (next to this skill). Print its verdict block.
+  - **M**: one independent reviewer, as in **Independent review** below. The author does not
+    review M work alone.
+  - Settle the findings (**Findings against the request**, below). Fix, rerun the area's tests,
+    no second review.
 - **Final gate (mandatory).** Run the project's full test command once and lint if the project
   has it, in the foreground with the output visible (see **Cost rules**), then print the
-  six-line readiness block below. Any failure is NO-GO. Light mode never deploys: deployment always goes through the full flow.
+  six-line readiness block below. Any failure is NO-GO. Light mode never deploys: deployment
+  always goes through the full flow.
 - **Escalate** to full (and say so) the moment scope hits a full-mode trigger above. Keep
   the tests already written; then create the spec from the printed ACs.
 - **Commit** once green, or per cohesive group of ACs if the work spans several steps.
-- **Goal**: `AC-1..n pass with visible checks; <test command> exits 0; self-review has no
+- **Goal**: `AC-1..n pass with visible checks; <test command> exits 0; the review has no open
   BLOCKER; readiness GO; or stop after 15 turns.`
-- **Report**: changes, AC state with evidence, review verdict, readiness, rollback, and
-  **How the team reasoned** (main session only, plus skills actually used).
+- **Report**: changes, AC state with evidence, review verdict, **Not fixed**, readiness,
+  rollback, and **How the team reasoned** (main session, the M reviewer, skills actually used).
 
+## Goal
 Before starting the loop, write and **PRINT** the stop condition as a verifiable goal,
 derived from the spec's acceptance criteria (if the spec does not exist yet, derive it from
 the request and refine it in step 1). Use this template:
@@ -93,6 +99,25 @@ loop runs on self-discipline, as described below. In headless mode, the equivale
 **Goal honesty rule**: the condition must be provable **from the transcript**. Always run the
 check (tests, readiness) and leave its output visible before declaring yourself done. Never
 claim a criterion passed without the evidence of its execution in the transcript.
+
+## Independent review
+One foreground general-purpose agent (review-combined) for S and M in full mode and M in light
+mode. Outside the repository, save `git diff <base>..HEAD` as `review.diff` and the user's
+request, word for word, as `request.md`. Give the agent only those two paths and the path of
+`reviewers/combined.md`: not your summary, your doubts or the result you expect. Do not print
+the diff in the main session. If the host has no agents, do it as a separate pass that starts
+by rereading the request.
+
+## Findings against the request
+A reviewer's label is not the last word. Before readiness, in every mode and size:
+1. Compare each finding, whatever its severity, with every prohibition and criterion of the
+   request. If the finding means one of them is broken, even in one case or through code that
+   already existed, it is a **BLOCKER**: fix it.
+2. A fix must not break another rule of the request or change behavior nobody asked to change.
+3. Never declare GO with a known violation of the request. If you cannot fix it, it is NO-GO
+   and you say why.
+4. The report has a **Not fixed** list: every finding left open, one line each with the reason,
+   or `none`. Mentioning a violation there does not make it acceptable.
 
 ## Cost rules
 - No background agents, including Explore. Follow only the selected column. For M/L,
@@ -137,15 +162,15 @@ change metadata where applicable. This takes precedence over the full template.
    the next one resumes from the first unchecked item.
 3. **Verify.** Follow the test budget above with ranger-test-runner as selected.
    Once green, save `git diff <base>..HEAD > <tmp>/review.diff` and record HEAD.
-   S/M: one foreground general-purpose reviewer (review-combined) with
-   `reviewers/combined.md` next to this skill and the diff file. No parallel code or
+   S/M: one reviewer, as in **Independent review** above. No parallel code or
    security reviewer except the mandatory sensitive-change audit above.
-   L: send the file to ranger-code-reviewer and ranger-security-auditor together
-   in the foreground, plus ranger-design-reviewer for UI. Audit auth or payment
+   L: send the diff and the user's request, word for word, to ranger-code-reviewer and
+   ranger-security-auditor together in the foreground, plus ranger-design-reviewer for UI. Audit auth or payment
    changes immediately. For AI behavior run ranger-eval-runner. If a named reviewer
    is unavailable use a general agent with the corresponding review instructions,
    or a separate main-session pass if there are no agents.
-4. **Fix.** Failures, regressions or BLOCKERs stop progression. Fix, retest and
+4. **Fix.** Settle the findings (**Findings against the request** above). Failures,
+   regressions or BLOCKERs stop progression. Fix, retest and
    inspect only the delta since reviewed HEAD. In S/M verify fixes locally without
    another review call unless risk escalates. In L recall only affected reviewers.
 5. **Consolidate.** Skip this step and archive validation for S without an existing
@@ -164,7 +189,7 @@ Full readiness is mandatory before any deploy and for L unless deployment is exc
 ```
 Tests: <command and counts>
 Lint: <result or justified N/A>
-Reviews: <verdicts, no open BLOCKER>
+Reviews: <verdicts; no open BLOCKER; findings not fixed: n>
 Rollback: revert <commits and any recovery steps>
 Migrations: <none or plan>
 Secrets: <none or handling verified> | GO or NO-GO
@@ -179,7 +204,7 @@ Light mode stops at its own report above. On GO archive the spec under `specs/do
 INDEX. Where validation applies rerun the same validator without --spec. Errors reopen
 the loop. For surprises or corrections propose `/ranger:retro`, saving only if approved.
 
-Report changes, AC state and Progress log, spec path, verdicts, readiness, rollback and
+Report changes, AC state and Progress log, spec path, verdicts, **Not fixed**, readiness, rollback and
 any approved lesson. Ask "Do you approve the deploy?" before the closing block only
 when deployment is in scope. After explicit chat approval and full GO, run the deploy
 through gate-guard confirmation, check health and roll back on failure. Never deploy

@@ -61,7 +61,8 @@ signal, not proof: the [benchmark kit](benchmark/) has every number and lets you
 - **One command builds the whole feature.** `/ranger-build` sets checkable acceptance criteria,
   implements them, runs the tests, reviews the change, fixes what it finds and stops only when a
   verifiable condition is met, or at a gate. Large or risky work gets a written spec and separate
-  reviewers; small and medium work runs in a light mode, reviewed once in the main session.
+  reviewers. Small and medium work runs in a light mode: one independent reviewer for medium work, a
+  self-review for small work. A finding that breaks your request blocks GO.
 - **Reviewers that only review.** Seven read-only reviewers (architecture, security, code,
   design, tests, AI evals, repo standards) run in isolated contexts and return short verdicts.
   They never edit code, so the main session stays the single builder.
