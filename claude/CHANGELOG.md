@@ -3,6 +3,9 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.8.3 — the spec validator reads criteria that wrap
+- **Spec validator, S5 and S10**: only the first line of an acceptance criterion was read, so a `— check:` (or a "then") on a wrapped line or nested item was reported as missing. The whole criterion is read now, up to a blank line, a heading or the next item. A criterion with no check of its own is still an error.
+
 ## v3.8.2 — an accurate plugin listing
 - **Plugin README**: said StackRangers makes no network calls, but `/ranger:check <PR>` fetches the pull request from GitHub and may read its CI status. The new "Data and network" section says so.
 - **Plugin README**: now shows what the full build flow costs, including the rounds it lost, and that the gate is not a sandbox.

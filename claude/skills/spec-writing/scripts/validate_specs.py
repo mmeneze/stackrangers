@@ -59,6 +59,7 @@ REQUIRED_SPEC_KEYS = ("id", "repo", "theme", "title", "status", "created", "spec
 REQUIRED_MAP_KEYS = ("capability", "repo", "updated", "specs")
 STATUSES = ("draft", "approved", "done")
 AC_LINE = re.compile(r"^\s*-\s+\[[ xX]\]\s+AC-(\d+)\s*:(.*)$")
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 CHECK = re.compile(r"(?:—|–|--?)\s*check:\s*\S")
 SUBSECTIONS = {"added": "Added", "changed": "Changed", "removed": "Removed"}
 ITEM = re.compile(
@@ -269,12 +270,28 @@ def check_identity(spec, report):
         report.add("ERROR", spec.rel, 1, "S3", "file in specs/done/ without status: done")
 
 
+def criterion_text(lines, index, first):
+    """Text of a criterion plus its wrapped lines and nested items, joined with spaces.
+
+    It ends at a blank line, a heading, or a list item that is not nested under it.
+    """
+    indent = len(lines[index]) - len(lines[index].lstrip())
+    parts = [first.strip()]
+    for line in lines[index + 1:]:
+        if not line.strip() or line.startswith("#"):
+            break
+        if LIST_ITEM.match(line) and len(line) - len(line.lstrip()) <= indent:
+            break
+        parts.append(line.strip())
+    return " ".join(parts)
+
+
 def check_criteria(spec, report):
     for number, line in enumerate(spec.lines, start=1):
         match = AC_LINE.match(line)
         if not match:
             continue
-        ac, rest = match.group(1), match.group(2)
+        ac, rest = match.group(1), criterion_text(spec.lines, number - 1, match.group(2))
         if not CHECK.search(rest):
             report.add("ERROR", spec.rel, number, "S5",
                        f"AC-{ac} has no check — declare the command that proves the criterion")

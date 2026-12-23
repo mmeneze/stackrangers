@@ -1,7 +1,7 @@
 {
   "name": "ranger",
   "displayName": "StackRangers",
-  "version": "3.8.2",
+  "version": "3.8.3",
   "description": "Reviews code changes before you merge them, builds features against checkable acceptance criteria, and asks for your approval before risky commands. Needs Python 3.8+.",
   "author": {
     "name": "MnzAI Labs"
