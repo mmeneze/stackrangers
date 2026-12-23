@@ -9,8 +9,8 @@ features with tests and separate reviewers, and stops risky commands until you a
   untrusted: it never checks it out or runs its code. With no number, it reviews your current
   branch.
 - `/ranger:build add CSV export to the reports page` sets acceptance criteria, implements the
-  feature, runs your tests and fixes what the review finds. Small tasks use a lighter flow with no
-  subagents.
+  feature, runs your tests and fixes what the review finds. Small and medium tasks use a
+  lighter flow; medium ones still get one independent reviewer.
 - `/ranger:instrument src/api` audits error handling and logging and proposes where to add log
   points. It changes nothing.
 
@@ -33,8 +33,8 @@ and then runs. Keep production credentials out of the agent's environment.
 
 The full build flow costs more than a lighter workflow. In our latest benchmark (v3.8.1, December
 2026) it cost 1.7 and 2.0 times as much as another workflow plugin on two tasks and did not catch
-more bugs: none escaped on either side in one, and 2 escaped against 1 in the other. The light flow
-matched that plugin's cost and quality on the smaller task, but needed one human intervention. In
+more bugs: none escaped on either side in one, and 2 escaped against 1 in the other. The light flow,
+since v3.9.0 the default for medium tasks too, matched that plugin's cost and quality on the smaller task, but needed one human intervention. In
 older rounds the full flow let fewer bugs through on one of the tasks (0 and 1 against 3). These are
 single runs on two tasks: a signal, not proof.
 [All the numbers](https://github.com/mmeneze/stackrangers/tree/main/benchmark).

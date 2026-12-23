@@ -3,8 +3,19 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
-## v3.8.3 — the spec validator reads criteria that wrap
+## v3.9.1 — the spec validator reads criteria that wrap
 - **Spec validator, S5 and S10**: only the first line of an acceptance criterion was read, so a `— check:` (or a "then") on a wrapped line or nested item was reported as missing. The whole criterion is read now, up to a blank line, a heading or the next item. A criterion with no check of its own is still an error.
+
+## v3.9.0 — light mode for medium tasks, and the defects of rounds 4 to 6
+- **`/ranger:build` runs M tasks light by default**, including a new endpoint or MCP tool that reuses an existing auth check or scope unchanged. L work, auth changes, secrets, payments, migrations, deploys, new integrations and surface that is public or needs new access rules still run full. `--full` forces the complete flow. In round 5 light mode matched Superpowers in quality and cost, where the full flow cost 1.7 times as much. This default itself has not been measured yet.
+- **M tasks keep one independent reviewer in light mode**: a single foreground agent that gets the diff as a file, the request word for word and the review checklist, not the author's summary. S tasks still review their own diff.
+- **A finding that breaks the request blocks GO**, in every mode and size, whatever severity the reviewer gave it. Reviewers now read the request, try to break each prohibition and criterion with a concrete input, and quote the rule. In round 6 a reviewer saw a leak the request forbade, called it minor, and the build shipped it.
+- **New "Not fixed" list** in the build report: every finding left open and the reason, or `none`. The readiness line counts them.
+- **Checks run in the foreground**: the build never ends a turn to wait for a background command. In a headless run that stopped the work halfway (the one intervention of round 5).
+- **Spec validator, S8**: when a behavior is missing from the map, the message shows the expected heading, `### B-1: <short name>`. The build may read `behavior-template.md` when it creates a map.
+- **gate-guard, false positive**: inline `python -c` / `node -e` code was denied when a guardrail path appeared only in a *later* command of the same line. The rule now stops at the end of that command. Arguments, glued quotes and code with `$( )`, `$''` or backticks are checked as before.
+- **Reviewers**: items that were shown before and now disappear are a BLOCKER even when it was on purpose, unless the request asks for it. Filters for personal data in free text are tried with an @handle, an e-mail and a profile link with and without `https://`.
+- **Upgrading a copy install**: if you edited your `gate-policy.json`, take the first `deny_whole` entry from `gate-policy.json.new`. Plugin installs get it on update.
 
 ## v3.8.2 — an accurate plugin listing
 - **Plugin README**: said StackRangers makes no network calls, but `/ranger:check <PR>` fetches the pull request from GitHub and may read its CI status. The new "Data and network" section says so.

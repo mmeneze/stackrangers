@@ -351,6 +351,11 @@ def check_links(spec, items, maps, root_repo, report):
     level = "ERROR" if spec.status == "done" else "WARN"
     hint = "" if level == "ERROR" else " (not consolidated yet)"
     unlisted = set()
+
+    def not_there(ref, cap):
+        return (f"{ref} is not in docs/behavior/{cap}.md{hint}. A behavior is a level-3 heading with a colon, "
+                f"`### {ref}: <short name>`, and its rule (MUST / MUST NOT / MAY) goes below it")
+
     for number, kind, repo, cap, ref, _ in items:
         owner = repo or spec.repo
         if root_repo and owner != root_repo:
@@ -365,14 +370,14 @@ def check_links(spec, items, maps, root_repo, report):
         if not mapped.ok:
             continue
         if kind == "Changed" and ref not in mapped.behaviors:
-            report.add(level, spec.rel, number, "S8", f"{ref} is not in docs/behavior/{cap}.md{hint}")
+            report.add(level, spec.rel, number, "S8", not_there(ref, cap))
         elif kind == "Removed" and ref in mapped.behaviors:
             report.add(level, spec.rel, number, "S8", f"{ref} is still in docs/behavior/{cap}.md{hint}")
         elif kind == "Added" and ref == "B-new" and spec.status == "done":
             report.add("ERROR", spec.rel, number, "S8",
                        f"B-new left in a finished spec — write the number it got in docs/behavior/{cap}.md")
         elif kind == "Added" and ref != "B-new" and ref not in mapped.behaviors:
-            report.add(level, spec.rel, number, "S8", f"{ref} is not in docs/behavior/{cap}.md{hint}")
+            report.add(level, spec.rel, number, "S8", not_there(ref, cap))
         if spec.id not in mapped.specs() and cap not in unlisted:
             unlisted.add(cap)
             report.add(level, spec.rel, number, "S8",

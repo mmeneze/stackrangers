@@ -43,34 +43,42 @@ Then print `Mode: light` or `Mode: full` with the reason, and follow **Light mod
 when it is light.
 
 ## Light mode
-For small, well-specified work. Same quality bar (tests first, one review, final test gate),
-without the ceremony around it.
+For small and medium work with clear requirements. Same quality bar (tests first, one
+review, final test gate), without the ceremony around it.
 
-- **When.** S runs light by default. `--light` makes M run light too. L, auth, secrets,
-  payments, migrations, deploys, a new external integration or new exposed surface never run
-  light: print `Mode: full — <reason>` and follow the table. `--full` turns light off.
-  An S that resumes an existing spec or changes an existing capability map runs full.
+- **When.** S and M run light by default. A new endpoint or MCP tool is still light when it
+  reuses an existing auth check or scope unchanged. L, auth changes, secrets, payments,
+  migrations, deploys, a new external integration or a surface that is public or needs new
+  access rules never run light, not even with `--light`: print `Mode: full — <reason>` and
+  follow the table. `--full` turns light off. `--light` changes nothing here: it only states the
+  default. Work that resumes an existing spec or changes an existing capability map runs full.
 - **No spec file.** Do not write, archive or index a spec; skip behavior maps and the spec
   validator. Print the acceptance criteria as `AC-1: When …, then … — check: <command>` in
   the goal (supplied criteria verbatim). The transcript is the record.
-- **No subagents.** No Explore, acceptance tester, test runner or reviewer agents. Read only
-  the files you change and their nearest tests.
+- **No subagents, except one reviewer for M.** No Explore, acceptance tester or test runner.
+  Read only the files you change and their nearest tests.
 - **Tests first.** Per AC, write at most two failing tests (plus one boundary case per data
   rule), see them fail for the right reason, then implement. Reuse existing test helpers.
-- **One review, in the main session.** Once green, run `git diff <base>` once and check it
-  against `reviewers/combined.md` (next to this skill). Print its four-line block. A BLOCKER
-  is fixed and the area's tests rerun, with no second review.
+- **One review.** Once green, commit. Then:
+  - **S**: read `git diff <base>..HEAD` once in the main session and check it against the
+    request and `reviewers/combined.md` (next to this skill). Print its verdict block.
+  - **M**: one independent reviewer, as in **Independent review** below. The author does not
+    review M work alone.
+  - Settle the findings (**Findings against the request**, below). Fix, rerun the area's tests,
+    no second review.
 - **Final gate (mandatory).** Run the project's full test command once and lint if the project
-  has it, with the output visible, then print the six-line readiness block below. Any failure
-  is NO-GO. Light mode never deploys: deployment always goes through the full flow.
+  has it, in the foreground with the output visible (see **Cost rules**), then print the
+  six-line readiness block below. Any failure is NO-GO. Light mode never deploys: deployment
+  always goes through the full flow.
 - **Escalate** to full (and say so) the moment scope hits a full-mode trigger above. Keep
   the tests already written; then create the spec from the printed ACs.
 - **Commit** once green, or per cohesive group of ACs if the work spans several steps.
-- **Goal**: `AC-1..n pass with visible checks; <test command> exits 0; self-review has no
+- **Goal**: `AC-1..n pass with visible checks; <test command> exits 0; the review has no open
   BLOCKER; readiness GO; or stop after 15 turns.`
-- **Report**: changes, AC state with evidence, review verdict, readiness, rollback, and
-  **How the team reasoned** (main session only, plus skills actually used).
+- **Report**: changes, AC state with evidence, review verdict, **Not fixed**, readiness,
+  rollback, and **How the team reasoned** (main session, the M reviewer, skills actually used).
 
+## Goal
 Before starting the loop, write and **PRINT** the stop condition as a verifiable goal,
 derived from the spec's acceptance criteria (if the spec does not exist yet, derive it from
 the request and refine it in step 1). Use this template:
@@ -92,15 +100,39 @@ loop runs on self-discipline, as described below. In headless mode, the equivale
 check (tests, readiness) and leave its output visible before declaring yourself done. Never
 claim a criterion passed without the evidence of its execution in the transcript.
 
+## Independent review
+One foreground general-purpose agent (review-combined) for S and M in full mode and M in light
+mode. Outside the repository, save `git diff <base>..HEAD` as `review.diff` and the user's
+request, word for word, as `request.md`. Give the agent only those two paths and the path of
+`reviewers/combined.md`: not your summary, your doubts or the result you expect. Do not print
+the diff in the main session. If the host has no agents, do it as a separate pass that starts
+by rereading the request.
+
+## Findings against the request
+A reviewer's label is not the last word. Before readiness, in every mode and size:
+1. Compare each finding, whatever its severity, with every prohibition and criterion of the
+   request. If the finding means one of them is broken, even in one case or through code that
+   already existed, it is a **BLOCKER**: fix it.
+2. A fix must not break another rule of the request or change behavior nobody asked to change.
+3. Never declare GO with a known violation of the request. If you cannot fix it, it is NO-GO
+   and you say why.
+4. The report has a **Not fixed** list: every finding left open, one line each with the reason,
+   or `none`. Mentioning a violation there does not make it acceptable.
+
 ## Cost rules
 - No background agents, including Explore. Follow only the selected column. For M/L,
   wait for one read-only Explore summary (paths, conventions, commands, nearest tests)
   before reading only the missing ranges. Never duplicate exploration.
 - Default to Edit. For CRLF reread the exact lines and retry Edit. No Python or shell
   heredoc edits except mechanical changes across more than five files.
-- Never read the plugin's SKILL.md files, templates or validator source during a build.
+- Never read the plugin's SKILL.md files, templates or validator source during a build
+  (exception: `behavior-template.md`, when step 5 creates a map).
   Invoke skills by name and pass resources by path. Never write ~/.claude/.../memory.
   Durable lessons require approval through `/ranger:retro`.
+- Run tests, lint and other checks in the foreground, with the longest timeout the tool
+  allows for slow suites. Never end a turn to wait for a background command: a headless run
+  stops there, unfinished. If a check outlasts the timeout, run it in the background and poll
+  its output in the same turn until it exits.
 - Batch related calls. Test the criterion file at each step, the domain suite once at
   the end and the full suite only across domains. Recheck failures after fixes.
   Before compaction save progress and commit cohesive work.
@@ -130,22 +162,23 @@ change metadata where applicable. This takes precedence over the full template.
    the next one resumes from the first unchecked item.
 3. **Verify.** Follow the test budget above with ranger-test-runner as selected.
    Once green, save `git diff <base>..HEAD > <tmp>/review.diff` and record HEAD.
-   S/M: one foreground general-purpose reviewer (review-combined) with
-   `reviewers/combined.md` next to this skill and the diff file. No parallel code or
+   S/M: one reviewer, as in **Independent review** above. No parallel code or
    security reviewer except the mandatory sensitive-change audit above.
-   L: send the file to ranger-code-reviewer and ranger-security-auditor together
-   in the foreground, plus ranger-design-reviewer for UI. Audit auth or payment
+   L: send the diff and the user's request, word for word, to ranger-code-reviewer and
+   ranger-security-auditor together in the foreground, plus ranger-design-reviewer for UI. Audit auth or payment
    changes immediately. For AI behavior run ranger-eval-runner. If a named reviewer
    is unavailable use a general agent with the corresponding review instructions,
    or a separate main-session pass if there are no agents.
-4. **Fix.** Failures, regressions or BLOCKERs stop progression. Fix, retest and
+4. **Fix.** Settle the findings (**Findings against the request** above). Failures,
+   regressions or BLOCKERs stop progression. Fix, retest and
    inspect only the delta since reviewed HEAD. In S/M verify fixes locally without
    another review call unless risk escalates. In L recall only affected reviewers.
 5. **Consolidate.** Skip this step and archive validation for S without an existing
    capability map. Otherwise apply the spec's Behavior change section to the behavior map,
    in this same branch: the first Added item of a capability creates its file from
    `behavior-template.md`; an Added `B-new` gets the file's next number (write it back in the
-   spec); Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
+   spec); each behavior is a heading, `### B-1: <short name>`, with its MUST / MUST NOT / MAY
+   rule below; Changed edits that `B-n`; Removed deletes it (the number stays vacant). Add the spec
    id to `specs:` and set `updated:`. Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py` instead (in PowerShell without bash: `./.claude/hooks/run-hook.cmd` with the same script). The launcher picks a working Python (python3, python, py -3), so never call `python3` directly: on Windows it is often the Microsoft Store shortcut. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
    Resolve errors and consolidation warnings. For no_behavior_change: true skip map
    edits only. Commit the map in the satellite and the spec in the hub when split.
@@ -156,7 +189,7 @@ Full readiness is mandatory before any deploy and for L unless deployment is exc
 ```
 Tests: <command and counts>
 Lint: <result or justified N/A>
-Reviews: <verdicts, no open BLOCKER>
+Reviews: <verdicts; no open BLOCKER; findings not fixed: n>
 Rollback: revert <commits and any recovery steps>
 Migrations: <none or plan>
 Secrets: <none or handling verified> | GO or NO-GO
@@ -171,7 +204,7 @@ Light mode stops at its own report above. On GO archive the spec under `specs/do
 INDEX. Where validation applies rerun the same validator without --spec. Errors reopen
 the loop. For surprises or corrections propose `/ranger:retro`, saving only if approved.
 
-Report changes, AC state and Progress log, spec path, verdicts, readiness, rollback and
+Report changes, AC state and Progress log, spec path, verdicts, **Not fixed**, readiness, rollback and
 any approved lesson. Ask "Do you approve the deploy?" before the closing block only
 when deployment is in scope. After explicit chat approval and full GO, run the deploy
 through gate-guard confirmation, check health and roll back on failure. Never deploy
