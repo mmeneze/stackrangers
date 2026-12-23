@@ -13,7 +13,7 @@
 #
 # Usage: bash py.sh <script.py> [args...]
 # PY_SH_ON_MISSING: exit code when there is no Python 3 (default 1, 2 for gate-guard.py and
-# 0 for validate_specs.py --hook). Plugin hooks rely on these defaults and set no variable.
+# 0 for stop-guard.py and validate_specs.py --hook). Plugin hooks rely on these defaults and set no variable.
 # gate-guard uses 2, which BLOCKS the command in PreToolUse: a guard without Python
 # fails closed, with the message below, instead of letting everything through.
 
@@ -34,6 +34,8 @@ echo "On Windows, install Python from python.org and turn off the Microsoft Stor
 echo "Settings > Apps > Advanced app settings > App execution aliases." >&2
 case "${1:-}" in
   *gate-guard.py) exit "${PY_SH_ON_MISSING:-2}" ;;
+  # Only a quality check: without Python it fails open.
+  *stop-guard.py) exit "${PY_SH_ON_MISSING:-0}" ;;
   *validate_specs.py)
     # The Stop hook (--hook) must never block a session, so it fails open without Python.
     case " $* " in *" --hook "*) exit "${PY_SH_ON_MISSING:-0}" ;; esac ;;

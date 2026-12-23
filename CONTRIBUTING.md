@@ -20,7 +20,7 @@ Thanks for helping. A few rules keep the team coherent.
    `claude/CHANGELOG.md`.
 4. Check locally:
    ```bash
-   python3 -m py_compile claude/hooks/gate-guard.py claude/skills/eval-harness/scripts/run_evals.py \
+   python3 -m py_compile claude/hooks/gate-guard.py claude/hooks/stop-guard.py claude/skills/eval-harness/scripts/run_evals.py \
      claude/skills/spec-writing/scripts/validate_specs.py
    bash -n claude/hooks/py.sh claude/hooks/run-hook.cmd scripts/install.sh
    python3 -c "import json; json.load(open('claude/settings.json')); json.load(open('claude/hooks/gate-policy.json'))"

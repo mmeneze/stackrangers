@@ -686,6 +686,7 @@ class PythonFinder(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "PY_SH_ON_MISSING"}
         env["PATH"] = empty
         for name, extra, code in (("gate-guard.py", [], 2), ("validate_specs.py", ["--hook"], 0),
+                                  ("stop-guard.py", [], 0),
                                   ("validate_specs.py", [], 1), ("other.py", [], 1)):
             script = os.path.join(self.tmp, name)
             with open(script, "w", encoding="utf-8") as handle:

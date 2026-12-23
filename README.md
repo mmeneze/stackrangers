@@ -23,7 +23,7 @@ that a deterministic hook enforces, on macOS, Linux and Windows.
   or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
 </p>
 
-> Built by MnzAI Labs. v3.9.0. Apache-2.0.
+> Built by MnzAI Labs. v3.10.0. Apache-2.0.
 
 ---
 
@@ -73,6 +73,9 @@ signal, not proof: the [benchmark kit](benchmark/) has every number and lets you
   edit of the guardrails, in each agent. Deploys, production migrations and permission changes
   need your approval; catastrophic commands (`rm -rf /`, `Remove-Item -Recurse C:\`, `DROP TABLE`,
   disk wipes) are always denied. It fails closed if Python is missing or the policy is broken.
+- **"Done" needs a test run.** In Claude Code, a Stop hook checks the session record: if code was edited
+  and no test ran after the last edit, the agent is stopped once and told what is missing. It works in
+  any session, with or without `/ranger:build`, and alongside other workflow plugins.
 - **Failures leave a trace.** The `observability` skill and the reviewers make every error path
   emit a structured event; `/ranger-instrument` audits an existing project.
 - **Evals for AI features.** A stdlib-only eval runner with baselines: an AI behavior regression
@@ -241,7 +244,8 @@ claude/              # the payload: the "ranger" plugin, or your project's .clau
   skills/            # 8 commands (/ranger:*) + 6 methodology skills
                      # (setup/resources/CLAUDE.template.md: the operating contract)
   hooks/             # gate-guard.py + gate-policy.json (patterns)
-                     # + py.sh and run-hook.cmd (Python finders, fail closed)
+                     # + stop-guard.py (no finishing with untested code)
+                     # + py.sh and run-hook.cmd (Python finders; the gate fails closed)
                      # + hooks.json (plugin hooks)
   settings.json      # copy mode: permission allowlist + hooks
   CHANGELOG.md, VERSION
