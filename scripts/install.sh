@@ -41,8 +41,8 @@ main() {
 
   local REPO="https://github.com/mmeneze/stackrangers.git"
   # The pinned release. Update with scripts/pin_release.py, never by hand.
-  local PINNED_REF="v3.9.0"
-  local PINNED_COMMIT="a2ad02c1a1a3c1b2d40521c734628842310ae5a9"
+  local PINNED_REF="v3.10.0"
+  local PINNED_COMMIT="5b0ef98eaba91f46d79c6e8089cb70745b66889a"
   local REF="" COMMIT=""
   while [ $# -gt 0 ]; do
     case "$1" in
