@@ -6,6 +6,7 @@ Run: python3 -m unittest discover -s tests -v
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -41,6 +42,13 @@ class ValidateSpecs(unittest.TestCase):
         self.assertRule(out, "ERROR", "S5")
         self.assertIn(":14 —", out)  # points at the line of AC-2
         self.assertRule(out, "WARN", "S10")
+
+    def test_criterion_wrapped_over_several_lines(self):
+        code, out = run("multiline_check")
+        self.assertEqual(code, 1)
+        # AC-1 to AC-3 declare the check on a later line; AC-4 to AC-6 have none of their own
+        self.assertEqual(re.findall(r"S5 — AC-(\d+)", out), ["4", "5", "6"], out)
+        self.assertNoRule(out, "S10")
 
     def test_done_outside_done_folder(self):
         code, out = run("done_misplaced")

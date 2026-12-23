@@ -13,6 +13,9 @@ the version here and in `VERSION`, and describe the change.
 - **Replaces the reminder** the Stop hook used to print. Claude Code never passed that text to the agent.
 - **Limits**: it checks that a test ran, not that it passed or covers the change. Edits made by a script the agent runs are not seen. Its effect on bugs and cost has not been measured.
 
+## v3.9.1 — the spec validator reads criteria that wrap
+- **Spec validator, S5 and S10**: only the first line of an acceptance criterion was read, so a `— check:` (or a "then") on a wrapped line or nested item was reported as missing. The whole criterion is read now, up to a blank line, a heading or the next item. A criterion with no check of its own is still an error.
+
 ## v3.9.0 — light mode for medium tasks, and the defects of rounds 4 to 6
 - **`/ranger:build` runs M tasks light by default**, including a new endpoint or MCP tool that reuses an existing auth check or scope unchanged. L work, auth changes, secrets, payments, migrations, deploys, new integrations and surface that is public or needs new access rules still run full. `--full` forces the complete flow. In round 5 light mode matched Superpowers in quality and cost, where the full flow cost 1.7 times as much. This default itself has not been measured yet.
 - **M tasks keep one independent reviewer in light mode**: a single foreground agent that gets the diff as a file, the request word for word and the review checklist, not the author's summary. S tasks still review their own diff.
