@@ -77,7 +77,7 @@ Or, from a clone of this repository:
 
 ```bash
 bash /path/to/stackrangers/scripts/install.sh                 # the pinned release
-bash /path/to/stackrangers/scripts/install.sh --ref v3.8.2    # another release tag
+bash /path/to/stackrangers/scripts/install.sh --ref v3.9.0    # another release tag
 bash /path/to/stackrangers/scripts/install.sh --ref dist      # the latest merged version, unreleased
 ```
 
@@ -109,7 +109,7 @@ python3 install.py --target copilot      # GitHub Copilot (VS Code and the Copil
 python3 install.py --target codex        # OpenAI Codex (CLI and IDE extension)
 python3 install.py --target cursor       # Cursor
 python3 install.py --target kiro         # Kiro
-python3 install.py --target copilot --ref v3.8.2   # another release tag
+python3 install.py --target copilot --ref v3.9.0   # another release tag
 python3 install.py --target copilot --dry-run      # preview only: list the files, write nothing
 ```
 
