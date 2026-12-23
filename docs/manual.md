@@ -211,27 +211,36 @@ always requires full readiness and explicit human approval.
 
 ### Light mode
 
-After the size line the build prints `Mode: light` or `Mode: full`. S tasks run light by
-default; `/ranger-build --light <description>` also runs an M task light, and `--full` forces
-the complete flow. Light mode keeps the quality bar and drops the ceremony:
+After the size line the build prints `Mode: light` or `Mode: full`. S and M tasks run
+light by default, including a new endpoint or MCP tool that reuses an existing auth check or
+scope unchanged; `--full` forces the complete flow. Work that resumes an existing spec or changes
+an existing capability map runs full. `--light` still works and states the default. Light mode
+keeps the quality bar and drops the ceremony:
 
 - no spec file, archive, behavior map or spec validator: the acceptance criteria are printed
   in the goal and the transcript is the record;
-- no subagents: the main session writes the failing tests first (at most two per criterion),
-  implements, and reviews its own diff once against the combined review checklist;
+- no explorer, tester or test-runner agents: the main session writes the failing tests first (at
+  most two per criterion) and implements;
+- one review. **S**: the main session checks its own diff once. **M**: one independent reviewer gets
+  only the diff, your request word for word and the combined review checklist, not the author's
+  view of the work;
 - the final gate is unchanged: the full test suite (and lint, if the project has it) runs with
   visible output, followed by the six-line readiness block. Any failure is NO-GO.
 
-L work, auth, secrets, payments, migrations, deploys, new integrations and new exposed surface
-never run light. If light work grows into one of those, the build says so, keeps the tests and
-switches to the complete flow. Light mode never deploys.
+L work, auth changes, secrets, payments, migrations, deploys, new integrations and surface that is
+public or needs new access rules never run light, not even with `--light`. If light work grows into
+one of those, the build says so, keeps the tests and switches to the complete flow. Light mode never
+deploys.
 
 The goal is verifiable from the transcript. Numbered requests with acceptance criteria
 are saved verbatim, with separate checkboxes and checks. The main session implements
 one criterion at a time and records evidence. Blind tests are limited to two per AC plus
 one boundary case per data rule. At 30 or more, the tester explains why.
 
-Reviews use the accumulated diff. Fix blockers before continuing. The short checkpoint
+Reviews use the accumulated diff. Fix blockers before continuing. In every mode, each finding is
+compared with the prohibitions and criteria of your request: if it breaks one, it is a BLOCKER
+whatever severity the reviewer gave it, and the build cannot end in GO. The report has a
+**Not fixed** list with every finding left open and why. The short checkpoint
 covers tests, lint, reviews, rollback, migrations and secrets. The final report ends with
 **How the team reasoned**, at most 12 lines about the work actually performed.
 
