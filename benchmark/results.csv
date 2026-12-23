@@ -1,13 +1,13 @@
-round,date,task,side,version,model,order,rework,escaped_bugs,cost_usd,interventions,wins
-2026-12-10-r1,2026-12-10,private-001,stackrangers,v1.3.0 (MnzTeam),Sonnet 5.5,2,0,0,19.26,0,1
-2026-12-10-r1,2026-12-10,private-001,superpowers,7.0.2,Sonnet 5.5,1,0,3,13.16,0,1
-2026-12-14-r2,2026-12-14,private-001,stackrangers,v3.0.0 (ranger plugin),Sonnet 5.5,1,0,1,17.64,0,1
-2026-12-14-r2,2026-12-14,private-001,superpowers,"7.0.2 (round 1 result, not re-run)",Sonnet 5.5,2,0,3,13.16,0,1
-2026-12-14-r3,2026-12-14,private-002,stackrangers,v3.1.0,Sonnet 5.5,1,0,0,12.4,1,0
-2026-12-14-r3,2026-12-14,private-002,superpowers,7.0.2,Sonnet 5.5,2,0,0,3.27,0,2
-2026-12-22-r4,2026-12-22,private-002,stackrangers,v3.8.1 (default),Sonnet 5.5,2,0,0,7.88,0,0
-2026-12-22-r4,2026-12-22,private-002,superpowers,7.1.0,Sonnet 5.5,1,0,0,4.73,0,1
-2026-12-22-r5,2026-12-22,private-002,stackrangers,v3.8.1 (--light),Sonnet 5.5,3,0,0,4.75,1,0
-2026-12-22-r5,2026-12-22,private-002,superpowers,7.1.0 (same run as round 4),Sonnet 5.5,1,0,0,4.73,0,1
-2026-12-22-r6,2026-12-22,private-001,stackrangers,v3.8.1 (default),Sonnet 5.5,1,0,2,11.0,0,0
-2026-12-22-r6,2026-12-22,private-001,superpowers,7.1.0,Sonnet 5.5,2,0,1,5.42,0,2
+round,date,task,side,version,model,order,rework,escaped_bugs,cost_usd,interventions,wins,runs,skills,subagents
+2026-12-10-r1,2026-12-10,private-001,stackrangers,v1.3.0 (MnzTeam),Sonnet 5.5,2,0,0,19.26,0,1,1,not recorded,not recorded
+2026-12-10-r1,2026-12-10,private-001,superpowers,7.0.2,Sonnet 5.5,1,0,3,13.16,0,1,1,not recorded,not recorded
+2026-12-14-r2,2026-12-14,private-001,stackrangers,v3.0.0 (ranger plugin),Sonnet 5.5,1,0,1,17.64,0,1,1,not recorded,not recorded
+2026-12-14-r2,2026-12-14,private-001,superpowers,"7.0.2 (round 1 result, not re-run)",Sonnet 5.5,2,0,3,13.16,0,1,1,not recorded,not recorded
+2026-12-14-r3,2026-12-14,private-002,stackrangers,v3.1.0,Sonnet 5.5,1,0,0,12.4,1,0,1,not recorded,not recorded
+2026-12-14-r3,2026-12-14,private-002,superpowers,7.0.2,Sonnet 5.5,2,0,0,3.27,0,2,1,superpowers:test-driven-development (1/1),none
+2026-12-22-r4,2026-12-22,private-002,stackrangers,v3.8.1 (default),Sonnet 5.5,2,0,0,7.88,0,0,1,not recorded,not recorded
+2026-12-22-r4,2026-12-22,private-002,superpowers,7.1.0,Sonnet 5.5,1,0,0,4.73,0,1,1,superpowers:test-driven-development (1/1),none
+2026-12-22-r5,2026-12-22,private-002,stackrangers,v3.8.1 (--light),Sonnet 5.5,3,0,0,4.75,1,0,1,not recorded,not recorded
+2026-12-22-r5,2026-12-22,private-002,superpowers,7.1.0 (same run as round 4),Sonnet 5.5,1,0,0,4.73,0,1,1,superpowers:test-driven-development (1/1),none
+2026-12-22-r6,2026-12-22,private-001,stackrangers,v3.8.1 (default),Sonnet 5.5,1,0,2,11.0,0,0,1,not recorded,not recorded
+2026-12-22-r6,2026-12-22,private-001,superpowers,7.1.0,Sonnet 5.5,2,0,1,5.42,0,2,1,superpowers:test-driven-development (1/1),none

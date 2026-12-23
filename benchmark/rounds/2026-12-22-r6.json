@@ -38,6 +38,12 @@
         "active_minutes": 14.1,
         "tests_added": 19,
         "hidden_tests": "5/7"
+      },
+      "process": {
+        "skills": {
+          "superpowers:test-driven-development": 1
+        },
+        "subagents": {}
       }
     }
   ]

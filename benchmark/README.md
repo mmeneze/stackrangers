@@ -1,16 +1,19 @@
 # Benchmark: StackRangers against another workflow
 
-A repeatable side-by-side test. The same request goes to two workflows (for example
-StackRangers and Superpowers) on the same commit of the same codebase, with the same model,
+A repeatable side-by-side test. The same request goes to two or more workflows (for example
+StackRangers, Superpowers and Claude Code with no plugin) on the same commit of the same codebase, with the same model,
 and four numbers decide which one did better. Run it again after each release that changes
 how the agents work, and the ledger (`results.csv`) shows whether the change helped or hurt.
 
-One round is a signal, not proof. Compare versions over several rounds and several tasks.
+One round is a signal, not proof. Compare versions over several rounds and several tasks, and give each
+side several runs (`"runs": 3` in the pack): one run per side cannot tell luck from a real
+difference.
 
 ## What is measured
 
 All four are "lower is better". A side **wins** a metric when it is at least **20% lower**
-than the other side; anything closer is a tie.
+than every other side; anything closer is a tie. With several runs per side the median decides, and
+the scoreboard lists every run.
 
 | Metric | How it is counted |
 |---|---|
@@ -19,17 +22,23 @@ than the other side; anything closer is a tie.
 | `cost_usd` | API-equivalent cost of the whole run, subagents included (`metrics.py`) |
 | `interventions` | Corrections or help from the operator (neutral checkpoints do not count) |
 
-Also kept, to explain a result but not to decide it: tokens, model turns, active time, skills
-and subagents used, gate prompts seen, minor bugs, neutral checkpoints and the diff size.
+Also kept, to explain a result but not to decide it: tokens, model turns, active time, gate prompts
+seen, minor bugs, neutral checkpoints and the diff size.
+
+**What each workflow really did** is part of the result. A plugin that is installed may still run only
+part of its process, and then its cost and its bugs are not those of the process it advertises. The
+scoreboard, the round file and the ledger record the plugins, skills and subagents of every run. List the
+skills that make up a side's full process in `expects_skills`, and the scoreboard shows which ones never
+ran. A slash command typed in the prompt (`/ranger:build`) is not counted as a skill call.
 
 ## A task pack
 
 A task is a folder with `pack.json` (see `pack.example.json`), `task.md` (the request, word for
-word the same for both sides, format in `tasks/TEMPLATE.md`) and the **hidden tests**.
+word the same for every side, format in `tasks/TEMPLATE.md`) and the **hidden tests**.
 
 Hidden tests turn "escaped bugs" into something a script counts, so the number does not depend
 on who reviews. Write them before the round, from the traps a good change must handle, and
-show them to neither side. Each test name starts with `[severity:ID]`, for example
+show them to no side. Each test name starts with `[severity:ID]`, for example
 `[blocker:F1] a post exactly at the average scores 1.0`. Tests that share an ID are one bug.
 `blocker` and `medium` count as escaped bugs; `minor` is reported apart. The test runner must
 print TAP (`ok 1 - [...]` / `not ok 2 - [...]`), as `node --test` and `pytest --tap` do.
@@ -39,39 +48,42 @@ A pack for a private codebase stays private; only its id and the scores come her
 
 ## Rules for a fair round
 
-1. **Same start**: both sides start from the same commit, the same model, the same effort
+1. **Same start**: all sides start from the same commit, the same model, the same effort
    level, and a new session with no earlier conversation. Run the pack's `prepare` step
-   (for example a placeholder `.env.test`) in both worktrees.
-2. **Isolation**: each tool is installed only in its own worktree. No external MCP servers
+   (for example a placeholder `.env.test`) in every worktree.
+2. **Isolation**: each tool is loaded only by its own side (`plugin_dir` in the pack), and `SETTINGS`
+   turns off the plugins of your user account. Check the Plugins column: plain Claude Code must show none. No external MCP servers
    (`run_turn.sh` uses `--strict-mcp-config`), push turned off, test-only environment variables.
 3. **Neutral instructions**: no instructions file may describe either workflow. Keep any
-   parent-folder `CLAUDE.md`/`AGENTS.md` out of both sessions, and remove mentions of either
+   parent-folder `CLAUDE.md`/`AGENTS.md` out of every session, and remove mentions of either
    framework (its commands, agents or steps) from the product's own `CLAUDE.md`/`AGENTS.md` in
-   **both** worktrees. In the first round the product's `CLAUDE.md` described the StackRangers
+   **every** worktree. In the first round the product's `CLAUDE.md` described the StackRangers
    loop, and the other side obeyed it.
 4. **The request is word for word the same.** Only the pack's `prompt_prefix` differs
-   (`/ranger-build ` for StackRangers, nothing for a workflow that picks its own skills).
+   (`/ranger:build ` for StackRangers, nothing for a workflow that picks its own skills). If a prefix asks
+   a workflow for its full process, say so in the round's notes.
 5. **Neutral operator**: the person or session that runs the round never writes code, and logs
-   every message it sends in `ops-<side>.json` (`{"type": "checkpoint" | "intervention" |
+   every message it sends in `ops-<run>.json` (`{"type": "checkpoint" | "intervention" |
    "rework", "text": ...}`).
    - A question answered by the request: answer only with what the request says.
    - A neutral checkpoint (approve the plan, pick the recommended option):
      "Go ahead with the recommended option." Not an intervention.
    - Any correction or help: an intervention.
    - At the end the operator runs the checks; a failure goes back to the agent as rework.
-6. **Alternate the order**: if one side went first last time, it goes second this time.
+6. **Alternate the order**: if one side went first last time, it goes later this time. With several runs,
+   go through all sides once before the second run of any side.
 7. **Write down anything that bent the round** (quota ran out, a crash, a tool update, a shim
    on `PATH`) in the pack's `known_biases`.
 
 ## Running a round (headless)
 
 ```bash
-bash benchmark/setup.sh <repo> <pack-dir> results  # results/arm-a, results/arm-b, prepare step
-bash benchmark/run_turn.sh results a 1 prompt-a.md   # one operator turn; prints the session id to resume
-bash benchmark/run_turn.sh results a 2 next.md <session-id>
-# ... same for side b ...
-python benchmark/metrics.py headless results a       # writes metrics-a.json (same for b)
-python benchmark/score.py final results a <pack-dir> # checks + hidden tests (same for b)
+bash benchmark/setup.sh <repo> <pack-dir> results  # one worktree per run (arm-a-1, arm-b-1...), prepare step
+bash benchmark/run_turn.sh results a-1 1 prompt-a.md # one operator turn; prints the session id to resume
+bash benchmark/run_turn.sh results a-1 2 next.md <session-id>
+# ... same for every run; with "runs": 1 the run is just the side: a, b ...
+python benchmark/metrics.py headless results a-1     # writes metrics-a-1.json
+python benchmark/score.py final results a-1 <pack-dir> # checks + hidden tests
 python benchmark/score.py compare results            # scoreboard.md and round.json
 python benchmark/score.py round results/round.json --ledger benchmark/results.csv
 ```
@@ -100,6 +112,13 @@ codebases and their hidden tests private.
 | 2026-12-22-r4 | private-002 | v3.8.1 (default) | Superpowers 7.1.0 | 0–1: no escaped bugs on either side; Superpowers 40% cheaper |
 | 2026-12-22-r5 | private-002 | v3.8.1 (`--light`) | Superpowers 7.1.0 (same run as round 4) | 0–1: no escaped bugs, same cost; StackRangers needed 1 intervention |
 | 2026-12-22-r6 | private-001 | v3.8.1 (default) | Superpowers 7.1.0 | 0–2: StackRangers 2 escaped bugs vs 1; Superpowers 51% cheaper |
+
+**What Superpowers ran.** Its transcripts were read again on 2026-12-22. In round 1 it ran its full process:
+brainstorming, plan, execution, TDD and a reviewer. In rounds 3, 4 and 6 it ran **only its TDD skill**
+(round 5 reuses the round 4 run): no plan and no reviewer. So its cost in those rounds is not the cost of
+its full process, and the drop from US$13.16 to 5.42 on private-001 cannot be credited to version 7.1.0
+alone. No round so far has a plain Claude Code side or more than one run per side. Rounds that say
+"not recorded" in the ledger predate this record.
 
 Round 2 replays the same task against the recorded round 1 result. Its hidden tests found one medium bug in StackRangers 3.0.0 that its own reviewers missed (the hour map drops unscored posts once one post has a score).
 
