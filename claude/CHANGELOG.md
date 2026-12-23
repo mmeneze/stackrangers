@@ -3,6 +3,16 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.10.0 — no finishing with untested code
+- **New completion check** (`hooks/stop-guard.py`, Claude Code only): when a turn ends, a Stop hook reads the session transcript. If code was edited and no test ran after the last edit, it blocks the stop once and names the files and what is missing. If the turn still ends untested, you see a warning.
+- **Never loops**: it lets the turn end whenever Claude Code is already continuing because of a Stop hook.
+- **Stays quiet** for conversation, docs, config, styles, ignored or deleted files, files outside a repository, projects with no tests, and while a test or a subagent still runs in the background.
+- **Counts the whole session**: edits and tests by subagents, edits in git worktrees, and common shell edits (`sed -i`, `> file.py`, `tee`, `Set-Content`).
+- **Works in any session**, with or without `/ranger:build`, and next to Superpowers.
+- **Settings**: `RANGER_STOP_GUARD=off` turns it off, `RANGER_TEST_COMMAND` (a regex) adds a test command it does not recognize.
+- **Replaces the reminder** the Stop hook used to print. Claude Code never passed that text to the agent.
+- **Limits**: it checks that a test ran, not that it passed or covers the change. Edits made by a script the agent runs are not seen. Its effect on bugs and cost has not been measured.
+
 ## v3.9.1 — the spec validator reads criteria that wrap
 - **Spec validator, S5 and S10**: only the first line of an acceptance criterion was read, so a `— check:` (or a "then") on a wrapped line or nested item was reported as missing. The whole criterion is read now, up to a blank line, a heading or the next item. A criterion with no check of its own is still an error.
 

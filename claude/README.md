@@ -43,13 +43,15 @@ single runs on two tasks: a signal, not proof.
 
 - A **PreToolUse hook** runs the gate with your local Python 3.8 or later, using only the standard
   library. Without Python, it blocks shell commands instead of letting them through.
-- A **Stop hook** checks the structure of the project's specs and behavior docs. It never blocks a
-  session.
+- Two **Stop hooks** run when a turn ends. One reads the session transcript on your machine and, if code
+  was edited and no test ran after the last edit, sends the agent back once. It lets the turn end if
+  Python is missing or it hits an error, and `RANGER_STOP_GUARD=off` turns it off. The other checks the
+  structure of the project's specs and behavior docs and never blocks.
 - A **SessionStart hook** prints a short reminder of how the gate works.
 
 `settings.json` in this folder is the template that the copy installer (`scripts/install.sh`)
 writes to a project's `.claude/settings.json` for installs without the plugin. The plugin's own
-hooks are the three above, in `hooks/hooks.json`.
+hooks are the ones above, in `hooks/hooks.json`.
 
 ## Data and network
 

@@ -51,7 +51,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Before stopping: are all acceptance criteria of the active spec checked [x]? If not, continue the loop or report the blocker.'"
+            "timeout": 30,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-guard.py\""
           },
           {
             "type": "command",

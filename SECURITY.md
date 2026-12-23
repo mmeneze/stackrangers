@@ -17,6 +17,9 @@ shell command and MCP call in the projects that install it.
 - **`claude/settings.json`** (copy mode) defines the permission allowlist that runs without
   prompts; **`claude/hooks/hooks.json`** wires the same gate into the plugin, where it also
   checks file edits against the guardrails.
+- **`claude/hooks/stop-guard.py`** is a quality check, not a security control: it fails **open** on
+  purpose. It only reads the session transcript and the project's file list, and must never run a
+  command found there.
 - **`scripts/install.sh`** and **`scripts/install.py`** write into your project. They install one
   pinned release and stop, before writing anything, when its tag no longer points at the pinned
   commit. The script itself comes from `main`: read it before you run it.

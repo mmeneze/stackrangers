@@ -454,6 +454,25 @@ with `-c alias.`, or `xargs` feeds it) the gate cannot tell where it pushes, so 
 aliases already in your git config are not visible to the hook; branch protection on GitHub stays
 the last line for those.
 
+### Completion check
+In Claude Code, `stop-guard.py` runs when a turn ends. If the agent edited code and no test ran after
+the last edit, it stops the turn from ending once, naming the files. The agent then runs the tests or
+tells you the work is untested and why. If the turn ends untested anyway, you see a warning.
+
+It reads what was executed from the session transcript, not what the agent says. Subagents,
+worktrees and common shell edits (`sed -i`, `> file.py`) count. A failing run also counts: the check is
+that the tests ran, not that they pass. It stays quiet for conversation, docs, config, styles, ignored
+files, projects with no tests, and while a test or a subagent still runs in the background.
+
+| Setting (`env` in `settings.json`) | Effect |
+|---|---|
+| `RANGER_STOP_GUARD=off` | turns the check off |
+| `RANGER_TEST_COMMAND=<regex>` | also counts a command it does not recognize, such as `^\./verify` |
+
+Unlike the gate, it fails open: with no Python or an unexpected error, the turn ends normally. It does
+not see edits made by a script the agent runs. If another Stop hook has already sent the agent
+back in the same turn, it only warns.
+
 ## 9. Observability
 
 The `observability` skill sets one rule: **every error path either recovers with a structured
@@ -540,6 +559,9 @@ version stays old until you update it (see [Updating](#13-updating)): run
 project root and type `/ranger:` to see the plugin's skills.
 For a project-local copy, check that `.claude/skills/ranger-build/SKILL.md` exists and
 use `/ranger-build` from the project root.
+
+**The agent is sent back to run tests, and your test command did run.** The completion check did not
+recognize the command. Set `RANGER_TEST_COMMAND` (see [Completion check](#completion-check)).
 
 **Two prompts for the same command.** The plugin and a copied team are both installed, so the
 gate runs twice. `/ranger-setup` explains which files to remove.

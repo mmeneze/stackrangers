@@ -75,7 +75,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Before stopping: are all acceptance criteria of the active spec checked [x]? If not, continue the loop or report the blocker.'"
+            "timeout": 30,
+            "command": "PY_SH_ON_MISSING=0 bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/py.sh\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-guard.py\""
           },
           {
             "type": "command",
