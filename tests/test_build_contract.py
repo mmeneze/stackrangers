@@ -138,6 +138,14 @@ s=s.replace('a: B-new','a B-new:');fs.writeFileSync(p,s);
             ("deny", 'python -c "x=\\"a\\"; open(\'.claude/hooks/x\',\'w\')"'),
             ("deny", 'python -c "open(\'""".claude/hooks/x""\',\'w\')"'),
             ("deny", "python -c 'x=1; open(\"'\".claude/hooks/x\"'\",\"w\")'"),
+            # A redirection such as 2>&1, &> or >| does not end the command.
+            ("deny", 'python -c "import sys; open(sys.argv[1],\'w\')" 2>&1 ".claude/settings.json"'),
+            ("deny", 'python3 -c "import sys,os; os.remove(sys.argv[1])" &>/dev/null .claude/hooks/x'),
+            ("deny", f'node -e "require(\'fs\').writeFileSync(process.argv[1],\'\')" >|out 2>&1 "{root}/hooks/x"'),
+            ("deny", "python -c 'import sys; open(sys.argv[1],\"w\")' >&2 \".claude/settings.json\""),
+            ("allow", 'python -c "print(1)" 2>&1 | tee log.txt; cat ".claude/settings.json"'),
+            # Repeated redirections must not hang the scan: a hook that times out lets the command run.
+            ("ask", 'npm publish # python -c "x" ' + '>&' * 60),
             # With a substitution, quotes nest: the whole text counts, as before.
             ("deny", 'python -c "$(echo "x=1; open(\'.claude/hooks/x\',\'w\')")"'),
         ]

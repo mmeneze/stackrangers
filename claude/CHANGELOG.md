@@ -3,6 +3,9 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.10.1 — inline code with a redirection is checked again
+- **gate-guard, self-protect**: since v3.9.0 the check on inline `python -c` / `node -e` stopped at the `&` of a redirection such as `2>&1`, `&>` or `>&2`, so `python -c "...open(sys.argv[1],'w')..." 2>&1 ".claude/settings.json"` was allowed and could empty the settings file. A redirection no longer ends the command, and a guardrail path in the same command now counts whether or not a quote follows it. A guardrail path in the next command still does not count.
+
 ## v3.10.0 — no finishing with untested code
 - **New completion check** (`hooks/stop-guard.py`, Claude Code only): when a turn ends, a Stop hook reads the session transcript. If code was edited and no test ran after the last edit, it blocks the stop once and names the files and what is missing. If the turn still ends untested, you see a warning.
 - **Never loops**: it lets the turn end whenever Claude Code is already continuing because of a Stop hook.

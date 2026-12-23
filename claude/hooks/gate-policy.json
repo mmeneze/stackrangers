@@ -126,8 +126,8 @@
   "deny_whole": [
     {
       "group": "self-protect",
-      "pattern": "(?:\\b(?:python(?:3(?:\\.\\d+)?)?|node)|(?<![\\w.-])py)(?:\\.exe)?\\s+(?:-\\S+\\s+)*-[ce]\\s+(?:([\"'])(?=.*(?:\\$[('\"]|`)).*?{PROTECTED}.*?\\1|(?=([\"']))(?:\"(?:\\\\.|[^\"\\\\])*\"|'[^']*'|\\\\.|[^\\s\"'\\\\;&|]|[^\\S\\n])*?(?:\"(?:\\\\.|[^\"\\\\])*?|'[^']*?)?{PROTECTED}.*?\\2)",
-      "note": "inline code (its quotes may contain ; or |) up to the end of that command, so a guardrail path in the next command does not count; with $( ), $'' or backticks the whole text counts. Allowed when it only reads the installed plugin cache (no write verb, no other guardrail path)",
+      "pattern": "(?:\\b(?:python(?:3(?:\\.\\d+)?)?|node)|(?<![\\w.-])py)(?:\\.exe)?\\s+(?:-\\S+\\s+)*-[ce]\\s+(?:([\"'])(?=.*(?:\\$[('\"]|`)).*?{PROTECTED}.*?\\1|(?=([\"']))(?:\"(?:\\\\.|[^\"\\\\])*\"|'[^']*'|\\\\.|(?<=[<>])[&|]|(?<![<>])&(?=>)|[^\\s\"'\\\\;&|]|[^\\S\\n])*?(?:\"(?:\\\\.|[^\"\\\\])*?|'[^']*?)?{PROTECTED})",
+      "note": "inline code (its quotes may contain ; or |) up to the end of that command, so a guardrail path in the next command does not count (redirections such as 2>&1, &> and >| do not end it); with $( ), $'' or backticks the whole text counts. Allowed when it only reads the installed plugin cache (no write verb, no other guardrail path)",
       "unless": "\\A(?!.*{WRITE_VERB})(?:(?!{PROTECTED}).|{PLUGIN_CACHE})*\\Z"
     },
     {
