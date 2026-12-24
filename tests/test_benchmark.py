@@ -93,6 +93,67 @@ class Score(unittest.TestCase):
         self.assertEqual(a["metrics"], {"rework": 0, "escaped_bugs": 0, "cost_usd": 3.0, "interventions": 0})
         self.assertEqual(b["metrics"], {"rework": 1, "escaped_bugs": 2, "cost_usd": 5.0, "interventions": 1})
 
+    def three_sides(self, tmp, cost_c3=2.0):
+        """Three sides, three runs each: c is the cheapest by median, b skipped its review in b-2 and b-3."""
+        pack = {"id": "r7", "task": "private-003", "runs": 3, "arms": {
+            "a": {"name": "StackRangers"},
+            "b": {"name": "Superpowers", "expects_skills": ["sp:review"]},
+            "c": {"name": "Claude Code"}}}
+        costs = {"a": (5, 6, 20), "b": (9, 4, 4), "c": (2.0, 2.5, cost_c3)}
+
+        def dump(name, data):
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as handle:
+                json.dump(data, handle)
+
+        dump("pack.json", pack)
+        for side, values in costs.items():
+            for n, cost in enumerate(values, 1):
+                run = f"{side}-{n}"
+                skills = {"sp:tdd": 1, **({"sp:review": 1} if n == 1 else {})} if side == "b" else {}
+                plugins = [] if side == "c" else [{"name": "p-" + side, "path": "/home/someone/p"}]
+                dump(f"metrics-{run}.json", {"cost_usd_equivalent": cost, "skills": skills, "active_ms": 60000,
+                                             "subagents": {}, "init": {"plugins": plugins}})
+                bugs = ["F1"] if side == "c" and n > 1 else []
+                dump(f"final-{run}.json", {"checks": {}, "hidden": {"escaped_bugs": bugs, "minor_bugs": []}})
+
+    def test_three_sides_with_three_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.three_sides(tmp)
+            score.compare(tmp)
+            with open(os.path.join(tmp, "round.json"), encoding="utf-8") as handle:
+                text = handle.read()
+            with open(os.path.join(tmp, "scoreboard.md"), encoding="utf-8") as handle:
+                board = handle.read()
+            ledger = os.path.join(tmp, "results.csv")
+            score.round_main([os.path.join(tmp, "round.json"), "--ledger", ledger])
+            with open(ledger, newline="", encoding="utf-8") as handle:
+                rows = list(csv.DictReader(handle))
+        a, b, c = json.loads(text)["sides"]
+        self.assertEqual([s["metrics"]["cost_usd"] for s in (a, b, c)], [6, 4, 2.0])
+        self.assertEqual([s["metrics"]["escaped_bugs"] for s in (a, b, c)], [0, 0, 1])
+        self.assertEqual([r["process"]["missing_skills"] for r in b["runs"]], [[], ["sp:review"], ["sp:review"]])
+        self.assertEqual(c["runs"][0]["process"]["plugins"], [])
+        self.assertNotIn("/home/someone", text)
+        self.assertIn("| 2.0 (2.0, 2.5, 2.0) | Claude Code |", board)
+        self.assertIn("Wins: StackRangers 0, Superpowers 0, Claude Code 1.", board)   # bugs: a and b tie
+        self.assertEqual([r["runs"] for r in rows], ["3", "3", "3"])
+        self.assertEqual(rows[1]["skills"], "sp:tdd (3/3); sp:review (1/3)")
+
+    def test_a_missing_run_gives_no_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.three_sides(tmp)
+            os.remove(os.path.join(tmp, "metrics-c-3.json"))
+            os.remove(os.path.join(tmp, "final-c-3.json"))
+            score.compare(tmp)
+            with open(os.path.join(tmp, "scoreboard.md"), encoding="utf-8") as handle:
+                self.assertIn("Wins: StackRangers 0, Superpowers 0, Claude Code 0.", handle.read())
+
+    def test_run_names(self):
+        for name in ("a", "b-2", "c-10"):
+            self.assertTrue(score.RUN_ID.match(name) and metrics.RUN_ID.match(name), name)
+        for name in ("", "../a", "a-", "A", "a b"):
+            self.assertFalse(score.RUN_ID.match(name) or metrics.RUN_ID.match(name), name)
+
     def test_first_round_and_ledger(self):
         with open(FIRST_ROUND, encoding="utf-8") as handle:
             data = json.load(handle)

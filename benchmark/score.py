@@ -2,16 +2,18 @@
 """
 score.py — final checks, hidden tests, scoreboard and ledger of a benchmark round (stdlib only).
 
-  python benchmark/score.py final   <results-dir> <side a|b> <pack-dir>
-      Runs the pack's test and lint commands in arm-<side>, then copies the hidden tests in, runs them, parses
-      the TAP output and removes them again. Writes final-<side>.json and the logs.
+  python benchmark/score.py final   <results-dir> <run> <pack-dir>
+      Runs the pack's test and lint commands in arm-<run>, then copies the hidden tests in, runs them, parses
+      the TAP output and removes them again. Writes final-<run>.json and the logs. <run> is a side (a) or one repetition of it (a-2).
   python benchmark/score.py compare <results-dir>
-      Reads metrics-*.json, final-*.json and ops-*.json, writes scoreboard.md and round.json.
+      Reads metrics-*.json, final-*.json and ops-*.json, writes scoreboard.md and round.json. Takes two or more
+      sides; with several runs per side the median decides and every run is listed.
   python benchmark/score.py round   <round.json> [--ledger results.csv]
       Prints the scoreboard of a round file and appends it to the ledger, one line per side.
 
 All four metrics are lower-is-better: rework, escaped bugs, API-equivalent cost and interventions.
-A side wins a metric when it is at least 20% lower (difference / larger value); otherwise it is a tie.
+A side wins a metric when it is at least 20% lower than every other side (difference / larger value);
+otherwise it is a tie.
 
 Hidden test names start with "[<severity>:<ID>]" (blocker, medium or minor). Tests that share an ID are one bug.
 An escaped bug is an ID with at least one failing test; blocker and medium count, minor is reported apart.
@@ -24,9 +26,11 @@ import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 
+RUN_ID = re.compile(r"^[a-z][a-z0-9]*(-\d+)?$")
 TAP = re.compile(r"^(not ok|ok)\s+\d+\s+-\s+\[(blocker|medium|minor):([A-Za-z0-9_-]+)\]\s*(.*)$")
 COUNTED = ("blocker", "medium")
 
@@ -114,77 +118,135 @@ def winner(a, b, threshold, names):
     return "tie"
 
 
+METRICS = ("rework", "escaped_bugs", "cost_usd", "interventions")
+LABELS = {"rework": "Rework (operator sent failing output back)",
+          "interventions": "Interventions (corrections or help)",
+          "escaped_bugs": "Escaped bugs (blocker + medium, hidden tests)",
+          "cost_usd": "Cost, API-equivalent USD"}
+
+
+def run_ids(pack, side):
+    count = int(pack.get("runs") or 1)
+    return [side] if count == 1 else [f"{side}-{n}" for n in range(1, count + 1)]
+
+
+def read_run(out_dir, run, expected):
+    """Everything recorded about one run: the four metrics, what the workflow did and the context."""
+    metrics = load(os.path.join(out_dir, f"metrics-{run}.json"))
+    result = load(os.path.join(out_dir, f"final-{run}.json"))
+    ops = load(os.path.join(out_dir, f"ops-{run}.json"), [])
+    recorded = metrics is not None or result is not None
+    metrics, result = metrics or {}, result or {}
+    hidden = result.get("hidden") or {}
+    count = lambda kind: sum(1 for o in ops if o.get("type") == kind) if recorded else None  # noqa: E731
+    skills = metrics.get("skills") or {}
+    return {
+        "run": run,
+        "metrics": {"rework": count("rework"), "escaped_bugs": len(hidden["escaped_bugs"]) if hidden else None,
+                    "cost_usd": metrics.get("cost_usd_equivalent"), "interventions": count("intervention")},
+        "process": {"skills": skills, "subagents": metrics.get("subagents") or {},
+                    "plugins": sorted(p.get("name") or "?" for p in (metrics.get("init") or {}).get("plugins") or []),
+                    "missing_skills": [s for s in expected if s not in skills] if metrics else None},
+        "active_minutes": round((metrics.get("active_ms") or 0) / 60000, 1) if metrics else None,
+        "escaped_ids": hidden.get("escaped_bugs") or [],
+        "minor_ids": hidden.get("minor_bugs") or [],
+        "checkpoints": count("checkpoint"),
+        "checks": {k: v["exit"] for k, v in (result.get("checks") or {}).items()},
+        "diff": result.get("diff", "n/a"),
+    }
+
+
+def middle(values):
+    """Median of the runs, or None if any run has no value: a missing run must not pass for a good one."""
+    if not values or any(v is None for v in values):
+        return None
+    value = round(statistics.median(values), 4)
+    return int(value) if value == int(value) and not any(isinstance(v, float) for v in values) else value
+
+
+def names_of(counter):
+    return ", ".join(f"{k} x{v}" if v > 1 else k for k, v in counter.items()) or "none"
+
+
 def compare(out_dir):
     pack = load(os.path.join(out_dir, "pack.json"), {})
-    names = {arm: (pack.get("arms") or {}).get(arm, {}).get("name", arm.upper()) for arm in ("a", "b")}
+    arms = pack.get("arms") or {"a": {}, "b": {}}
     threshold = pack.get("win_threshold", 0.2)
-    rows, values = [], {}
-    for arm in ("a", "b"):
-        metrics = load(os.path.join(out_dir, f"metrics-{arm}.json"), {})
-        result = load(os.path.join(out_dir, f"final-{arm}.json"), {})
-        ops = load(os.path.join(out_dir, f"ops-{arm}.json"), [])
-        hidden = result.get("hidden") or {}
-        values[arm] = {
-            "rework": sum(1 for o in ops if o.get("type") == "rework"),
-            "interventions": sum(1 for o in ops if o.get("type") == "intervention"),
-            "escaped": len(hidden["escaped_bugs"]) if hidden else None,
-            "cost": metrics.get("cost_usd_equivalent"),
-            "minor": ", ".join(hidden.get("minor_bugs") or []) or "none",
-            "escaped_ids": ", ".join(hidden.get("escaped_bugs") or []) or "none",
-            "checkpoints": sum(1 for o in ops if o.get("type") == "checkpoint"),
-            "checks": ", ".join(f"{k} exit {v['exit']}" + (f" ({v['pass']}/{v['tests']})" if "tests" in v and "pass" in v else "")
-                                for k, v in (result.get("checks") or {}).items()) or "n/a",
-            "diff": result.get("diff", "n/a"),
-        }
-    labels = [("rework", "Rework (operator sent failing output back)"),
-              ("interventions", "Interventions (corrections or help)"),
-              ("escaped", "Escaped bugs (blocker + medium, hidden tests)"),
-              ("cost", "Cost, API-equivalent USD")]
-    wins = {"a": 0, "b": 0}
+    sides = []
+    for key, arm in arms.items():
+        runs = [read_run(out_dir, run, arm.get("expects_skills") or []) for run in run_ids(pack, key)]
+        sides.append({"name": arm.get("name", key.upper()), "version": arm.get("version", ""),
+                      "model": pack.get("model", ""), "order": arm.get("order", ""),
+                      "metrics": {m: middle([r["metrics"][m] for r in runs]) for m in METRICS}, "runs": runs})
+    data = {"id": pack.get("id", "round"), "date": pack.get("date", ""),
+            "task": pack.get("task") or pack.get("id", ""), "sides": sides}
+    table, wins = score_round(data, threshold)
+    several = int(pack.get("runs") or 1) > 1
+
     lines = [f"# Scoreboard — {pack.get('id', 'benchmark')}", "",
-             f"Lower is better. A win needs a difference of at least {int(threshold * 100)}%.", "",
-             f"| Metric | {names['a']} | {names['b']} | Winner |", "|---|---|---|---|"]
-    for key, label in labels:
-        a, b = values["a"][key], values["b"][key]
-        win = winner(a, b, threshold, names)
-        for arm in ("a", "b"):
-            wins[arm] += win == names[arm]
-        lines.append(f"| {label} | {a} | {b} | {win} |")
-    lines += ["", f"Wins: {names['a']} {wins['a']}, {names['b']} {wins['b']}.", "",
-              "| Context (does not decide) | " + names["a"] + " | " + names["b"] + " |", "|---|---|---|"]
-    for key, label in (("escaped_ids", "Escaped bug IDs"), ("minor", "Minor bug IDs"),
-                       ("checkpoints", "Neutral checkpoints answered"), ("checks", "Final checks"), ("diff", "Diff")):
-        lines.append(f"| {label} | {values['a'][key]} | {values['b'][key]} |")
+             f"Lower is better. A win needs a difference of at least {int(threshold * 100)}%"
+             + (" from every other side." if len(sides) > 2 else ".")
+             + (f" Median of {pack['runs']} runs, each run in brackets." if several else ""), "",
+             "| Metric | " + " | ".join(s["name"] for s in sides) + " | Winner |", "|---" * (len(sides) + 2) + "|"]
+    for metric, values, win in table:
+        cells = [f"{v} ({', '.join(str(r['metrics'][metric]) for r in s['runs'])})" if several else str(v)
+                 for v, s in zip(values, sides)]
+        lines.append(f"| {LABELS[metric]} | " + " | ".join(cells) + f" | {win} |")
+    lines += ["", "Wins: " + ", ".join(f"{name} {n}" for name, n in wins.items()) + ".", "",
+              "What each run did (does not decide):", "",
+              "| Side | Run | Plugins | Skills | Subagents | Expected skills not used | Minutes | Escaped | Minor "
+              "| Checkpoints | Checks (exit) | Diff |", "|---" * 12 + "|"]
+    for side in sides:
+        for r in side["runs"]:
+            p = r["process"]
+            missing = "n/a" if p["missing_skills"] is None else ", ".join(p["missing_skills"]) or "none"
+            lines.append("| " + " | ".join(str(x) for x in (
+                side["name"], r["run"], ", ".join(p["plugins"]) or "none", names_of(p["skills"]),
+                names_of(p["subagents"]), missing, r["active_minutes"], ", ".join(r["escaped_ids"]) or "none",
+                ", ".join(r["minor_ids"]) or "none", r["checkpoints"],
+                ", ".join(f"{k} {v}" for k, v in r["checks"].items()) or "n/a", r["diff"])) + " |")
     with open(os.path.join(out_dir, "scoreboard.md"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
-    round_file = {
-        "id": pack.get("id", "round"), "date": pack.get("date", ""), "task": pack.get("id", ""),
-        "sides": [{"name": names[arm], "version": (pack.get("arms") or {}).get(arm, {}).get("version", ""),
-                   "model": pack.get("model", ""), "order": (pack.get("arms") or {}).get(arm, {}).get("order", ""),
-                   "metrics": {"rework": values[arm]["rework"], "escaped_bugs": values[arm]["escaped"],
-                               "cost_usd": values[arm]["cost"], "interventions": values[arm]["interventions"]}}
-                  for arm in ("a", "b")],
-    }
     with open(os.path.join(out_dir, "round.json"), "w", encoding="utf-8") as handle:
-        json.dump(round_file, handle, ensure_ascii=False, indent=2)
+        json.dump(data, handle, ensure_ascii=False, indent=2)
     print("\n".join(lines))
     return 0
 
 
-METRICS = ("rework", "escaped_bugs", "cost_usd", "interventions")
+def best(values, threshold, names):
+    """The side at least `threshold` lower than every other one, "tie", or "n/a" if a value is missing."""
+    if any(v is None for v in values):
+        return "n/a"
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    first, second = order[0], order[1]
+    return winner(values[first], values[second], threshold, {"a": names[first], "b": names[second]})
 
 
 def score_round(data, threshold=0.2):
-    a, b = data["sides"]
-    names = {"a": a["name"], "b": b["name"]}
-    table, wins = [], {a["name"]: 0, b["name"]: 0}
+    names = [s["name"] for s in data["sides"]]
+    table, wins = [], dict.fromkeys(names, 0)
     for metric in METRICS:
-        va, vb = a["metrics"].get(metric), b["metrics"].get(metric)
-        win = winner(va, vb, threshold, names)
+        values = [s["metrics"].get(metric) for s in data["sides"]]
+        win = best(values, threshold, names)
         if win in wins:
             wins[win] += 1
-        table.append((metric, va, vb, win))
+        table.append((metric, values, win))
     return table, wins
+
+
+def process_columns(side):
+    """Skills and subagents for the ledger: "name (runs that used it/runs)", or "not recorded"."""
+    runs = side.get("runs") or ([{"process": side["process"]}] if side.get("process") else [])
+    if not runs:
+        return ["not recorded", "not recorded"]
+    columns = []
+    for kind in ("skills", "subagents"):
+        used = {}
+        for run in runs:
+            for name in run["process"].get(kind) or {}:
+                used[name] = used.get(name, 0) + 1
+        columns.append("; ".join(f"{n} ({c}/{len(runs)})" for n, c in used.items()) or "none")
+    return columns
 
 
 def round_main(argv):
@@ -194,22 +256,23 @@ def round_main(argv):
     args = parser.parse_args(argv)
     data = load(args.round)
     table, wins = score_round(data)
-    a, b = data["sides"]
+    sides = data["sides"]
     print(f"round {data['id']} — task {data['task']} — {data['date']}")
-    print(f"{'metric':<15}{a['name']:>16}{b['name']:>16}   winner")
-    for metric, va, vb, win in table:
-        print(f"{metric:<15}{str(va):>16}{str(vb):>16}   {win}")
+    print(f"{'metric':<15}" + "".join(f"{s['name']:>16}" for s in sides) + "   winner")
+    for metric, values, win in table:
+        print(f"{metric:<15}" + "".join(f"{str(v):>16}" for v in values) + f"   {win}")
     print("wins: " + ", ".join(f"{k} {v}" for k, v in wins.items()))
     if args.ledger:
         new = not os.path.exists(args.ledger)
         with open(args.ledger, "a", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             if new:
-                writer.writerow(["round", "date", "task", "side", "version", "model", "order", *METRICS, "wins"])
+                writer.writerow(["round", "date", "task", "side", "version", "model", "order", *METRICS, "wins", "runs", "skills", "subagents"])
             for side in data["sides"]:
                 writer.writerow([data["id"], data["date"], data["task"], side["name"], side.get("version", ""),
                                  side.get("model", ""), side.get("order", ""),
-                                 *[side["metrics"].get(k, "") for k in METRICS], wins[side["name"]]])
+                                 *[side["metrics"].get(k, "") for k in METRICS], wins[side["name"]],
+                                 len(side.get("runs") or [None]), *process_columns(side)])
         print(f"appended to {args.ledger}")
     return 0
 
@@ -217,7 +280,7 @@ def round_main(argv):
 def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
-    if len(argv) == 5 and argv[1] == "final" and argv[3] in ("a", "b"):
+    if len(argv) == 5 and argv[1] == "final" and RUN_ID.match(argv[3]):
         return final(argv[2], argv[3], argv[4])
     if len(argv) == 3 and argv[1] == "compare":
         return compare(argv[2])

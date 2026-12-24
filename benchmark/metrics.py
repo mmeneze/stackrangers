@@ -3,9 +3,10 @@
 
 Two sources:
 
-  python metrics.py headless <results-dir> <side a|b>
-      Headless rounds (run_turn.sh). Reads run-<side>-turnN.jsonl (stream-json), timeline.jsonl
-      and ops-<side>.json, and writes metrics-<side>.json. In one headless process the
+  python metrics.py headless <results-dir> <run>
+      Headless rounds (run_turn.sh). <run> is a side of the pack (a) or one repetition of it (a-2).
+      Reads run-<run>-turnN.jsonl (stream-json), timeline.jsonl and ops-<run>.json, and writes
+      metrics-<run>.json. In one headless process the
       `total_cost_usd` and `modelUsage` of a `result` event are CUMULATIVE and already include
       subagents, so the LAST result event of each turn is taken and the turns are summed.
 
@@ -27,6 +28,7 @@ import re
 import sys
 from datetime import datetime
 
+RUN_ID = re.compile(r"^[a-z][a-z0-9]*(-\d+)?$")
 FIELDS = ("input", "output", "cache_write", "cache_read")
 
 
@@ -224,8 +226,8 @@ def aggregate(out_dir, arm):
 
 
 def headless_main(argv):
-    if len(argv) != 2 or argv[1] not in ("a", "b"):
-        print("usage: python metrics.py headless <results-dir> <side a|b>", file=sys.stderr)
+    if len(argv) != 2 or not RUN_ID.match(argv[1]):
+        print("usage: python metrics.py headless <results-dir> <run, for example a or a-2>", file=sys.stderr)
         return 2
     out = aggregate(argv[0], argv[1])
     with open(os.path.join(argv[0], f"metrics-{argv[1]}.json"), "w", encoding="utf-8") as handle:

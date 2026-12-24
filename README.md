@@ -50,6 +50,10 @@ reviews missed.
   be resumed.
 - **Round 6**: StackRangers lost on bugs and on cost. One of its two bugs was already there in round 2.
 
+**What these rounds do not show.** In rounds 3 to 6 Superpowers ran only its TDD skill: no plan, no
+reviewer. Its low cost there is not the cost of its full process, which ran in round 1. No round has a
+plain Claude Code side yet, so they do not show what either workflow adds to Claude Code on its own.
+
 On these two tasks Superpowers 7.1.0 did better than the full workflow. Since v3.9.0, medium tasks that
 add no new access rules run in light mode by default; that change has not been measured yet. Six rounds on two tasks are a
 signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.

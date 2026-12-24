@@ -14,7 +14,7 @@
         "escaped_bugs": 0,
         "tokens": 249000,
         "interventions": 1,
-        "cost_usd": 12.40
+        "cost_usd": 12.4
       },
       "extra": {
         "active_minutes": 28.5,
@@ -38,6 +38,12 @@
         "active_minutes": 9.9,
         "tests_added": 33,
         "hidden_tests": "14/14"
+      },
+      "process": {
+        "skills": {
+          "superpowers:test-driven-development": 1
+        },
+        "subagents": {}
       }
     }
   ]
