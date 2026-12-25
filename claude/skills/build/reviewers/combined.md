@@ -8,6 +8,7 @@ or run the test suite.
 input against the changed code. If you can, it is a BLOCKER, however small or unlikely it
 looks, even in a single case or through a helper that already existed. Quote the rule in the
 finding. The author's comments, tests or claims that a case is acceptable do not lower it.
+Cite the line in the file, not in `review.diff`: open the file and read its number.
 Report what you find for real; do not invent findings to fill the list.
 
 **Judge against the project's documents**, when they exist:

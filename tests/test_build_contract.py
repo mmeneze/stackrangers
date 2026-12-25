@@ -66,6 +66,10 @@ class BuildContract(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / "claude"
         for path in ("skills/build/reviewers/combined.md", "agents/ranger-architect-reviewer.md", "agents/ranger-code-reviewer.md"):
             self.assertIn("docs/architecture.md", (root / path).read_text(encoding="utf-8"), path)
+        for path in ("skills/build/reviewers/combined.md", "agents/ranger-architect-reviewer.md",
+                     "agents/ranger-code-reviewer.md", "agents/ranger-spec-keeper.md"):
+            text = " ".join((root / path).read_text(encoding="utf-8").split())
+            self.assertRegex(text, r"in the file, not in (?:the diff|`review\.diff`)", path)
         keeper = (root / "agents/ranger-spec-keeper.md").read_text(encoding="utf-8")
         for marker in ("docs/behavior/", "Decisions not recorded", "git show <head>:<path>", "never edit files"):
             self.assertIn(marker, keeper)

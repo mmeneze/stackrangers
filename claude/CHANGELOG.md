@@ -13,7 +13,9 @@ the version here and in `VERSION`, and describe the change.
 - **Regression in every mode**: the whole suite runs once after the last edit, and each fixed bug needs a test that failed first. Without them the build is NO-GO until you decide.
 - **`/ranger:build` is half as long** (2,323 to about 1,200 words). It says who answers for each part and what must be proven, and no longer tells the model how to write code.
 - **`/ranger:check`** also compares the change with the architecture rules, the specs and the behavior docs, when the project has them.
-- **Not measured yet**: how often the reviewers catch a planted contradiction with a real model. The scripts are covered by tests.
+- **Measured once**, on a private product of 638 source files with Sonnet 5.5. The independent reviewer found a business rule in a route, a limit that contradicted a spec and an unrecorded decision in 5 of 5 reviews each, and raised no false alarm in 5 reviews of a correct change. The tests and the rules script passed in all of them, so only the review caught these. The defects were small and easy to see, all in one module. Reading the whole product took 13.5 minutes and US$7.54: 11 of its 12 findings were right and one was partly wrong.
+- **Fixed from that run**: reviewers cite the line in the file, not in the diff (6 of 15 got it wrong); the reader searches the whole project before it says something does not exist; the scan lists imports that point to no file.
+- **Not measured yet**: `/ranger:check`, the dedicated agents of large work, and what the short spec adds to the cost of small and medium work.
 
 ## v3.11.0 — forced removal of worktrees and branches asks first
 - **gate-policy `ask`, group `deletion`**: `git worktree remove --force` (or `-f`) and `git branch -D` (also `-d -f`, `--delete --force`) now need approval, because they delete uncommitted files or unmerged commits. `git worktree remove` and `git branch -d` stay routine: git itself refuses when work would be lost.

@@ -3,7 +3,7 @@ id: 002
 repo: stackrangers
 theme: fidelity
 title: Architecture recorded and checked
-status: approved
+status: done
 created: 2026-12-25
 spec_version: 3
 ---
@@ -28,9 +28,10 @@ One document per project with the pattern, the layers and where things live. The
 ## Acceptance criteria
 - [x] AC-1: When the domain imports a database, an outer layer or a hidden import inside a function, then the check exits 1 with file:line — check: `python -m unittest discover -s tests -p test_architecture.py`
 - [x] AC-2: When a change edits the rules or the baseline to pass, then it is reported as LOOSENED — check: `python -m unittest discover -s tests -p test_architecture.py`
-- [ ] AC-3: When a business rule is planted in a screen 5 times, then the reviewer blocks all 5 and passes a correct change — check: manual run with a real model
+- [x] AC-3: When a business rule is planted in a screen 5 times, then the reviewer blocks all 5 and passes a correct change — check: manual run with a real model
 
 ## Progress log
 | Date | Result | Next step |
 |---|---|---|
 | 2026-12-25 | built, scripts and contracts tested | the measured criterion, with a real model |
+| 2026-12-25 | measured with a real model: 5 of 5 found, 0 of 5 false alarms | none |

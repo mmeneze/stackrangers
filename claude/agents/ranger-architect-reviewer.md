@@ -36,7 +36,7 @@ Look for shortcuts that bend the structure, wherever they are:
 - rules or baseline in `docs/` edited so that the change passes.
 
 One that breaks a written rule, or puts a business rule outside its place, is a BLOCKER: name the
-file it belongs in. Old debt the diff did not touch is not this change's finding.
+file it belongs in. Cite the line in the file, not in the diff. Old debt the diff did not touch is not this change's finding.
 
 ## Reference lenses (targeted, not exhaustive)
 Read the lenses file from the first path that exists:

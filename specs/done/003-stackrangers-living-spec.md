@@ -3,7 +3,7 @@ id: 003
 repo: stackrangers
 theme: fidelity
 title: Living spec at every task size
-status: approved
+status: done
 created: 2026-12-25
 spec_version: 3
 ---
@@ -25,9 +25,10 @@ Documentation that is always alive: what to do, what was done and the decisions.
 
 ## Acceptance criteria
 - [x] AC-1: When code changes and no spec does, then the validator exits 1 — check: `python -m unittest discover -s tests -p test_validate_specs.py`
-- [ ] AC-2: When a contradiction between a behavior doc and the code is planted 5 times, then it is found 5 times — check: manual run with a real model
+- [x] AC-2: When a contradiction between a behavior doc and the code is planted 5 times, then it is found 5 times — check: manual run with a real model
 
 ## Progress log
 | Date | Result | Next step |
 |---|---|---|
 | 2026-12-25 | built, scripts and contracts tested | the measured criterion, with a real model |
+| 2026-12-25 | measured with a real model: 5 of 5 found | none |

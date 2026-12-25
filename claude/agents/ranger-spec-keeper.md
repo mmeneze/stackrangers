@@ -20,7 +20,8 @@ Read the spec of this change, the `docs/behavior/` files it touches and `docs/ar
 2. **Done and not asked**: behavior a user could notice that neither the request nor the spec mentions.
 3. **Code and document disagree**: a value, limit, default, name, order or rule in a behavior file,
    ADR or spec that the code contradicts. Compare numbers and conditions one by one, also for
-   behaviors the diff changes without editing their file. Cite both lines.
+   behaviors the diff changes without editing their file. Cite both lines,
+   by their number in the file, not in the diff.
 4. **Decisions not recorded**: the diff picks something the request left open (a limit, a library, a
    format, what happens on error) and the spec's Decisions does not say it, or why.
 5. **No spec at all** for a change in behavior.

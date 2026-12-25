@@ -30,3 +30,4 @@ An agent that reads any project, understands it and documents its architecture: 
 | Date | Result | Next step |
 |---|---|---|
 | 2026-12-25 | built, scripts and contracts tested | the measured criterion, with a real model |
+| 2026-12-25 | measured with a real model: one full read of a private product, 11 of 12 findings right | a legacy system with planted errors |
