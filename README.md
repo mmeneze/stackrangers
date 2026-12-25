@@ -23,7 +23,7 @@ that a deterministic hook enforces, on macOS, Linux and Windows.
   or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
 </p>
 
-> Built by MnzAI Labs. v3.10.1. Apache-2.0.
+> Built by MnzAI Labs. v3.11.0. Apache-2.0.
 
 ---
 
@@ -218,7 +218,7 @@ three commands also start on their own when the situation calls for them.
 | `migration-prod` | ask | `supabase db push`, `prisma migrate deploy`, `alembic upgrade` |
 | `permissions` | ask | `aws iam`, `gcloud … iam`, `chmod -R`, `chown` |
 | `deletion` | deny | `rm -rf /` or `~`, `Remove-Item -Recurse C:\`, `rd /s /q C:\`, `format D:`, `diskutil eraseDisk`, `find / -delete`, `dropdb`, `DROP TABLE`, `TRUNCATE`, `gh repo delete`, `terraform destroy` |
-| `deletion` | ask | `git clean` (except `-n`), `find … -delete` or `-exec rm`, `git reset --hard`, `git checkout -- .`, `git restore .`, `git stash drop`, `xargs rm`, `docker compose down -v`, `aws s3 rb` and other cloud deletions, `kubectl delete` |
+| `deletion` | ask | `git clean` (except `-n`), `find … -delete` or `-exec rm`, `git reset --hard`, `git checkout -- .`, `git restore .`, `git stash drop`, `git branch -D`, `git worktree remove --force`, `xargs rm`, `docker compose down -v`, `aws s3 rb` and other cloud deletions, `kubectl delete` |
 | `infra` | ask | `terraform`/`tofu`/`terragrunt apply`, `kubectl apply`/`scale`/`drain`, `helm upgrade`, `pulumi up`, `cdk deploy` (plans and `--dry-run` stay routine) |
 | `data` | ask | `prisma migrate reset`, `rails db:drop`, `redis-cli flushall`, SQL that writes through `psql`, `mysql` or `sqlite3` |
 | `secrets` | ask | printing, searching, sending or committing `.env`, private keys or cloud credentials (`.env.example` is fine) |
