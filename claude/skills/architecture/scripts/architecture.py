@@ -6,7 +6,7 @@ Standard library only, Python 3.8+. It reads source as text and git history. It 
 imports or builds the project, so it is safe on code you do not trust.
 
   architecture.py scan     [--root DIR] [--ref COMMIT] [--depth N] [--json]
-      Facts for writing the document: languages, modules and who uses whom, cycles, files that
+      Facts for writing the document: languages, modules and who uses whom, cycles, broken imports, files that
       change most, entry points, SQL, outside packages, modules no test imports.
   architecture.py check    [--root DIR] [--ref COMMIT] [--base COMMIT]
       Checks the imports against the rules in docs/architecture.md. With --base it also says what
@@ -437,6 +437,27 @@ class Project:
         self.readable = set(readable)
 
 
+def broken(project, everything):
+    """Relative imports of code that point to no file: that code fails when it runs."""
+    for found in project.imports:
+        relative = found.name.startswith(("./", "../")) or (found.file.endswith(".py") and found.name.startswith("."))
+        if found.targets or not relative or TEST.search(found.file):
+            continue
+        place = posixpath.normpath(posixpath.join(posixpath.dirname(found.file), re.split(r"[?#]", found.name)[0]))
+        if found.file.endswith(".py"):
+            # `from . import name` can also bring a name, not a file.
+            dots = len(found.name) - len(found.name.lstrip("."))
+            place = posixpath.normpath(posixpath.join(posixpath.dirname(found.file), *[".."] * (dots - 1),
+                                                      found.name.lstrip(".").split(".")[0]))
+            if "." not in found.name.lstrip("."):
+                continue
+        # A style, an image, generated code or a file too big to read is there, or comes with the build.
+        if place in everything or any(name.startswith((place + ".", place + "/")) for name in everything):
+            continue
+        if posixpath.splitext(place)[1] in ("", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte", ".php", ".rb"):
+            yield found
+
+
 # ---------------------------------------------------------------- cycles
 
 def circles(edges):
@@ -774,6 +795,7 @@ def scan(args):
         "modules": {k: {"files": v["files"], "lines": v["lines"], "uses": dict(v["uses"].most_common()),
                         "used_by": sorted(v["used_by"]), "outside": dict(v["outside"].most_common()),
                         "sql": v["sql"], "imported_by_tests": v["tested"]} for k, v in modules.items()},
+        "broken_imports": [{"file": f"{i.file}:{i.line}", "import": i.name} for i in broken(project, set(source.paths))],
         "cycles": groups, "sql": [{"file": f"{p}:{n}", "statements": c} for p, n, c in sql],
         "changes_most": [{"file": p, "commits": c, "lines": lines[p]} for _, p, c in hot[:50]],
         "largest": [{"file": p, "lines": lines[p]} for p in sorted(code, key=lambda p: -lines[p])[:50]],
@@ -814,6 +836,8 @@ def show(facts):
         for k, v in sorted(facts["modules"].items(), key=lambda kv: -kv[1]["lines"])), 40)
     section("Folders that import each other in a circle", (", ".join(g[:12]) + (f", +{len(g) - 12}" if len(g) > 12 else "")
                                                           for g in facts["cycles"]))
+    section("Imports that point to no file (broken, or made by a build)", (
+        f"{b['file']} imports {b['import']}" for b in facts["broken_imports"]))
     section("Files with SQL", (f"{s['file']} ({s['statements']})" for s in sorted(facts["sql"], key=lambda s: -s["statements"])))
     section("Changes most, weighted by size (last 12 months of git history)", (
         f"{h['file']}: {h['commits']} commits, {h['lines']} lines" for h in facts["changes_most"]), 12)

@@ -294,6 +294,18 @@ class Scan(Case):
         for title in ("Languages", "Modules, largest first", "Files with SQL", "Changes most", "is not seen): src/application, src/web"):
             self.assertIn(title, text)
 
+    def test_imports_that_point_to_no_file(self):
+        self.write({"src/a.js": ("import x from './gone.js'\nimport y from './b'\nimport './style.css'\nimport z from './data.json'\n"
+                                 "import q from '../prompts/rules.js'\nimport react from 'react'\nimport w from './b.js?worker'\n"),
+                    "src/b.js": "", "prompts/domain/rules.js": "",
+                    "tests/a.test.js": "import x from './missing.js'\n",
+                    "pkg/__init__.py": "", "pkg/m.py": "from . import name\nfrom .gone.deep import f\nfrom .n import g\n", "pkg/n.py": ""})
+        facts = json.loads(self.run_it("scan", "--json")[1])
+        self.assertEqual(facts["broken_imports"], [{"file": "pkg/m.py:2", "import": ".gone.deep.f"},
+                                                   {"file": "src/a.js:1", "import": "./gone.js"},
+                                                   {"file": "src/a.js:5", "import": "../prompts/rules.js"}])
+        self.assertIn("src/a.js:5 imports ../prompts/rules.js", self.run_it("scan")[1])
+
     def test_works_without_git_and_on_an_empty_project(self):
         self.assertEqual(self.run_it("scan")[0], 0)
         self.write(CLEAN)

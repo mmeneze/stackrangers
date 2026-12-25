@@ -39,6 +39,11 @@ tables or files? `git log` and `git blame` often say why a strange line exists.
 - **Risk**: one file or person everything depends on, unsupported versions, a job nobody can re-run,
   growth that breaks a limit.
 
+A relative import that points to no file is an error: that code fails when it runs. Say which feature it
+breaks. **Before you write that something does not exist** (a file, a test, a timeout, a contract), search
+the whole project by name and by content, and say what you searched: one folder without it proves
+nothing. A library may have a default the code does not show; say so.
+
 Taste is not a finding. Each one says what it causes. Never write "verified" about something you did
 not open: write "inferred" and from what. If you could not cover the scope, say what is missing.
 
