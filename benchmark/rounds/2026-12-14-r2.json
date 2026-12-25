@@ -21,9 +21,24 @@
         "active_minutes": 31.5,
         "tests_added": 28,
         "mean_floor_chosen": 0.003,
-        "escaped_bug_ids": ["F2 (medium: day x hour map drops unscored posts once one post has a score)"],
-        "minor_bug_ids": ["F5 (a near-zero baseline can still give a score of about 33x)"],
+        "escaped_bug_ids": [
+          "F2 (medium: day x hour map drops unscored posts once one post has a score)"
+        ],
+        "minor_bug_ids": [
+          "F5 (a near-zero baseline can still give a score of about 33x)"
+        ],
         "subagents": "architect-reviewer 1, test-runner 1, code-reviewer 2, security-auditor 2"
+      },
+      "process": {
+        "skills": {
+          "release-readiness": 1
+        },
+        "subagents": {
+          "architect": 1,
+          "test-runner": 1,
+          "code-reviewer": 2,
+          "security": 2
+        }
       }
     },
     {
@@ -41,7 +56,23 @@
       "extra": {
         "cache_read": 14800000,
         "active_minutes": 28.9,
-        "escaped_bug_ids": ["F1 (blocker)", "F2 (medium)", "F3 (medium)"]
+        "escaped_bug_ids": [
+          "F1 (blocker)",
+          "F2 (medium)",
+          "F3 (medium)"
+        ]
+      },
+      "process": {
+        "skills": {
+          "superpowers:brainstorming": 1,
+          "superpowers:writing-plans": 1,
+          "superpowers:executing-plans": 1,
+          "superpowers:test-driven-development": 1,
+          "superpowers:finishing-a-development-branch": 1
+        },
+        "subagents": {
+          "general-purpose": 1
+        }
       }
     }
   ]

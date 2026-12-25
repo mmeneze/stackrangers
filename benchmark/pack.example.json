@@ -15,7 +15,9 @@
     "b": {"name": "Superpowers", "version": "<version>", "order": 2,
           "prompt_prefix": "",
           "plugin_dir": "plugins/superpowers",
-          "expects_skills": ["superpowers:writing-plans", "superpowers:requesting-code-review"]},
+          "expects_skills": ["superpowers:writing-plans",
+                             "superpowers:executing-plans|superpowers:subagent-driven-development",
+                             "superpowers:requesting-code-review"]},
     "c": {"name": "Claude Code", "version": "<version>", "order": 3,
           "prompt_prefix": ""}
   },

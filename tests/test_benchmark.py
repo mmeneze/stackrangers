@@ -4,6 +4,7 @@ import csv
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -52,6 +53,17 @@ class HeadlessMetrics(unittest.TestCase):
         self.assertEqual(out["subagents"], {"ranger-code-reviewer": 1})
         self.assertEqual(out["gate_prompts_seen"], 1)
         self.assertEqual(out["operator_messages_by_type"], {"checkpoint": 1})
+
+
+    def test_time_adds_up_over_result_events_but_cost_does_not(self):
+        """A run woken by a background task writes several results: cost is cumulative, time and turns are not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "run-a-1-turn1.jsonl"), "w", encoding="utf-8") as handle:
+                for cost, turns, ms in ((2.0, 30, 1000), (2.5, 4, 200)):
+                    handle.write(json.dumps({"type": "result", "total_cost_usd": cost, "num_turns": turns,
+                                             "duration_ms": ms}) + "\n")
+            out = metrics.aggregate(tmp, "a-1")
+        self.assertEqual((out["cost_usd_equivalent"], out["model_turns"], out["active_ms"]), (2.5, 34, 1200))
 
 
 class Score(unittest.TestCase):
@@ -147,6 +159,38 @@ class Score(unittest.TestCase):
             score.compare(tmp)
             with open(os.path.join(tmp, "scoreboard.md"), encoding="utf-8") as handle:
                 self.assertIn("Wins: StackRangers 0, Superpowers 0, Claude Code 0.", handle.read())
+
+    def test_check_counts_in_both_node_reporters(self):
+        expected = {"tests": 3, "pass": 2, "fail": 1}
+        for mark in ("#", "\u2139"):
+            self.assertEqual(score.check_counts(f"{mark} tests 3\n{mark} pass 2\n{mark} fail 1\n"), expected)
+
+    def test_expected_skill_can_have_alternatives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "metrics-a.json"), "w", encoding="utf-8") as handle:
+                json.dump({"skills": {"sp:inline": 1}}, handle)
+            run = score.read_run(tmp, "a", ["sp:subagents|sp:inline", "sp:plan|sp:design"])
+        self.assertEqual(run["process"]["missing_skills"], ["sp:plan|sp:design"])
+
+    def test_diff_includes_uncommitted_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = os.path.join(tmp, "arm-a")
+            git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a],  # noqa: E731
+                                            cwd=tree, check=True, capture_output=True, text=True).stdout.strip()
+            os.mkdir(tree)
+            git("init", "-q")
+            for name in ("base", "committed", "left"):
+                with open(os.path.join(tree, name + ".txt"), "w", encoding="utf-8") as handle:
+                    handle.write(name + "\n")
+                if name != "left":
+                    git("add", "-A")
+                    git("commit", "-qm", name)
+                if name == "base":
+                    base = git("rev-parse", "HEAD")
+            stat = score.snapshot_diff(tree, base, tmp, "a")
+            self.assertIn("2 files changed, 2 insertions(+)", stat)
+            self.assertEqual(git("status", "--porcelain"), "?? left.txt")   # the real index is untouched
+            self.assertTrue(os.path.getsize(os.path.join(tmp, "final-a.diff")))
 
     def test_run_names(self):
         for name in ("a", "b-2", "c-10"):

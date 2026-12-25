@@ -43,10 +43,32 @@ def load(path, default=None):
 
 
 def sh(command, cwd, log_path, timeout=1800):
-    result = subprocess.run(command, cwd=cwd, shell=True, capture_output=True, text=True, timeout=timeout)
+    result = subprocess.run(command, cwd=cwd, shell=True, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=timeout)
     with open(log_path, "w", encoding="utf-8") as handle:
         handle.write(result.stdout + result.stderr)
     return result.returncode, result.stdout + result.stderr
+
+
+def check_counts(output):
+    """Totals of `node --test`: "# pass 3" in TAP, "\u2139 pass 3" in the spec reporter."""
+    return {k: int(v) for k, v in re.findall(r"(?m)^(?:#|\u2139) (tests|pass|fail) (\d+)\s*$", output)}
+
+
+def snapshot_diff(tree, base, out_dir, arm):
+    """Diff from the base to what the agent left, committed or not. Uses a throwaway index, so the real one stays."""
+    index = os.path.abspath(os.path.join(out_dir, f"final-{arm}.index"))
+    env = {**os.environ, "GIT_INDEX_FILE": index}
+    git = lambda *args: subprocess.run(["git", *args], cwd=tree, env=env, capture_output=True).stdout  # noqa: E731
+    try:
+        git("read-tree", "HEAD")
+        git("add", "-A")
+        with open(os.path.join(out_dir, f"final-{arm}.diff"), "wb") as handle:
+            handle.write(git("diff", "--cached", base))
+        return git("diff", "--cached", "--shortstat", base).decode("utf-8", "replace").strip()
+    finally:
+        if os.path.exists(index):
+            os.remove(index)
 
 
 def parse_hidden(output):
@@ -72,7 +94,7 @@ def final(out_dir, arm, pack_dir):
     for name, command in (pack.get("checks") or {}).items():
         code, output = sh(command, tree, os.path.join(out_dir, f"final-{arm}-{name}.log"))
         report["checks"][name] = {"command": command, "exit": code,
-                                  **{k: int(v) for k, v in re.findall(r"(?m)^# (tests|pass|fail) (\d+)$", output)}}
+                                  **check_counts(output)}
 
     hidden = pack.get("hidden") or {}
     copied = []
@@ -90,12 +112,10 @@ def final(out_dir, arm, pack_dir):
         for dest in copied:
             os.remove(dest)
 
-    diff = subprocess.run(["git", "diff", "--shortstat", f"{pack['base_commit']}..HEAD"], cwd=tree,
-                          capture_output=True, text=True)
     commits = subprocess.run(["git", "rev-list", "--count", f"{pack['base_commit']}..HEAD"], cwd=tree,
                              capture_output=True, text=True)
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=tree, capture_output=True, text=True)
-    report["diff"] = diff.stdout.strip()
+    report["diff"] = snapshot_diff(tree, pack["base_commit"], out_dir, arm)
     report["commits"] = int(commits.stdout.strip() or 0)
     report["uncommitted_files"] = len([l for l in dirty.stdout.splitlines() if l.strip()])
     with open(os.path.join(out_dir, f"final-{arm}.json"), "w", encoding="utf-8") as handle:
@@ -146,7 +166,8 @@ def read_run(out_dir, run, expected):
                     "cost_usd": metrics.get("cost_usd_equivalent"), "interventions": count("intervention")},
         "process": {"skills": skills, "subagents": metrics.get("subagents") or {},
                     "plugins": sorted(p.get("name") or "?" for p in (metrics.get("init") or {}).get("plugins") or []),
-                    "missing_skills": [s for s in expected if s not in skills] if metrics else None},
+                    "missing_skills": [s for s in expected if not any(name in skills for name in s.split("|"))]
+                    if metrics else None},
         "active_minutes": round((metrics.get("active_ms") or 0) / 60000, 1) if metrics else None,
         "escaped_ids": hidden.get("escaped_bugs") or [],
         "minor_ids": hidden.get("minor_bugs") or [],

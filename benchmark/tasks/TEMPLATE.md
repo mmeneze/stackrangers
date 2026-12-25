@@ -17,7 +17,7 @@
 - <tests that must exist and pass, the exact command>
 - <what must not happen: no migrations, no deploy, ...>
 
-## Prepare (both worktrees, before the agent starts)
+## Prepare (every copy, before the agent starts)
 
 - <for example: placeholder `.env.test` from `.env.test.example`; also `prepare` in pack.json>
 

@@ -20,6 +20,18 @@
         "active_minutes": 28.5,
         "tests_added": 75,
         "hidden_tests": "14/14"
+      },
+      "process": {
+        "skills": {
+          "release-readiness": 1
+        },
+        "subagents": {
+          "Explore": 1,
+          "architect": 1,
+          "acceptance-tester": 1,
+          "code-reviewer": 1,
+          "security": 1
+        }
       }
     },
     {

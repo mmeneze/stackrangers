@@ -165,6 +165,7 @@ def aggregate(out_dir, arm):
                    key=lambda p: int(re.search(r"turn(\d+)", p).group(1)))
     skills, agents, tools = collections.Counter(), collections.Counter(), collections.Counter()
     gate_prompts, last_result, init = 0, {}, None
+    turns, duration = 0, 0
     for path in files:
         for ev in events(path):
             kind, sub = ev.get("type"), ev.get("subtype")
@@ -184,13 +185,14 @@ def aggregate(out_dir, arm):
                 gate_prompts += 1
             if kind == "result":
                 last_result[path] = ev
+                # Unlike the cost, these two count only the stretch since the previous result event.
+                turns += ev.get("num_turns") or 0
+                duration += ev.get("duration_ms") or 0
 
-    cost, turns, duration, usage = 0.0, 0, 0, collections.Counter()
+    cost, usage = 0.0, collections.Counter()
     by_model = {}
     for ev in last_result.values():
         cost += ev.get("total_cost_usd") or 0
-        turns += ev.get("num_turns") or 0
-        duration += ev.get("duration_ms") or 0
         for model, mu in (ev.get("modelUsage") or {}).items():
             agg = by_model.setdefault(model, collections.Counter())
             for key in ("inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUSD"):

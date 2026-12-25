@@ -21,6 +21,18 @@
         "main_calls": 115,
         "blind_review_merge_score": 4,
         "output_tokens": 255000
+      },
+      "process": {
+        "skills": {
+          "spec-writing": 1,
+          "release-readiness": 1
+        },
+        "subagents": {
+          "architect": 1,
+          "test-runner": 1,
+          "code-reviewer": 2,
+          "security": 2
+        }
       }
     },
     {
@@ -40,6 +52,18 @@
         "main_calls": 75,
         "blind_review_merge_score": 2,
         "output_tokens": 143000
+      },
+      "process": {
+        "skills": {
+          "superpowers:brainstorming": 1,
+          "superpowers:writing-plans": 1,
+          "superpowers:executing-plans": 1,
+          "superpowers:test-driven-development": 1,
+          "superpowers:finishing-a-development-branch": 1
+        },
+        "subagents": {
+          "general-purpose": 1
+        }
       }
     }
   ]

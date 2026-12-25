@@ -28,7 +28,7 @@ seen, minor bugs, neutral checkpoints and the diff size.
 **What each workflow really did** is part of the result. A plugin that is installed may still run only
 part of its process, and then its cost and its bugs are not those of the process it advertises. The
 scoreboard, the round file and the ledger record the plugins, skills and subagents of every run. List the
-skills that make up a side's full process in `expects_skills`, and the scoreboard shows which ones never
+skills that make up a side's full process in `expects_skills` (`x|y` accepts either), and the scoreboard shows which ones never
 ran. A slash command typed in the prompt (`/ranger:build`) is not counted as a skill call.
 
 ## A task pack
@@ -42,7 +42,8 @@ show them to no side. Each test name starts with `[severity:ID]`, for example
 `[blocker:F1] a post exactly at the average scores 1.0`. Tests that share an ID are one bug.
 `blocker` and `medium` count as escaped bugs; `minor` is reported apart. The test runner must
 print TAP (`ok 1 - [...]` / `not ok 2 - [...]`), as `node --test` and `pytest --tap` do.
-After the run, `score.py final` copies the hidden tests in, runs them and removes them.
+After the run, `score.py final` copies the hidden tests in, runs them and removes them. It also saves `final-<run>.diff`, with what the
+agent left uncommitted.
 
 A pack for a private codebase stays private; only its id and the scores come here.
 
@@ -50,14 +51,14 @@ A pack for a private codebase stays private; only its id and the scores come her
 
 1. **Same start**: all sides start from the same commit, the same model, the same effort
    level, and a new session with no earlier conversation. Run the pack's `prepare` step
-   (for example a placeholder `.env.test`) in every worktree.
+   (for example a placeholder `.env.test`) in every copy.
 2. **Isolation**: each tool is loaded only by its own side (`plugin_dir` in the pack), and `SETTINGS`
    turns off the plugins of your user account. Check the Plugins column: plain Claude Code must show none. No external MCP servers
    (`run_turn.sh` uses `--strict-mcp-config`), push turned off, test-only environment variables.
 3. **Neutral instructions**: no instructions file may describe either workflow. Keep any
    parent-folder `CLAUDE.md`/`AGENTS.md` out of every session, and remove mentions of either
    framework (its commands, agents or steps) from the product's own `CLAUDE.md`/`AGENTS.md` in
-   **every** worktree. In the first round the product's `CLAUDE.md` described the StackRangers
+   **every** copy. In the first round the product's `CLAUDE.md` described the StackRangers
    loop, and the other side obeyed it.
 4. **The request is word for word the same.** Only the pack's `prompt_prefix` differs
    (`/ranger:build ` for StackRangers, nothing for a workflow that picks its own skills). If a prefix asks
@@ -78,7 +79,7 @@ A pack for a private codebase stays private; only its id and the scores come her
 ## Running a round (headless)
 
 ```bash
-bash benchmark/setup.sh <repo> <pack-dir> results  # one worktree per run (arm-a-1, arm-b-1...), prepare step
+bash benchmark/setup.sh <repo> <pack-dir> results  # one clean copy per run (arm-a-1, arm-b-1...), prepare step
 bash benchmark/run_turn.sh results a-1 1 prompt-a.md # one operator turn; prints the session id to resume
 bash benchmark/run_turn.sh results a-1 2 next.md <session-id>
 # ... same for every run; with "runs": 1 the run is just the side: a, b ...
@@ -89,7 +90,7 @@ python benchmark/score.py round results/round.json --ledger benchmark/results.cs
 ```
 
 `run_turn.sh` runs `claude -p` with stream-json output and `--permission-mode bypassPermissions`,
-so run it only in throwaway worktrees with test-only credentials. The gate's "ask" prompts are
+so run it only in throwaway copies with test-only credentials. The gate's "ask" prompts are
 counted (`gate_prompts_seen`), not answered.
 
 **Interactive rounds** work too: `python benchmark/metrics.py session
@@ -112,13 +113,14 @@ codebases and their hidden tests private.
 | 2026-12-22-r4 | private-002 | v3.8.1 (default) | Superpowers 7.1.0 | 0–1: no escaped bugs on either side; Superpowers 40% cheaper |
 | 2026-12-22-r5 | private-002 | v3.8.1 (`--light`) | Superpowers 7.1.0 (same run as round 4) | 0–1: no escaped bugs, same cost; StackRangers needed 1 intervention |
 | 2026-12-22-r6 | private-001 | v3.8.1 (default) | Superpowers 7.1.0 | 0–2: StackRangers 2 escaped bugs vs 1; Superpowers 51% cheaper |
+| 2026-12-25-r7 | private-003 | v3.10.1 (light mode by default) | Superpowers 7.1.0 (asked for its full process) and Claude Code 2.1.220 (no plugin) | Claude Code 1, others 0: no escaped bugs on any side; Claude Code 32% cheaper than StackRangers and 55% cheaper than Superpowers (medians of 3) |
 
 **What Superpowers ran.** Its transcripts were read again on 2026-12-22. In round 1 it ran its full process:
 brainstorming, plan, execution, TDD and a reviewer. In rounds 3, 4 and 6 it ran **only its TDD skill**
 (round 5 reuses the round 4 run): no plan and no reviewer. So its cost in those rounds is not the cost of
 its full process, and the drop from US$13.16 to 5.42 on private-001 cannot be credited to version 7.1.0
-alone. No round so far has a plain Claude Code side or more than one run per side. Rounds that say
-"not recorded" in the ledger predate this record.
+alone. In round 7 the request asked for its full process, and all three runs used it. The ledger lists the
+skills and subagents of every round, read from the transcripts.
 
 Round 2 replays the same task against the recorded round 1 result. Its hidden tests found one medium bug in StackRangers 3.0.0 that its own reviewers missed (the hour map drops unscored posts once one post has a score).
 
@@ -131,3 +133,10 @@ before anything started, so light mode is its own round. StackRangers got cheape
 through. Superpowers' own cost on private-002 went from US$3.27 to 4.73 between versions, so small
 differences between rounds mean little. One bug in round 6 is debatable: StackRangers left unscored
 posts out of the hour map on purpose; without it the bugs tie at 1 and Superpowers still wins on cost.
+
+Round 7 is the first with plain Claude Code, with three runs per side and on a third task. Every run passed all
+23 hidden tests. In calibration a naive solution failed 7 of them, but the model avoided every trap with no
+plugin, so the task could not tell the sides apart on quality, only on cost. Costs varied a lot inside one side
+(US$6.29 to 12.87 for Superpowers), which is why one run per side is not enough. One defect outside the hidden
+tests was found in eight of the nine runs; only one Superpowers run fixed it, after its reviewer subagent. **The
+next task has to be one that plain Claude Code gets wrong in calibration**, or it will measure cost alone.
