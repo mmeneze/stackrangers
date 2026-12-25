@@ -7,8 +7,10 @@ Run: python3 -m unittest discover -s tests -v
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -127,7 +129,83 @@ class ValidateSpecs(unittest.TestCase):
         with open(SCRIPT, encoding="utf-8") as handle:
             imports = {line.split()[1].split(".")[0] for line in handle
                        if line.startswith(("import ", "from "))}
-        self.assertLessEqual(imports, {"argparse", "collections", "json", "os", "re", "sys"})
+        self.assertLessEqual(imports, {"argparse", "collections", "json", "os", "re", "subprocess", "sys"})
+
+
+SPEC = """---
+id: 001
+repo: shop
+theme: discount
+title: Discount
+status: draft
+created: 2026-01-01
+spec_version: 3
+no_behavior_change: true
+---
+# Discount
+{decisions}
+## Acceptance criteria
+- [ ] AC-1: When x, then y \u2014 check: `true`
+"""
+
+
+class LivingSpec(unittest.TestCase):
+    """--changed: code that changes leaves a spec with its decisions."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.git("init", "-q")
+        self.write("src/price.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.base = self.git("rev-parse", "HEAD")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@example.com",
+                               "-c", "commit.gpgsign=false", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def write(self, path, text):
+        full = os.path.join(self.root, *path.split("/"))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def validate(self, base=None):
+        run = subprocess.run([sys.executable, SCRIPT, "--root", self.root, "--changed", base or self.base],
+                             capture_output=True, encoding="utf-8", errors="replace", timeout=30)
+        return run.returncode, run.stdout
+
+    def test_code_without_a_spec(self):
+        for path in ("src/price.py", "src/new.py"):      # edited, and not even added to git
+            with self.subTest(path):
+                self.write(path, "x = 2\n")
+                code, out = self.validate()
+                self.assertEqual(code, 1, out)
+                self.assertIn("C1", out)
+
+    def test_a_spec_needs_its_decisions(self):
+        self.write("src/price.py", "x = 2\n")
+        for text, ok in (("", False), ("## Decisions\n", False), ("## Decisions\n> One line per choice\n- D-n\n", False),
+                         ("## Decisions\n- D-1: 2, because the law says so; rejected: 1.\n", True),
+                         ("## Decisions\nnone: the request settled everything\n", True)):
+            with self.subTest(text):
+                self.write("specs/001-shop-discount.md", SPEC.format(decisions=text))
+                code, out = self.validate()
+                self.assertEqual(code, 0 if ok else 1, out)
+                self.assertEqual("C2" in out, not ok, out)
+
+    def test_docs_and_tests_alone_need_no_spec(self):
+        self.write("README.md", "hello\n")
+        self.write("tests/test_price.py", "x = 1\n")
+        self.assertEqual(self.validate()[0], 0)
+
+    def test_an_unknown_base_is_an_error(self):
+        for base in ("nope", "--output=x"):
+            run = subprocess.run([sys.executable, SCRIPT, "--root", self.root, "--changed=" + base],
+                                 capture_output=True, encoding="utf-8", errors="replace", timeout=30)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("C3", run.stdout)
 
 
 if __name__ == "__main__":

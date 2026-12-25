@@ -2,15 +2,17 @@
 
 ![Visits](https://visitor-badge.laobi.icu/badge?page_id=mmeneze.stackrangers&left_text=visits)
 
-**Spec tools tell your agent what to build. StackRangers checks what it built.**
+**Your agent writes the code. StackRangers keeps it true to your spec and your architecture.**
 
-An agentic engineering team for Claude Code, GitHub Copilot, Codex, Cursor and Kiro. You describe
-what to build; the agent plans, implements and tests it in a loop; every change is reviewed,
-by separate read-only reviewers when it is large or risky; and anything irreversible stops at a gate
-that a deterministic hook enforces, on macOS, Linux and Windows.
+Direction and checks for Claude Code, GitHub Copilot, Codex, Cursor and Kiro. The model you already
+use builds, its own way. StackRangers gives it the criteria and the boundaries before, compares the
+result with them after, keeps the documents alive, and stops anything irreversible at a gate that a
+deterministic hook enforces, on macOS, Linux and Windows.
 
 ```
-/ranger-build add CSV export to the reports page
+/ranger-architecture                              understand any codebase, old or new
+/ranger-build add CSV export to the reports page  build inside its rules
+/ranger-check 42                                  review a pull request from anyone
 ```
 
 <p align="center">
@@ -23,7 +25,7 @@ that a deterministic hook enforces, on macOS, Linux and Windows.
   or the <a href="docs/media/stackrangers-the-colony-mission-short.mp4">60-second vertical cut</a>.</sub>
 </p>
 
-> Built by MnzAI Labs. v3.11.0. Apache-2.0.
+> Built by MnzAI Labs. v3.12.0. Apache-2.0.
 
 ---
 
@@ -69,18 +71,31 @@ reviewer. Its low cost there is not the cost of its full process, which ran in r
 
 On tasks A and B Superpowers 7.1.0 did better than StackRangers' full workflow. Since v3.9.0, medium tasks
 that add no new access rules run in light mode by default, and round 7 used it. No round shows yet that a
-workflow catches bugs plain Claude Code misses. Seven rounds on three tasks are a signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
+workflow catches bugs plain Claude Code misses. No round has measured v3.12.0, its living documents or its
+architecture rules: that takes a series of features in the same product, which is the next test. Seven rounds on three tasks are a signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
 
 ---
 
 ## Why StackRangers
 
-- **One command builds the whole feature.** `/ranger-build` sets checkable acceptance criteria,
-  implements them, runs the tests, reviews the change, fixes what it finds and stops only when a
-  verifiable condition is met, or at a gate. Large or risky work gets a written spec and separate
-  reviewers. Small and medium work runs in a light mode: one independent reviewer for medium work, a
-  self-review for small work. A finding that breaks your request blocks GO.
-- **Reviewers that only review.** Seven read-only reviewers (architecture, security, code,
+- **Understand a system nobody dares to touch.** `/ranger-architecture` measures the code with a script,
+  reads it, and writes one document: the patterns in use, the architecture errors, gaps and risks with
+  file:line, where new code goes and what is safe to change. `--plan` turns a re-architecture into small
+  steps that ship alone and can be reverted, with tests that record today's behavior first. For a new
+  system it chooses the pattern that fits and writes the rules.
+- **Shortcuts are stopped by a script.** The rules in `docs/architecture.md` (who may use whom, what the
+  core may not import) are checked in every build. The violations an old system already has become known
+  debt that only shrinks; new ones fail. A change that edits the rules to allow itself is reported.
+- **A spec that stays alive.** Every change in behavior leaves what was asked, what was decided and why,
+  whatever its size, and updates `docs/behavior/`, one file per capability. A script fails the build
+  when the code changed and no spec did.
+- **It directs the build, it does not replace the model.** `/ranger-build` sets checkable criteria, lets
+  the model build, and calls the role that answers for each part: spec, architecture, tests, code
+  review, security, regression, readiness. Small and medium work runs in a light mode: one independent
+  reviewer for medium work, a self-review for small work. A finding that breaks your request blocks GO.
+- **Regression is part of done.** The whole test suite runs after the last edit, and each fixed bug gets a
+  test that failed first.
+- **Reviewers that only review.** Eight read-only reviewers (architecture, spec, security, code,
   design, tests, AI evals, repo standards) run in isolated contexts and return short verdicts.
   They never edit code, so the main session stays the single builder.
 - **Checks work it did not build.** `/ranger-check 42` reviews a pull request from anyone, or the
@@ -99,9 +114,6 @@ workflow catches bugs plain Claude Code misses. Seven rounds on three tasks are 
   blocks the merge, like a failing test.
 - **Specs are memory.** A session can die midway; the next one resumes from the spec's progress
   log and the first unchecked criterion.
-- **A living map of what the product does.** `docs/behavior/` holds one file per capability,
-  updated in the same PR as the code; each spec says which behaviors it adds, changes or removes,
-  and a stdlib validator checks specs and map in readiness, CI and the Stop hook.
 
 ---
 
@@ -180,7 +192,8 @@ For Codex, use `$ranger-build add CSV export`.
 
 | Command | What it does |
 |---|---|
-| `/ranger-build <description>` | Builds a feature end to end: goal → spec & plan → implement → verify → fix & repeat → readiness → stop at the gate. |
+| `/ranger-architecture [folder \| --plan <goal>]` | Reads any project and writes `docs/architecture.md`: patterns, errors, gaps, risks, rules and where new code goes. `--plan` prepares a re-architecture in reversible steps. Changes no product code. |
+| `/ranger-build <description>` | Directs a change end to end: criteria → build → review by role → living documents → regression → readiness → stop at the gate. |
 | `/ranger-check [PR \| base..head]` | Reviews a finished change before merge, whoever wrote it: your branch, a pull request or another agent's work. Read-only, no setup, ends in GO or NO-GO. |
 | `/ranger-idea <description>` | Turns an idea into a lean PRD, an architecture review and a queue of specs ready for `/ranger-build`. Implements nothing. |
 | `/ranger-instrument [area]` | Audits error handling and logging and proposes a plan of log points. Changes nothing. |
@@ -194,7 +207,9 @@ For Codex, use `$ranger-build add CSV export`.
 | Agent | Runs when | Returns |
 |---|---|---|
 | `ranger-acceptance-tester` | before implementing, when the change decides what data is kept or shown | tests written from the spec alone |
-| `ranger-architect-reviewer` | before a non-trivial change (plan/ADR) | `BLOCKER / WARN / OK` |
+| `ranger-architecture-reader` | `/ranger-architecture` | patterns, errors, gaps and risks with file:line |
+| `ranger-architect-reviewer` | large work: the plan before, the finished code after | `BLOCKER / WARN / OK` |
+| `ranger-spec-keeper` | large work and `/ranger-check`, when there are specs | what the documents and the code disagree on |
 | `ranger-security-auditor` | diffs touching auth, secrets, input, deps, network | `BLOCKER / WARN / OK` |
 | `ranger-code-reviewer` | every diff, before commit/readiness | `BLOCKER / WARN / OK` |
 | `ranger-design-reviewer` | diffs touching UI | `BLOCKER / WARN / OK` |
@@ -244,8 +259,8 @@ project. Details in the [manual](docs/manual.md#gates).
 ## How it compares
 
 StackRangers sits in the same space as spec-driven and workflow frameworks for coding agents.
-Its focus is the **verification layer**: specialist read-only reviewers, a deterministic gate
-hook and evals for AI behavior. Use it when a missed bug or an unwanted
+Its focus is **fidelity**: code that stays true to the spec and the architecture, checked by scripts
+and read-only reviewers, plus a deterministic gate hook and evals for AI behavior. Use it when a missed bug or an unwanted
 deploy costs more than the extra tokens; the [benchmark](#benchmark-where-it-wins-and-where-it-loses)
 shows both sides of that trade.
 
@@ -257,8 +272,8 @@ shows both sides of that trade.
 .claude-plugin/marketplace.json      # the "stackrangers" marketplace, listing the plugin
 claude/              # the payload: the "ranger" plugin, or your project's .claude/ when copied
   .claude-plugin/    # plugin.json
-  agents/            # 8 subagents (ranger-*): 7 reviewers + the acceptance tester
-  skills/            # 8 commands (/ranger:*) + 6 methodology skills
+  agents/            # 10 subagents (ranger-*): 8 reviewers, the acceptance tester, the architecture reader
+  skills/            # 9 commands (/ranger:*) + 6 methodology skills
                      # (setup/resources/CLAUDE.template.md: the operating contract)
   hooks/             # gate-guard.py + gate-policy.json (patterns)
                      # + stop-guard.py (no finishing with untested code)

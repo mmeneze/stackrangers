@@ -20,7 +20,7 @@ const translations = {
     intro: 'StackRangers helps your coding agent plan, build, and verify a feature. Specialized reviewers check the work, and sensitive actions stay under human control.',
     cta: 'Get started', source: 'View on GitHub', imageAlt: 'Pixel-art cutaway of a grassy hill with an anthill entrance and eight robotic ants at work across two underground levels',
     team: 'Meet the team',
-    teamIntro: 'One agent builds. Seven specialists check the work as needed. The gate-guard hook controls sensitive actions.',
+    teamIntro: 'One agent builds. Specialists check the work as needed. The gate-guard hook controls sensitive actions.',
     tour: 'Watch StackRangers in action',
     watch: 'Watch the video',
     tourIntro: 'A pixel-art tour of a CSV export feature, from the first idea to human approval.',
@@ -39,7 +39,7 @@ const translations = {
       ['Stop at the release gate', 'Tests pass. Deployment waits for human authorization.'],
     ],
     strengths: [
-      ['Independent review', 'Seven specialists cover architecture, security, code, design, tests, AI evaluations, and repository standards. They report findings without changing the code.'],
+      ['Independent review', 'Specialists cover architecture, the spec, security, code, design, tests, AI evaluations, and repository standards. They report findings without changing the code.'],
       ['Human control', 'A deterministic hook checks sensitive actions. Deployment and production changes require approval or are handed back to you, depending on the host.'],
       ['A record of the work', 'Acceptance criteria and progress live in the spec, so a new session can pick up where the previous one stopped.'],
     ],
@@ -80,7 +80,7 @@ const translations = {
     intro: 'O StackRangers ajuda seu agente de código a planejar, implementar e validar uma funcionalidade. Revisores especialistas conferem o trabalho, e ações sensíveis ficam sob controle humano.',
     cta: 'Começar', source: 'Ver no GitHub', imageAlt: 'Vista em pixel art de uma colina com entrada do formigueiro e oito formigas robóticas trabalhando em dois níveis subterrâneos',
     team: 'Conheça a equipe',
-    teamIntro: 'Um agente implementa. Sete especialistas verificam o trabalho conforme a tarefa. O hook gate-guard controla ações sensíveis.',
+    teamIntro: 'Um agente implementa. Especialistas verificam o trabalho conforme a tarefa. O hook gate-guard controla ações sensíveis.',
     tour: 'Veja o StackRangers em ação',
     watch: 'Assistir ao vídeo',
     tourIntro: 'Um vídeo em pixel art acompanha uma exportação CSV, da ideia à aprovação humana.',
@@ -99,7 +99,7 @@ const translations = {
       ['Aguardar aprovação', 'Os testes passaram. A implantação aguarda autorização humana.'],
     ],
     strengths: [
-      ['Revisão independente', 'Sete especialistas cobrem arquitetura, segurança, código, design, testes, avaliações de IA e padrões do repositório. Eles registram os achados sem editar o código.'],
+      ['Revisão independente', 'Especialistas cobrem arquitetura, spec, segurança, código, design, testes, avaliações de IA e padrões do repositório. Eles registram os achados sem editar o código.'],
       ['Controle humano', 'Um hook determinístico verifica ações sensíveis. Mudanças em produção exigem aprovação ou são devolvidas a você, conforme a ferramenta.'],
       ['Histórico do trabalho', 'Os critérios e o progresso ficam na especificação. Uma nova sessão pode retomar o trabalho de onde a anterior parou.'],
     ],
@@ -272,7 +272,7 @@ function Team({ t, language }) {
       <ol className="team-roles">
         {agents.map(({ id, title, description, path }, index) => (
           <li key={id}>
-            <span className="team-number" aria-hidden="true">0{index + 1}</span>
+            <span className="team-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
             <div>
               <h3>{title[titleIndex]}</h3>
               <p>{description[language]}</p>

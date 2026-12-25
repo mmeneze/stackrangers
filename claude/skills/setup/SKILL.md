@@ -47,5 +47,5 @@ Add the project's own test, lint and build commands (for example `Bash(npm test:
 `git push origin` stays safe in the allowlist: the gate still asks before a push to `main`.
 
 ## 5. Report
-End with the next step: `/ranger:build <what you want to build>`, or `/ranger:idea <idea>` when
-there is no spec yet.
+End with the next step: `/ranger:architecture` when the project has code and no `docs/architecture.md`,
+`/ranger:idea <idea>` when there is no spec yet, or `/ranger:build <what you want to build>`.

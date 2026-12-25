@@ -15,13 +15,16 @@ Record actual results, never assume "none". Missing evidence or failures mean NO
 Full readiness is mandatory before any deploy and for L unless deployment is excluded.
 
 ```
-Tests: <command and counts>
+Tests: <full suite command and counts; for each bug fixed, the test that failed first>
 Lint: <result or justified N/A>
 Reviews: <verdicts; no open BLOCKER; findings not fixed: n>
 Rollback: revert <commits and any recovery steps>
 Migrations: <none or plan>
 Secrets: <none or handling verified> | GO or NO-GO
 ```
+
+The suite ran **whole**, after the last edit. If it could not, or a fixed bug has no test that failed
+first, the line says why and the user decides: it is NO-GO until then.
 
 Never GO with a known violation of the request, whatever severity the reviewer gave it.
 Short GO covers the build only. For standalone releases and deployment use the full checklist below.
@@ -36,8 +39,9 @@ is red. This holds both inside `/ranger:build` (Option A) and when the skill is 
 reporting NO-GO and stopping.
 
 ## Checklist (all required)
-- [ ] **Green tests** — the suite passes (run it through `ranger-test-runner`); no skipped tests
-      without justification.
+- [ ] **Green tests** — the whole suite passes after the last edit (run it through
+      `ranger-test-runner`); no skipped tests without justification; each fixed bug has a test that
+      failed before the fix.
 - [ ] **Green evals** (when the change touches AI) — `run_evals.py` with no regression in the
       regression set; **baseline intact** (not updated without human approval). Run it through
       `ranger-eval-runner`.
@@ -47,6 +51,9 @@ reporting NO-GO and stopping.
       no S8 warning left, and the Behavior change section is consolidated into
       `docs/behavior/` (or the spec sets `no_behavior_change: true`). N/A when the change has
       no spec (trivial).
+- [ ] **Architecture holds** — `architecture.py check --base <base>` exits 0, or a person approved each
+      LOOSENED line, and `ranger-architect-reviewer` has no BLOCKER on the finished diff. N/A when the
+      project has no `docs/architecture.md`.
 - [ ] **Rollback tested** — a way back exists and was checked (reversible migration,
       tag/commit to return to, or a feature flag to turn it off).
 - [ ] **Observability** — the spec's Observability section is implemented: each new error path
