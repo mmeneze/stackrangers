@@ -239,6 +239,16 @@
       "note": "git reset --hard discards uncommitted work"
     },
     {
+      "group": "deletion",
+      "pattern": "{GIT}\\s+worktree\\s+remove\\b.*\\s(?:-f+|--force)(?=[\\s'\"]|$)",
+      "note": "a forced removal deletes a worktree with uncommitted files; without --force git refuses by itself"
+    },
+    {
+      "group": "deletion",
+      "pattern": "{GIT}\\s+branch\\b(?:.*\\s-[a-z]{0,9}(?-i:D)[a-z]{0,9}(?=[\\s'\"]|$)|(?=.*\\s(?:-[a-z]{0,9}d[a-z]{0,9}|--delete)(?=[\\s'\"]|$)).*\\s(?:-[a-z]{0,9}f[a-z]{0,9}|--force)(?=[\\s'\"]|$))",
+      "note": "git branch -D deletes a branch with unmerged commits; -d refuses by itself and stays routine"
+    },
+    {
       "group": "infra",
       "pattern": "{TF}(?:apply|import|taint|state\\s+(?:rm|mv|push))\\b",
       "note": "plan, validate and show stay routine"

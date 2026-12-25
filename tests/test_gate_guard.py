@@ -216,6 +216,32 @@ SCENARIOS = [
     ('allow', 'git reset HEAD file.txt'),
     ('ask', 'git.exe clean -fdx'),
     ('ask', 'git${IFS}reset${IFS}--hard'),
+    # v3.11.0: forced removal of worktrees and branches asks; the safe forms, which git itself guards, do not.
+    ('ask', 'git worktree remove --force ../wt'),
+    ('ask', 'git worktree remove ../wt -f'),
+    ('ask', 'git worktree remove -ff ../wt'),
+    ('ask', 'git -C repo worktree remove --force "../my wt"'),
+    ('ask', 'cd .. && git worktree remove --force wt; ls'),
+    ('allow', 'git worktree remove ../wt'),
+    ('allow', 'git worktree remove ../wt-force'),
+    ('allow', 'git worktree prune'),
+    ('allow', 'git worktree add --force ../wt main'),
+    ('allow', 'git worktree list'),
+    ('ask', 'git branch -D feature'),
+    ('ask', 'git branch feature -D'),
+    ('ask', 'git branch -rD origin/feature'),
+    ('ask', 'git branch -d -f feature'),
+    ('ask', 'git branch -df feature'),
+    ('ask', 'git branch --delete --force feature'),
+    ('ask', 'git.exe -C repo branch -D feature'),
+    ('ask', "bash -c 'git branch old -D'"),
+    ('allow', 'git branch -d feature'),
+    ('allow', 'git branch --delete feature'),
+    ('allow', 'git branch feature-D'),
+    ('allow', 'git branch -d fix-f'),
+    ('allow', 'git branch --sort=-committerdate'),
+    ('allow', 'git branch -vv'),
+    ('allow', 'git branch -a --merged'),
 ]
 
 PRESET = {"version": 1, "ask": [{"group": "release", "pattern": "\\bmake\\s+release\\b"}],
@@ -241,6 +267,8 @@ class GateScenarios(unittest.TestCase):
         # Local deletions exist the same way on Windows.
         self.assertEqual(decision("git clean -fdx", tool="PowerShell"), "ask")
         self.assertEqual(decision("git reset --hard", tool="PowerShell"), "ask")
+        self.assertEqual(decision("git branch -D old", tool="PowerShell"), "ask")
+        self.assertEqual(decision("git worktree remove --force ..\\wt", tool="PowerShell"), "ask")
 
     def test_other_tools_are_ignored(self):
         self.assertEqual(decision("rm -rf /", tool="Read"), "allow")
