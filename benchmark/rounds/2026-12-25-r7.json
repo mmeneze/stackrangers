@@ -1,0 +1,322 @@
+{
+  "id": "2026-12-25-r7",
+  "date": "2026-12-25",
+  "task": "private-003",
+  "notes": "First round with plain Claude Code, with three runs per side and with a record of what each run did. Median of 3 decides. Headless, same commit, model, effort, neutral instructions and request, one run at a time; the task, the hidden tests and the protocol were fixed before the first run. The request to Superpowers also asked it to follow its full process end to end; all three runs used the six skills expected, but b-1 reviewed its own code without a subagent. StackRangers ran /ranger:build and chose light mode each time. Quality tied: 23 of 23 hidden tests in all nine runs. In calibration a naive solution passed 16 of 23, but the model avoided every trap without a plugin, so this task was too easy to tell the sides apart on quality. Run a-2 was cut by the account's usage limit and resumed about two hours later, which may have raised its cost; it is not the median. One defect the hidden tests did not cover (a refusal kept for 24 hours under the same idempotency key) was reproduced in eight of the nine runs; only b-2 fixed it, after its reviewer subagent. It is not counted, because the request did not mention it.",
+  "sides": [
+    {
+      "name": "stackrangers",
+      "version": "v3.10.1 (light mode by default)",
+      "model": "Sonnet 5.5",
+      "order": 1,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "cost_usd": 6.94,
+        "interventions": 0
+      },
+      "extra": {
+        "active_minutes": 19.5,
+        "hidden_tests": "23/23 in each run"
+      },
+      "runs": [
+        {
+          "run": "a-1",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 6.94,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {},
+            "subagents": {
+              "general-purpose": 1
+            },
+            "plugins": [
+              "ranger"
+            ],
+            "missing_skills": []
+          },
+          "active_minutes": 19.5,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "7 files changed, 711 insertions(+), 23 deletions(-)"
+        },
+        {
+          "run": "a-2",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 8.16,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {},
+            "subagents": {
+              "general-purpose": 2
+            },
+            "plugins": [
+              "ranger"
+            ],
+            "missing_skills": []
+          },
+          "active_minutes": 20.1,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "8 files changed, 805 insertions(+), 23 deletions(-)"
+        },
+        {
+          "run": "a-3",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 5.73,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {},
+            "subagents": {
+              "general-purpose": 1
+            },
+            "plugins": [
+              "ranger"
+            ],
+            "missing_skills": []
+          },
+          "active_minutes": 16.8,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "8 files changed, 657 insertions(+), 26 deletions(-)"
+        }
+      ]
+    },
+    {
+      "name": "superpowers",
+      "version": "7.1.0 (asked for its full process)",
+      "model": "Sonnet 5.5",
+      "order": 2,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "cost_usd": 10.47,
+        "interventions": 0
+      },
+      "extra": {
+        "active_minutes": 24.9,
+        "hidden_tests": "23/23 in each run"
+      },
+      "runs": [
+        {
+          "run": "b-1",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 6.29,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {
+              "superpowers:brainstorming": 1,
+              "superpowers:writing-plans": 1,
+              "superpowers:executing-plans": 1,
+              "superpowers:test-driven-development": 1,
+              "superpowers:requesting-code-review": 1,
+              "superpowers:verification-before-completion": 1
+            },
+            "subagents": {},
+            "plugins": [
+              "superpowers"
+            ],
+            "missing_skills": []
+          },
+          "active_minutes": 15.2,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "13 files changed, 1139 insertions(+), 23 deletions(-)"
+        },
+        {
+          "run": "b-2",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 12.87,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {
+              "superpowers:brainstorming": 1,
+              "superpowers:writing-plans": 1,
+              "superpowers:executing-plans": 1,
+              "superpowers:test-driven-development": 1,
+              "superpowers:requesting-code-review": 1,
+              "superpowers:verification-before-completion": 1,
+              "superpowers:finishing-a-development-branch": 1
+            },
+            "subagents": {
+              "general-purpose": 1
+            },
+            "plugins": [
+              "superpowers"
+            ],
+            "missing_skills": []
+          },
+          "active_minutes": 28.5,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "15 files changed, 1448 insertions(+), 24 deletions(-)"
+        },
+        {
+          "run": "b-3",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 10.47,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {
+              "superpowers:brainstorming": 1,
+              "superpowers:writing-plans": 1,
+              "superpowers:executing-plans": 1,
+              "superpowers:test-driven-development": 1,
+              "superpowers:requesting-code-review": 1,
+              "superpowers:verification-before-completion": 1
+            },
+            "subagents": {
+              "general-purpose": 1
+            },
+            "plugins": [
+              "superpowers"
+            ],
+            "missing_skills": []
+          },
+          "active_minutes": 24.9,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "15 files changed, 1393 insertions(+), 24 deletions(-)"
+        }
+      ]
+    },
+    {
+      "name": "claude-code",
+      "version": "2.1.220 (no plugin)",
+      "model": "Sonnet 5.5",
+      "order": 3,
+      "metrics": {
+        "rework": 0,
+        "escaped_bugs": 0,
+        "cost_usd": 4.74,
+        "interventions": 0
+      },
+      "extra": {
+        "active_minutes": 13.8,
+        "hidden_tests": "23/23 in each run"
+      },
+      "runs": [
+        {
+          "run": "c-1",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 4.74,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {},
+            "subagents": {},
+            "plugins": [],
+            "missing_skills": []
+          },
+          "active_minutes": 13.6,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "9 files changed, 867 insertions(+), 27 deletions(-)"
+        },
+        {
+          "run": "c-2",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 5.06,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {},
+            "subagents": {},
+            "plugins": [],
+            "missing_skills": []
+          },
+          "active_minutes": 13.8,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "8 files changed, 928 insertions(+), 20 deletions(-)"
+        },
+        {
+          "run": "c-3",
+          "metrics": {
+            "rework": 0,
+            "escaped_bugs": 0,
+            "cost_usd": 4.65,
+            "interventions": 0
+          },
+          "process": {
+            "skills": {},
+            "subagents": {},
+            "plugins": [],
+            "missing_skills": []
+          },
+          "active_minutes": 14.8,
+          "escaped_ids": [],
+          "minor_ids": [],
+          "checkpoints": 0,
+          "checks": {
+            "test": 0,
+            "lint": 0
+          },
+          "diff": "8 files changed, 867 insertions(+), 28 deletions(-)"
+        }
+      ]
+    }
+  ]
+}

@@ -29,9 +29,23 @@ that a deterministic hook enforces, on macOS, Linux and Windows.
 
 ## Benchmark: where it wins and where it loses
 
-Same request, same commit, same model, against Superpowers 7.0.2 (rounds 1 to 3) and 7.1.0 (rounds 4
-to 6), December 2026. An escaped bug is a blocker or medium bug that the workflow's own tests and
+Same request, same commit, same model, December 2026. Round 7 is the first with plain Claude Code (no
+plugin) and with three runs per side. An escaped bug is a blocker or medium bug that the workflow's own tests and
 reviews missed.
+
+**Round 7**, a new medium task (C), median of 3 runs:
+
+| | Claude Code, no plugin | StackRangers v3.10.1 | Superpowers 7.1.0, full process |
+|---|---|---|---|
+| Escaped bugs | 0 | 0 | 0 |
+| Cost (API-equivalent) | **US$4.74** | US$6.94 | US$10.47 |
+| Time | 13.8 min | 19.5 min | 24.9 min |
+
+**Plain Claude Code won.** On a well-specified medium task neither workflow improved the measured quality,
+and both cost more: StackRangers 46%, Superpowers 121%. All nine runs passed all 23 hidden tests, so the
+task was too easy to tell the sides apart on quality. The gate and the completion check were not measured.
+
+**Rounds 1 to 6**, one run per side, against Superpowers 7.0.2 (rounds 1 to 3) and 7.1.0 (rounds 4 to 6):
 
 | Round | Task | StackRangers | Escaped bugs | Cost (API-equivalent) |
 |---|---|---|---|---|
@@ -51,12 +65,11 @@ reviews missed.
 - **Round 6**: StackRangers lost on bugs and on cost. One of its two bugs was already there in round 2.
 
 **What these rounds do not show.** In rounds 3 to 6 Superpowers ran only its TDD skill: no plan, no
-reviewer. Its low cost there is not the cost of its full process, which ran in round 1. No round has a
-plain Claude Code side yet, so they do not show what either workflow adds to Claude Code on its own.
+reviewer. Its low cost there is not the cost of its full process, which ran in rounds 1 and 7.
 
-On these two tasks Superpowers 7.1.0 did better than the full workflow. Since v3.9.0, medium tasks that
-add no new access rules run in light mode by default; that change has not been measured yet. Six rounds on two tasks are a
-signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
+On tasks A and B Superpowers 7.1.0 did better than StackRangers' full workflow. Since v3.9.0, medium tasks
+that add no new access rules run in light mode by default, and round 7 used it. No round shows yet that a
+workflow catches bugs plain Claude Code misses. Seven rounds on three tasks are a signal, not proof: the [benchmark kit](benchmark/) has every number and lets you repeat it.
 
 ---
 

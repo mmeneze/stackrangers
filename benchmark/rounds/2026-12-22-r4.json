@@ -20,6 +20,16 @@
         "active_minutes": 21.6,
         "tests_added": 23,
         "hidden_tests": "14/14"
+      },
+      "process": {
+        "skills": {
+          "spec-writing": 1
+        },
+        "subagents": {
+          "Explore": 1,
+          "acceptance-tester": 1,
+          "general-purpose": 1
+        }
       }
     },
     {

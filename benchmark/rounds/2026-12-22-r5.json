@@ -20,6 +20,10 @@
         "active_minutes": 12.3,
         "tests_added": 21,
         "hidden_tests": "14/14"
+      },
+      "process": {
+        "skills": {},
+        "subagents": {}
       }
     },
     {
