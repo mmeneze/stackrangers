@@ -8,17 +8,48 @@ description: >
 
 # Short design doc
 
-Resume an existing spec from its first unchecked AC and Progress log. Otherwise, for
-**any size**, numbered rules with "Done when" or acceptance criteria are the spec.
-Save the request verbatim in `specs/<id>.md` (use the project's full file id, e.g.
-`004-app-csv-export`). Add minimal frontmatter (id, repo, theme, title, status, created,
-spec_version: 3), extract a separate checklist with checks, and keep the original text
-unchanged inside a backtick fence longer than any in the request (minimum three).
-Keep extracted ACs outside it as `- [ ] AC-1: When …, then … — check: <command>`.
-No rewritten request, rationale or alternatives. Include required Behavior
-change metadata where applicable. This takes precedence over the full template.
-For S/M builds use the selected short format. The full template below applies to L without a supplied spec.
+The spec is the project's memory: what was asked, what was decided, what was done. Every change in
+behavior leaves one, whatever its size. Only text, comments and formatting need none.
 
+Resume an existing spec from its first unchecked criterion and its Progress log.
+
+## Short form (S and M)
+At most 25 lines besides the request, in `specs/<id>-<repo>-<short-description>.md`:
+
+`````markdown
+---
+id: 004
+repo: app
+theme: csv-export
+title: Export reports as CSV
+status: draft
+created: 2026-01-31
+spec_version: 3
+---
+# Export reports as CSV
+## Request
+````text
+<the request, word for word; use a longer fence if it contains one>
+````
+## Behavior change
+### Added
+- reports B-new: a report can be downloaded as CSV
+## Decisions
+- D-1: dates in ISO 8601, because the spreadsheet of the finance team reads it; rejected: local format.
+## Acceptance criteria
+- [ ] AC-1: When a report is exported, then the file has one row per item — check: `npm test -- export`
+## Progress log
+`````
+
+Criteria the user wrote stay word for word: copy them, add the check, do not rewrite them.
+
+## Decisions (required, any form)
+One line for each choice the request left open and someone could question later: a limit, a library, a
+format, what happens on error, something left out. `D-n: <what>, because <why>; rejected: <other>.`
+Write `none: the request settled everything` when that is true. A decision about structure is an ADR
+(`architecture-design`), and this line links to it.
+
+## Full form (L)
 Before coding something non-trivial, produce a lean document (1 page). **Do not write it from
 memory**: copy the template in [`resources/spec-template.md`](resources/spec-template.md) and
 fill in each section. The template is v3: a Behavior change section, criteria written as
@@ -30,7 +61,8 @@ Sections (all in the template):
 - **Problem** — what we are solving and why; who is affected.
 - **Context** — relevant constraints (technical, product, timeline).
 - **Alternatives considered** — at least two, with why one was chosen.
-- **Decision** — the chosen approach, in a few lines.
+- **Approach** — the chosen one, in a few lines.
+- **Decisions** — see above.
 - **Behavior change** — what the product starts, stops or changes doing, pointing at the
   behavior map (see below).
 - **Acceptance criteria** — **checkable items** (see below).
@@ -39,7 +71,6 @@ Sections (all in the template):
 - **Progress log** — the resume table (see below).
 
 Keep it short. The goal is to align before spending effort, not to produce bureaucracy.
-For a trivial change, skip this skill.
 
 ## Checkable acceptance criteria (required)
 Each acceptance criterion is a checklist item that describes the **observable behavior** and
@@ -74,6 +105,8 @@ The specs tell the history of changes; the **behavior map** says what the produc
 
 ## Validator
 Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" "${CLAUDE_PLUGIN_ROOT}/skills/spec-writing/scripts/validate_specs.py"` first if the plugin root is set and the file exists. Only for copy installs use `bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py` instead (in PowerShell without bash: `./.claude/hooks/run-hook.cmd` with the same script). The launcher picks a working Python; never call `python3` directly, since on Windows it is often the Microsoft Store shortcut. Use the first existing path, with `--root . --spec <file>` for one spec. Never retry a failed check via another path.
+Add `--changed <base commit>` at the end of a change: it fails when code changed and no spec did, or when the
+spec has no Decisions. In a satellite of a hub, run it in the hub without that option.
 The validator checks the frontmatter, the file name, the criteria format, the Behavior change section and its links to
 `docs/behavior/`, and the `specs/INDEX.md` row. It runs in readiness, in the Stop hook (warns
 only) and in `/ranger:daily-check`. It checks structure, not truth: it does not replace the

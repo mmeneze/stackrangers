@@ -14,27 +14,38 @@ until a **verifiable stop condition**. The human is not on the leash of the inne
 step in only at the gates (see below).
 
 **The inner loop (until green):**
-1. **Spec & Plan** — for a non-trivial change, draft a short design doc (skill `spec-writing`);
-   if it affects structure or technology choices, record an ADR (skill `architecture-design`).
-   The `ranger-architect-reviewer` subagent validates the plan/ADR BEFORE implementing. Trivial changes
-   skip this.
-2. **Implement** — write the change in the main session.
-3. **Verify** — run `ranger-test-runner`; in parallel, `ranger-code-reviewer` + `ranger-security-auditor`.
-   If the change touches AI behavior, also run `ranger-eval-runner`; if it touches **UI**, also run
-   `ranger-design-reviewer`. New error paths follow the `observability` skill (structured events,
-   nothing swallowed); `ranger-code-reviewer` checks it.
+1. **Specify** — every change in behavior leaves a spec with criteria and decisions (skill
+   `spec-writing`; short form for small and medium work). A change in structure or technology gets an ADR
+   (skill `architecture-design`), checked by `ranger-architect-reviewer` before the code.
+2. **Implement** — the main session writes failing tests, then the change, inside the boundaries of
+   `docs/architecture.md`.
+3. **Verify** — the reviews that match the size: one independent reviewer for medium work, dedicated
+   ones for large or sensitive work. The finished code is compared with the request, the spec and the
+   architecture.
 4. **Fix & repeat** — on a failure, an eval regression or a BLOCKER, fix it and go back to step 3.
    A re-review covers only the delta, and only by the reviewer whose finding was fixed.
-5. **Consolidate behavior** — apply the spec's Behavior change section to the behavior map
-   (`docs/behavior/`) in the same branch, and run the spec validator until it is clean.
-6. **Readiness** — run the `release-readiness` skill: it **iterates** (fixes the spec/code and
-   re-verifies) until 100%; it is the verifiable stop condition, not a one-pass report.
+5. **Consolidate** — bring `docs/behavior/`, the spec and `docs/architecture.md` up to date in the same
+   branch, and run their two checks until they are clean.
+6. **Readiness** — the whole test suite after the last edit, then GO or NO-GO. Before a deploy, the
+   `release-readiness` skill **iterates** until 100%.
 7. **STOP at the gate** — the loop stops and prints the next command for the human to paste.
 
 Use `/ranger:build <description>` to start this loop. For an **idea that has no spec yet**, start
 with `/ranger:idea <description>`: it produces the PRD, the reviews and the
 spec queue, then stops; each spec in the queue later becomes a `/ranger:build`. Use `/ranger:repo-setup`
 to standardize a new repository or audit existing ones against the ecosystem standard.
+
+## Living documents
+| Question | Where | Who keeps it |
+|---|---|---|
+| What was asked, decided and done? | `specs/`, `specs/done/` | the main session writes; `ranger-spec-keeper` checks |
+| What does the product do today? | `docs/behavior/<capability>.md` | same |
+| How is it built, and where does new code go? | `docs/architecture.md` | the main session writes; `architecture.py check` and `ranger-architect-reviewer` check |
+| Why is it built this way? | `docs/adr/` | same |
+
+`/ranger:architecture` writes `docs/architecture.md` for a project that has none, old or new, and plans a
+re-architecture in small reversible steps. A shortcut that breaks its rules is fixed, or the rule is
+changed by a person through an ADR. Known debt lives in `docs/architecture-baseline.json` and only shrinks.
 
 ## AI cost
 AI cost (tokens, inference) is a first-class variable cost. An AI feature with no cost ceiling
@@ -88,11 +99,12 @@ a weekly limit). Rules to stay within it without losing the method:
   criterion. **One commit per cohesive group of criteria**; a session can die midway without
   losing work.
 
-## Why there is no "Dev agent" or "Architecture agent"
-Building is the main session's job: that is where the loop's context lives. Architecture and
-planning are METHODOLOGY: they are skills (`spec-writing`, `architecture-design`) that the main
-session applies, plus a single verification subagent (`ranger-architect-reviewer`).
-Subagents only verify, audit and research; they never build.
+## Why there is no "Dev agent"
+Building is the main session's job: that is where the loop's context lives. StackRangers does not compete
+with the model that writes the code: it gives it direction before and checks after. Writing specs and
+deciding architecture are skills the main session applies (`spec-writing`, `architecture-design`,
+`/ranger:architecture`). Subagents only read, verify and report: `ranger-architecture-reader` studies an
+existing system, `ranger-architect-reviewer` and `ranger-spec-keeper` check. None of them builds.
 
 ## Gate policy (layered approval, non-negotiable)
 Approval is **always human**; execution can be the agent's. The decisions and the gates are

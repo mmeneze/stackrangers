@@ -182,67 +182,47 @@ nothing. No payload is fetched, so a downloaded `install.py` can uninstall on it
 /ranger-build add a CSV export button to the reports page
 ```
 
+New to the project? Run `/ranger-architecture` first ([section 4](#understanding-a-project)): the build then
+follows its rules.
+
 ### How the build chooses its scope
 
-The build prints `Size: M — <reason>` with the actual class and a one-line reason before any work.
-It uses the highest matching risk. Escalate and run missing checks if scope grows.
+The build prints `Size: M — <reason>` and `Mode: light` or `Mode: full` before any work. It uses the
+highest matching risk. If the scope grows, it says so and moves to the new column.
 
-- **L** — architecture, data model or migration, auth change, payments, new external integration
-  or ambiguity. Clarify ambiguous scope or gate policy before dependent work.
-- **M** — multiple modules or a new endpoint/MCP tool reusing existing auth.
-  Example: `Size: M — a new export endpoint reuses the existing read scope.`
-- **S** — one module, no new table, service, integration, exposed surface or auth change.
-  Default unmatched work to L.
+- **L** — architecture, data model or migrations, auth changes, secrets, payments, deploys, a new external
+  integration, a public surface or new access rules, or an ambiguous request. Unmatched work is L.
+- **M** — several modules, or a new endpoint or tool that reuses an existing auth check or scope unchanged.
+- **S** — one module, nothing new exposed.
 
-| Stage | S | M | L |
+S and M run light by default. `--full` sends them through the L column.
+
+| Responsibility | S | M | L |
 |---|---|---|---|
-| Explore | direct reads | foreground | foreground |
-| Spec if missing | ≤15 lines | short | full + ADR for architecture |
-| Architect reviewer | skip | skip | yes |
-| Acceptance tester | main TDD | capped | capped |
-| Test runner | main | optional | yes |
-| Code review | combined once | combined once | dedicated |
-| Security | combined for network input | combined | dedicated |
-| Behavior map + validator | existing capability map only | yes | yes |
-| Readiness | short | short | full unless no deploy |
+| Spec: criteria, decisions, living docs | short spec | short spec | full spec, `ranger-spec-keeper` |
+| Architecture | rules script | rules script, reviewer | `ranger-architect-reviewer`, plan and finished code |
+| Tests that fail first | main session | main session | `ranger-acceptance-tester`, blind |
+| Code review | own diff, with the checklist | one independent reviewer | `ranger-code-reviewer` |
+| Security | same review | same reviewer | `ranger-security-auditor` |
+| UI / AI behavior | same review | same reviewer | `ranger-design-reviewer` / `ranger-eval-runner` |
+| Regression | full suite | full suite | full suite, `ranger-test-runner` |
+| Readiness | six lines | six lines | `release-readiness` before a deploy |
 
-Auth, secrets or payments always require a dedicated security audit. Actual deployment
-always requires full readiness and explicit human approval.
+The build does not tell the model how to write code. It says who answers for each part and what must be
+proven:
 
-### Light mode
+- **The spec stays alive.** Your criteria are kept word for word. Each choice the request left open is
+  recorded with its reason. The behavior docs change in the same branch as the code.
+- **The architecture holds.** `architecture.py check` compares the imports with the rules. A change that
+  does not fit needs an ADR you approve, not a shortcut.
+- **Nothing regresses.** The whole test suite runs once after the last edit, and each fixed bug has a test
+  that failed first. If that is not possible, the build says why and waits for your decision.
+- **Findings are judged against your request.** If one breaks a prohibition or criterion, it is a BLOCKER
+  whatever severity the reviewer gave it. The report has a **Not fixed** list with everything left open.
 
-After the size line the build prints `Mode: light` or `Mode: full`. S and M tasks run
-light by default, including a new endpoint or MCP tool that reuses an existing auth check or
-scope unchanged; `--full` forces the complete flow. Work that resumes an existing spec or changes
-an existing capability map runs full. `--light` still works and states the default. Light mode
-keeps the quality bar and drops the ceremony:
-
-- no spec file, archive, behavior map or spec validator: the acceptance criteria are printed
-  in the goal and the transcript is the record;
-- no explorer, tester or test-runner agents: the main session writes the failing tests first (at
-  most two per criterion) and implements;
-- one review. **S**: the main session checks its own diff once. **M**: one independent reviewer gets
-  only the diff, your request word for word and the combined review checklist, not the author's
-  view of the work;
-- the final gate is unchanged: the full test suite (and lint, if the project has it) runs with
-  visible output, followed by the six-line readiness block. Any failure is NO-GO.
-
-L work, auth changes, secrets, payments, migrations, deploys, new integrations and surface that is
-public or needs new access rules never run light, not even with `--light`. If light work grows into
-one of those, the build says so, keeps the tests and switches to the complete flow. Light mode never
-deploys.
-
-The goal is verifiable from the transcript. Numbered requests with acceptance criteria
-are saved verbatim, with separate checkboxes and checks. The main session implements
-one criterion at a time and records evidence. Blind tests are limited to two per AC plus
-one boundary case per data rule. At 30 or more, the tester explains why.
-
-Reviews use the accumulated diff. Fix blockers before continuing. In every mode, each finding is
-compared with the prohibitions and criteria of your request: if it breaks one, it is a BLOCKER
-whatever severity the reviewer gave it, and the build cannot end in GO. The report has a
-**Not fixed** list with every finding left open and why. The short checkpoint
-covers tests, lint, reviews, rollback, migrations and secrets. The final report ends with
-**How the team reasoned**, at most 12 lines about the work actually performed.
+The independent reviewer gets the diff, your request word for word, the spec and the architecture, not
+the author's view of the work. The final report ends with **How the team reasoned**, at most 12 lines about
+the work actually performed.
 
 Tips:
 - Give the goal, not the steps. Add constraints that matter ("no new dependencies", "keep the
@@ -255,6 +235,7 @@ Tips:
 
 | Command | Use it for |
 |---|---|
+| `/ranger-architecture [folder \| --plan <goal>]` | Understanding and documenting any codebase, starting a new one, or planning a re-architecture (below). Writes documents only. |
 | `/ranger-build [--light\|--full] <description>` | Building a feature or fix end to end (above). |
 | `/ranger-check [PR number \| base..head]` | Reviewing a finished change before merge, whoever wrote it (below). Changes nothing. |
 | `/ranger-idea <description>` | An idea with no spec yet: lean PRD (`specs/PRD-<slug>.md`), validation questions for you, architecture review, and an ordered queue of specs. Then run `/ranger-build` on the first spec. |
@@ -262,6 +243,48 @@ Tips:
 | `/ranger-retro [scope]` | After a correction or surprise: routes the lesson to a CLAUDE.md line, a skill, a hook or an eval. |
 | `/ranger-daily-check` | Diagnosis-only maintenance: open issues/PRs, new TODOs, flaky tests, outdated or vulnerable dependencies, eval regressions. Schedule with `/loop 24h /ranger-daily-check`, or run by hand once a day on a capped plan. |
 | `/ranger-repo-setup new <name>` / `audit [repo…]` | Creating a repository to the standard (`skills/repo-setup/resources/standard.md` in the plugin, `skills/ranger-repo-setup/resources/standard.md` in a copy or another agent; P0/P1/P2 items) or auditing existing ones. GitHub settings always go through a gate. |
+
+### Understanding a project
+
+`/ranger-architecture` works on a legacy system, a healthy one or an empty folder. It never runs the
+project and never changes product code.
+
+| You type | It does |
+|---|---|
+| `/ranger-architecture` | reads the whole project and writes `docs/architecture.md` |
+| `/ranger-architecture src/billing` | reads one area |
+| `/ranger-architecture --plan "take the price rules out of the screens"` | writes an ADR and a queue of small specs, then stops |
+
+1. A script measures the code: modules and who uses whom, circles, SQL, the files that change most, outside
+   packages, modules no test imports.
+2. `ranger-architecture-reader` reads the code and finds the patterns, errors, gaps and risks. The main
+   session opens the code behind each error before it writes it down, and marks each claim verified or
+   inferred. What only a person can answer becomes an open question.
+3. The document gets **rules** in a block a script can check:
+
+```json
+{"layers": {"domain": {"paths": ["src/domain/**"], "may_use": [], "forbid": ["sqlalchemy"]},
+            "web":    {"paths": ["src/web/**"], "may_use": ["domain"]}},
+ "no_cycles": true, "unmapped": "error"}
+```
+
+4. The violations that exist today go to `docs/architecture-baseline.json` as known debt. From then on only
+   new ones fail, and the list only shrinks. Its size is the progress of a re-architecture.
+
+**Changing a system nobody dares to touch.** `--plan` compares leaving it, containing it and changing it.
+Each step of the change is a spec that ships alone and can be reverted: tests that record what the code does
+today, the new code beside the old, a switch that can go back, a comparison, and only then the removal. You
+approve the target and each step; `/ranger-build` does one at a time.
+
+Run the check yourself, or in CI (exit 0 follows the rules, 1 does not, 2 could not check, 3 no rules):
+
+```bash
+bash .claude/hooks/py.sh .claude/skills/ranger-architecture/scripts/architecture.py check
+```
+
+It reads imports in Python, JavaScript/TypeScript, Java, Kotlin, C#, Go, PHP, Ruby, C/C++ and COBOL and says
+which languages it only counted. It does not see reflection, injection by name, autoloading or calls over
+the network, and a business rule in the wrong place is the reviewers' job.
 
 ### Checking a change you did not build
 
@@ -277,7 +300,8 @@ Tips:
    it for hidden characters, credentials, code that runs at install or in CI, agent configuration,
    dependencies, obfuscated code and skipped tests. It never prints a credential.
 2. `ranger-code-reviewer` reads the diff. `ranger-security-auditor` joins when the scan finds
-   something or the change is sensitive, and `ranger-design-reviewer` joins for UI.
+   something or the change is sensitive, and `ranger-design-reviewer` joins for UI. When the project has
+   them, the change is also compared with the architecture rules, the specs and the behavior docs.
 3. Your own local change gets a test run. For someone else's change it reads the CI result, because
    running their tests would run their code.
 4. It ends in **GO** or **NO-GO**, with what it did not check.
@@ -296,7 +320,9 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 | Agent | Model | Checks |
 |---|---|---|
 | `ranger-acceptance-tester` | sonnet | blind: reads only the spec, writes tests for mixed populations, empty, single item and extremes |
-| `ranger-architect-reviewer` | inherit | the plan/ADR: complexity, trade-offs, scale, cost, failure modes, reversibility, plus the design lenses in `architecture-design/resources/review-lenses.md` that match the change type |
+| `ranger-architecture-reader` | inherit | an existing codebase: patterns in use, errors, gaps, risks, what is safe to change |
+| `ranger-spec-keeper` | sonnet | request, code, specs, decisions and behavior docs against each other |
+| `ranger-architect-reviewer` | inherit | the plan/ADR, then the finished diff: shortcuts, pattern, complexity, trade-offs, scale, cost, failure modes, reversibility, plus the design lenses in `architecture-design/resources/review-lenses.md` that match the change type |
 | `ranger-security-auditor` | inherit | STRIDE + AppSec: authz/IDOR, secrets, injection, XSS, path traversal, vulnerable deps, prompt injection |
 | `ranger-code-reviewer` | sonnet | correctness, error handling and events, clarity, conventions, thresholds vs. real data, coverage, scope |
 | `ranger-design-reviewer` | sonnet | UI against `design-excellence`: hierarchy, spacing, type, WCAG AA, component states |
@@ -311,8 +337,8 @@ A BLOCKER stops progress. Dedicated re-reviews inspect only the delta.
 
 | Skill | Purpose |
 |---|---|
-| `spec-writing` | One-page spec (v3) with behavior change, checkable criteria, observability and progress log; behavior map and spec validator. |
-| `architecture-design` | ADR + system-design checklist. |
+| `spec-writing` | Short spec or one-page spec (v3) with decisions, behavior change, checkable criteria, observability and progress log; behavior map and spec validator. |
+| `architecture-design` | Which pattern for which situation (`resources/pattern-guide.md`), ADR and system-design checklist. |
 | `release-readiness` | GO/NO-GO checklist that loops until GO; ends at the human gate. |
 | `eval-harness` | Versioned AI evals, baseline and budgets; `run_evals.py`. |
 | `observability` | Error events, log points, error classes, what never goes in a log. |
@@ -369,6 +395,9 @@ bash .claude/hooks/py.sh .claude/skills/spec-writing/scripts/validate_specs.py -
 Microsoft Store `python3` shortcut on Windows is skipped. In PowerShell without bash, use
 `./.claude/hooks/run-hook.cmd` with the same arguments. In plugin mode the build calls the copies
 under `${CLAUDE_PLUGIN_ROOT}`.
+
+Add `--changed <base commit>` to check a change: it fails when code changed and no spec did, or when the
+spec has no Decisions.
 
 It checks file names, frontmatter, the `— check:` on every criterion, the Behavior change
 format, the spec ↔ map links and the `specs/INDEX.md` rows. Exit 1 on any error. Older spec
@@ -510,7 +539,7 @@ See `.claude/skills/eval-harness/resources/tasks-schema.md`.
 - Subagents explore in their own context and return only verdicts, so the main session stays small.
 - Reviewers run once on the accumulated diff with green tests; re-reviews cover only the delta.
 - `release-readiness` reuses evidence already gathered on the current commit.
-- Every goal has a turn ceiling (30, or 20 on a capped plan).
+- Every goal has a turn ceiling (15 in light mode, 30 in full, 20 on a capped plan).
 - On a capped plan: one `/ranger-build` per usage window, no parallel worktrees, `/ranger-daily-check`
   by hand.
 

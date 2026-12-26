@@ -1,15 +1,23 @@
 ---
 name: architecture-design
 description: >
-  Records architecture decisions as ADRs and runs a system design checklist. Use whenever a
-  change affects system structure, technology choice, a contract between services, the data
+  Chooses the architecture or design pattern for the situation, records the decision as an ADR and
+  runs a system design checklist. Use whenever a change affects system structure, technology choice, a contract between services, the data
   model or anything hard to reverse, even without an explicit request.
 ---
 
-# ADR + system design checklist
+# Choosing a pattern, ADR and system design checklist
+
+## Choose the pattern
+Read `docs/architecture.md` first: the project's pattern wins unless this decision changes it. For a
+new system, module or boundary, use [`resources/pattern-guide.md`](resources/pattern-guide.md): the
+simplest row that covers a need of today. An existing project with no `docs/architecture.md` needs
+`/ranger:architecture` before a structural decision.
 
 ## ADR (Architecture Decision Record)
-Record the decision in a short format:
+Save it as `docs/adr/<NNN>-<short-title>.md`, one decision per file, never rewritten: a new ADR
+supersedes the old one. When it is accepted, update `docs/architecture.md` (pattern, rules) in the same
+PR. Short format:
 - **Title** and date.
 - **Context** — the force that calls for the decision.
 - **Decision** — what was decided.
@@ -27,4 +35,5 @@ Record the decision in a short format:
 Design principles by change type (boundaries, SOLID, data, contracts, integrations, security,
 runtime, patterns), with sources: [`resources/review-lenses.md`](resources/review-lenses.md).
 
-The `ranger-architect-reviewer` subagent validates this design before implementation.
+The `ranger-architect-reviewer` subagent validates this design before implementation, and the finished
+diff against it.

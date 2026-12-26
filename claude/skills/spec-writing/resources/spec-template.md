@@ -24,8 +24,13 @@ spec_version: 3
 ## Alternatives considered
 <at least two, with why one was chosen>
 
-## Decision
-<the chosen approach, in a few lines>
+## Approach
+<the chosen one, in a few lines>
+
+## Decisions
+> One line per choice the request left open: what, why and what was rejected. Add to it while building.
+> A decision about structure is an ADR: link it. `none: the request settled everything` if that is true.
+- D-1: <what>, because <why>; rejected: <other option>.
 
 ## Behavior change
 > Which behaviors of the product this change adds, changes or removes, pointing at the

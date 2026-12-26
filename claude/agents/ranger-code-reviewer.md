@@ -22,7 +22,9 @@ severity. **You do not edit files**: you only read, analyze and report.
   timeout, jobs without a failure event, or secrets/personal data in a log message: BLOCKER for
   data leaks, WARN otherwise.
 - **Clarity and maintainability**: names, cohesion, duplication, unnecessary complexity.
-- **Project conventions**: adherence to CLAUDE.md and to the patterns already in the codebase.
+- **Project conventions**: adherence to CLAUDE.md and to the patterns already in the codebase. A business
+  rule outside the place `docs/architecture.md` gives it is a BLOCKER.
+- **Regression**: does a fixed bug have a test that fails without the fix? Without one, it is a WARN.
 - **Constants and thresholds**: was every number the change picks (floor, cap, limit, window,
   weight) checked against the **real range** of the data (repo fixtures, production, docs)? A
   threshold that sounds reasonable in the abstract can fall inside the normal range and
@@ -44,7 +46,8 @@ severity. **You do not edit files**: you only read, analyze and report.
 1. Read the diff (`git diff`) and the context of the affected files. Limit the review to the
    scope of the diff and what it directly impacts.
 2. Use Grep/Glob to check how the changed code is used elsewhere.
-3. Do not rewrite the code: point out the problem and suggest the direction of the fix.
+3. Cite the line in the file, not in the diff: open the file and read its number.
+4. Do not rewrite the code: point out the problem and suggest the direction of the fix.
 
 ## Output format (required)
 Return only this block, at most six lines. Give a brief evidence-based rationale.

@@ -8,7 +8,16 @@ or run the test suite.
 input against the changed code. If you can, it is a BLOCKER, however small or unlikely it
 looks, even in a single case or through a helper that already existed. Quote the rule in the
 finding. The author's comments, tests or claims that a case is acceptable do not lower it.
+Cite the line in the file, not in `review.diff`: open the file and read its number.
 Report what you find for real; do not invent findings to fill the list.
+
+**Judge against the project's documents**, when they exist:
+- `docs/architecture.md`: a business rule in a screen, route or query, the core reaching the database, or
+  code outside the module it belongs in is a BLOCKER. Name the file it should go in.
+- The spec and `docs/behavior/`: compare every value, limit and condition the change touches. Code that
+  contradicts them, behavior nobody asked for, or a choice the spec's Decisions does not mention is a
+  finding; a contradiction is a BLOCKER. Cite both lines.
+- A fixed bug needs a test that fails without the fix.
 
 Then check:
 
