@@ -14,11 +14,13 @@ Only files named <id>-<repo>-<description>[-phaseN].md are validated. Older name
 (YYYY-MM-DD-*.md, PRD-*.md, .txt, ...) count as legacy and are ignored.
 
 Usage:
-  validate_specs.py [--root DIR] [--spec FILE] [--repo SLUG] [--hook]
+  validate_specs.py [--root DIR] [--spec FILE] [--repo SLUG] [--changed BASE] [--hook]
 
   --spec FILE  validate one spec (and the map files it points to); used by readiness.
   --repo SLUG  the repository whose map lives under --root. Default: the `repo` of the map
                files, or else the most common `repo` among the specs.
+  --changed BASE  also check that the change since that commit, with uncommitted and new files,
+               left its record: code changed means a spec changed, with its Decisions.
   --hook       Stop-hook mode: ALWAYS exits 0, prints only errors (at most 10) as a JSON
                systemMessage, prints nothing when everything is valid, and fails open on any
                internal error.
@@ -45,12 +47,16 @@ Rules:
   S11 WARN   no specs/INDEX.md row for the id, or a row whose status differs
   M1  ERROR  map file without capability/repo/updated/specs, or capability != file name
   M2  ERROR  the same B-n twice in a map file; WARN a behavior without MUST/MUST NOT/MAY
+  C1  ERROR  (--changed) code changed and no spec did
+  C2  ERROR  (--changed) a v3 spec of this change has an empty or missing "## Decisions"
+  C3  ERROR  (--changed) the base commit cannot be read
 """
 
 import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from collections import Counter
 
@@ -68,6 +74,9 @@ ITEM = re.compile(
 )
 BEHAVIOR_HEAD = re.compile(r"^###\s+(B-\d+)\s*:")
 MAX_HOOK_LINES = 10
+CODE = re.compile(r"\.(?:py|jsx?|mjs|cjs|tsx?|vue|svelte|java|kt|scala|groovy|cs|vb|go|rs|php|rb|c|cc|cpp|h|hpp|swift|dart|"
+                  r"ex|exs|clj|lua|pl|pm|sql|sh|ps1|cbl|cob|cpy|pas|bas|cls|frm|jsp|aspx?|cshtml|erb|html|css|scss)$", re.I)
+TEST = re.compile(r"(?:^|/)(?:tests?|__tests__|e2e|specs?)/|(?:^|/)test_[^/]*$|[._-](?:test|spec)\.\w+$|_test\.\w+$", re.I)
 
 
 class Report:
@@ -414,6 +423,43 @@ def check_index(spec, index, report):
                    f"specs/INDEX.md says '{index[spec.id]}', the frontmatter says '{spec.status}'")
 
 
+# ---------------------------------------------------------------- this change
+
+def changed_files(root, base):
+    """Files of this change under root, or None when git cannot tell."""
+    names = set()
+    for command in (["diff", "--name-only", "--relative", "--no-renames", "-z", base],
+                    ["ls-files", "--others", "--exclude-standard", "-z"]):
+        try:
+            run = subprocess.run(["git", "-C", root] + command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError:
+            return None
+        if run.returncode:
+            return None
+        names.update(run.stdout.decode("utf-8", "replace").split("\0"))
+    return names - {""}
+
+
+def check_change(root, base, specs, report):
+    changed = changed_files(root, base) if not base.startswith("-") else None
+    if changed is None:
+        report.add("ERROR", base, None, "C3", "git cannot compare with this commit")
+        return
+    code = sorted(name for name in changed if CODE.search(name) and not TEST.search(name))
+    mine = [spec for spec in specs if spec.rel in changed]
+    if code and not mine:
+        report.add("ERROR", code[0], None, "C1",
+                   f"{len(code)} code file(s) changed and no spec did: record the request, the decisions and the "
+                   "behavior change in specs/ (or in the hub repository, if this project keeps its specs there)")
+    for spec in mine:
+        found = section(spec.lines, "Decisions")
+        text = [line for _, line in found[1] if line.strip() and not line.startswith(">")] if found else []
+        if spec.version and spec.version >= 3 and not any(re.match(r"\s*(?:-\s+)?(?:D-\d+\s*:|none\b)", line, re.I) for line in text):
+            report.add("ERROR", spec.rel, found[0] if found else 1, "C2",
+                       "no decision recorded: write `- D-1: <what>, because <why>; rejected: <other>`, or "
+                       "`none: the request settled everything`")
+
+
 # ---------------------------------------------------------------- discovery
 
 def discover(root):
@@ -449,7 +495,7 @@ def guess_root_repo(specs, maps):
     return counts.most_common(1)[0][0] if counts else None
 
 
-def validate(root, only_spec=None, repo=None):
+def validate(root, only_spec=None, repo=None, base=None):
     report = Report()
     specs, maps, legacy = discover(root)
     for mapped in maps.values():
@@ -485,6 +531,8 @@ def validate(root, only_spec=None, repo=None):
             counts["v2"] += 1
         check_index(spec, index, report)
 
+    if base:
+        check_change(root, base, loaded, report)
     if only_spec:
         # map findings only for the capabilities this spec touches
         keep = {f"docs/behavior/{cap}.md" for cap in touched}
@@ -509,6 +557,7 @@ def main(argv=None):
     parser.add_argument("--root")
     parser.add_argument("--spec")
     parser.add_argument("--repo")
+    parser.add_argument("--changed", metavar="BASE")
     parser.add_argument("--hook", action="store_true")
     args = parser.parse_args(argv)
     if args.root is None:
@@ -533,7 +582,7 @@ def main(argv=None):
             pass
         return 0
 
-    report, counts, legacy, capabilities = validate(args.root, args.spec, args.repo)
+    report, counts, legacy, capabilities = validate(args.root, args.spec, args.repo, args.changed)
     order = {"ERROR": 0, "WARN": 1}
     for entry in sorted(report.lines, key=lambda e: (order[e[0]], e[1], e[2] or 0)):
         print(Report.format(entry))

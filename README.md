@@ -1,15 +1,17 @@
 # StackRangers
 
-StackRangers adds a verification layer to Claude Code. It reviews finished changes, builds
-features with tests and separate reviewers, and stops risky commands until you approve them.
+StackRangers keeps what Claude Code builds true to your spec and your architecture. It documents
+how any project is built, directs and reviews changes, and stops risky commands until you approve them.
 
 ## What you can do with it
 
+- `/ranger:architecture` reads the project, old or new, and writes `docs/architecture.md`: patterns,
+  errors, gaps, risks, and rules that a script then checks. It changes no product code.
 - `/ranger:check 42` reviews pull request 42 and ends in GO or NO-GO. It treats the change as
   untrusted: it never checks it out or runs its code. With no number, it reviews your current
   branch.
 - `/ranger:build add CSV export to the reports page` sets acceptance criteria, implements the
-  feature, runs your tests and fixes what the review finds. Small and medium tasks use a
+  feature, runs your tests, fixes what the review finds and keeps the spec up to date. Small and medium tasks use a
   lighter flow; medium ones still get one independent reviewer.
 - `/ranger:instrument src/api` audits error handling and logging and proposes where to add log
   points. It changes nothing.
@@ -38,6 +40,8 @@ since v3.9.0 the default for medium tasks too, matched that plugin's cost and qu
 older rounds the full flow let fewer bugs through on one of the tasks (0 and 1 against 3). These are
 single runs on two tasks: a signal, not proof.
 [All the numbers](https://github.com/mmeneze/stackrangers/tree/main/benchmark).
+
+v3.12.0 also writes a short spec for small and medium tasks. Its cost has not been measured yet.
 
 ## What runs on your machine
 

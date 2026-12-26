@@ -3,6 +3,20 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.12.0 — living spec, architecture with rules, and a reader for any codebase
+- **New `/ranger:architecture`**: reads any project, old or new, and writes `docs/architecture.md`: the patterns in use, architecture errors, gaps and risks with file:line, where new code goes and what is safe to change. With `--plan <goal>` it turns a re-architecture into small specs that ship alone and can be reverted, with characterization tests first. With no code yet, it chooses the pattern and writes the rules.
+- **New agents**: `ranger-architecture-reader` (reads the codebase) and `ranger-spec-keeper` (compares request, code, specs, decisions and behavior docs). Both are read-only.
+- **Architecture rules checked by a script** (`architecture.py check`): layers, who may use whom, packages a layer may not import, circles and files with no home. Existing violations become known debt in `docs/architecture-baseline.json`, which only shrinks, so an old system can adopt it on day one. With `--base` it reports a change that loosens the rules to allow itself. It reads imports in Python, JavaScript/TypeScript, Java, Kotlin, C#, Go, PHP, Ruby, C/C++ and COBOL, never runs the project, and names the languages it did not read.
+- **Pattern guide** in `architecture-design`: which structure and which design pattern for which situation, and when not to use each.
+- **`ranger-architect-reviewer` also reviews the finished code**, not only the plan.
+- **`/ranger:build` leaves a spec in every size.** Small and medium work writes a short one, with its decisions, and updates the behavior docs. `validate_specs.py --changed <base>` fails when code changed and no spec did. This adds some cost to light mode; it has not been measured yet.
+- **Regression in every mode**: the whole suite runs once after the last edit, and each fixed bug needs a test that failed first. Without them the build is NO-GO until you decide.
+- **`/ranger:build` is half as long** (2,323 to about 1,200 words). It says who answers for each part and what must be proven, and no longer tells the model how to write code.
+- **`/ranger:check`** also compares the change with the architecture rules, the specs and the behavior docs, when the project has them.
+- **Measured once**, on a private product of 638 source files with Sonnet 5.5. The independent reviewer found a business rule in a route, a limit that contradicted a spec and an unrecorded decision in 5 of 5 reviews each, and raised no false alarm in 5 reviews of a correct change. The tests and the rules script passed in all of them, so only the review caught these. The defects were small and easy to see, all in one module. Reading the whole product took 13.5 minutes and US$7.54: 11 of its 12 findings were right and one was partly wrong.
+- **Fixed from that run**: reviewers cite the line in the file, not in the diff (6 of 15 got it wrong); the reader searches the whole project before it says something does not exist; the scan lists imports that point to no file.
+- **Not measured yet**: `/ranger:check`, the dedicated agents of large work, and what the short spec adds to the cost of small and medium work.
+
 ## v3.11.0 — forced removal of worktrees and branches asks first
 - **gate-policy `ask`, group `deletion`**: `git worktree remove --force` (or `-f`) and `git branch -D` (also `-d -f`, `--delete --force`) now need approval, because they delete uncommitted files or unmerged commits. `git worktree remove` and `git branch -d` stay routine: git itself refuses when work would be lost.
 

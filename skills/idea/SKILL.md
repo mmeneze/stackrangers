@@ -48,7 +48,8 @@ List the MVP as executable specs, **numbered by dependency**: the first spec in 
 be executable today, without waiting for the others.
 
 ## 2. Architecture review
-Run the `ranger-architect-reviewer` subagent on the PRD (stack, feasibility, risks).
+New product: choose the pattern and write `docs/architecture.md` as in `/ranger:architecture` ("Start a
+new one"). Existing product: the PRD follows the document it has. Then run the `ranger-architect-reviewer` subagent on the PRD (stack, feasibility, risks).
 **BLOCKER ⇒ go back to step 1**, adjust the PRD and review again.
 
 ## 3. Extra reviews (optional)
