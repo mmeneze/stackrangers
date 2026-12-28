@@ -254,6 +254,9 @@ three commands also start on their own when the situation calls for them.
 Patterns live in [`claude/hooks/gate-policy.json`](claude/hooks/gate-policy.json); tune them per
 project. Details in the [manual](docs/manual.md#gates).
 
+What each guardrail blocks, asks or lets through, its known limits and the test that proves each
+claim are in the [guardrail cards](docs/guardrails/README.md).
+
 ---
 
 ## How it compares
