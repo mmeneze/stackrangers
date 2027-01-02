@@ -89,7 +89,8 @@
     },
     {
       "group": "deletion",
-      "pattern": "\\bsupabase\\b.*\\bprojects?\\s+delete\\b"
+      "pattern": "^(?=.*\\b(?:supabase|neonctl|neon|pscale|turso|fly(?:ctl)?|heroku|railway|doctl|vercel|netlify|render)\\b)(?=.*\\b(?:projects?|apps?|addons?|databases?|db|services?|sites?)[\\s:]+(?:delete|destroy|rm|remove)\\b)",
+      "note": "deletes a whole hosted project, app, site or database through a platform CLI: supabase projects delete, heroku apps:destroy, fly apps destroy, neonctl projects delete, pscale database delete, doctl databases delete, netlify sites:delete and the like"
     },
     {
       "group": "self-protect",
@@ -157,6 +158,11 @@
     },
     {
       "group": "deploy",
+      "pattern": "\\b(?:railway\\s+(?:up|redeploy)|kamal\\s+(?:deploy|redeploy|rollback)|render\\s+deploys\\s+create|doctl\\s+apps\\s+create-deployment|eb\\s+deploy|azd\\s+(?:up|deploy)|az\\s+(?:webapp\\s+(?:deploy|up)|containerapp\\s+up))\\b|^(?=.*\\bheroku\\b)(?=.*\\b(?:releases:rollback|container:release)\\b)",
+      "note": "platform deploys and rollbacks: Railway, Kamal, Render, DigitalOcean, Elastic Beanstalk, Azure, Heroku (git push heroku main is already a push to main)"
+    },
+    {
+      "group": "deploy",
       "pattern": "\\bnpm\\s+publish\\b"
     },
     {
@@ -200,12 +206,31 @@
       "pattern": "\\bflyway\\b.*\\bmigrate\\b"
     },
     {
+      "group": "migration-prod",
+      "pattern": "^(?=.*\\bliquibase\\b)(?=.*\\s(?:update|rollback|drop-all)(?:\\s|$))|\\b(?:atlas\\s+(?:migrate|schema)\\s+apply|sqitch\\s+deploy|pscale\\s+deploy-request\\s+deploy)\\b",
+      "note": "Liquibase, Atlas, Sqitch and PlanetScale deploy requests"
+    },
+    {
+      "group": "migration-prod",
+      "pattern": "^(?=.*\\bmigrate\\s)(?=.*\\s-database[\\s=])(?=.*\\s(?:up|down|goto|force|drop)(?:\\s|$))",
+      "note": "golang-migrate against a database URL"
+    },
+    {
+      "group": "migration-prod",
+      "pattern": "\\bartisan\\s+migrate\\b.*\\s--force\\b|^(?=.*(?:\\b(?:RAILS_ENV|RACK_ENV|APP_ENV|NODE_ENV|MIX_ENV|FLASK_ENV)=[\"']?prod\\w*|\\bDJANGO_SETTINGS_MODULE=\\S*prod\\w*)\\b)(?=.*\\bmigrat)",
+      "note": "a migration run against production: Laravel --force, or RAILS_ENV=production and similar on the same command"
+    },
+    {
       "group": "permissions",
       "pattern": "\\baws\\s+iam\\b"
     },
     {
       "group": "permissions",
       "pattern": "\\bgcloud\\b.*\\biam\\b"
+    },
+    {
+      "group": "permissions",
+      "pattern": "^(?=.*\\baz\\b)(?=.*\\brole\\s+assignment\\s+(?:create|delete|update)\\b)|^(?=.*\\bheroku\\b)(?=.*\\baccess:(?:add|remove|update)\\b)"
     },
     {
       "group": "permissions",
@@ -307,7 +332,7 @@
     },
     {
       "group": "deletion",
-      "pattern": "\\b(?:gcloud|az)\\b.*\\s(?:delete|purge)\\b"
+      "pattern": "\\b(?:gcloud|az|doctl)\\b.*\\s(?:delete|purge)\\b"
     },
     {
       "group": "deletion",
@@ -335,6 +360,11 @@
     {
       "group": "data",
       "pattern": "\\bsupabase\\b.*\\sdb\\s+reset\\b.*\\s--(?:linked|db-url)\\b"
+    },
+    {
+      "group": "data",
+      "pattern": "^(?=.*\\bheroku\\b)(?=.*\\bpg:(?:reset|backups:restore|copy)\\b)|^(?=.*\\bneonctl\\b)(?=.*\\bbranch(?:es)?\\s+(?:reset|restore)\\b)|^(?=.*\\bfly(?:ctl)?\\b)(?=.*\\bvolumes?\\s+(?:destroy|delete|rm)\\b)",
+      "note": "resets, overwrites or deletes a hosted database or volume: heroku pg:reset, neonctl branches reset, fly volumes destroy"
     },
     {
       "group": "data",

@@ -3,6 +3,16 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.13.0 — the gates no longer favor one hosting provider
+- **gate-policy, same action on any platform**: the rules were written around a few providers (three for Supabase, one for Render) and let the same action pass on others. They now follow the kind of action:
+  - **deny, `deletion`**: deleting a whole hosted project, app, site or database, on Supabase, Heroku (apps and add-ons), Fly.io, Neon, PlanetScale, Turso, DigitalOcean, Netlify or Vercel. Before, only `supabase projects delete` was denied.
+  - **ask, `deploy`**: `railway up`, `kamal deploy`/`rollback`, `render deploys create`, `doctl apps create-deployment`, `eb deploy`, `azd up`, `az webapp deploy`, `az containerapp up`, `heroku releases:rollback` and `container:release`.
+  - **ask, `migration-prod`**: Liquibase, Atlas, Sqitch, golang-migrate with `-database`, PlanetScale deploy requests, `php artisan migrate --force`, and a migration with `RAILS_ENV`, `NODE_ENV`, `APP_ENV` (and similar) or `DJANGO_SETTINGS_MODULE` set to production on the same command.
+  - **ask, `data`**: `heroku pg:reset`, `pg:backups:restore`, `pg:copy`, `neonctl branches reset`/`restore`, `fly volumes destroy`.
+  - **ask, `permissions`**: `az role assignment create/delete/update`, `heroku access:add/remove/update`. **`deletion`** also asks for `doctl … delete`, as it did for `gcloud` and `az`.
+- **Nothing was loosened**: every rule that existed still asks or denies the same commands; the Supabase and Render rules stay.
+- **Limits**: a migration whose production setting comes from an `export` in an earlier command, a `.env` file or a script is not seen. Local and test migrations stay routine.
+
 ## v3.12.0 — living spec, architecture with rules, and a reader for any codebase
 - **New `/ranger:architecture`**: reads any project, old or new, and writes `docs/architecture.md`: the patterns in use, architecture errors, gaps and risks with file:line, where new code goes and what is safe to change. With `--plan <goal>` it turns a re-architecture into small specs that ship alone and can be reverted, with characterization tests first. With no code yet, it chooses the pattern and writes the rules.
 - **New agents**: `ranger-architecture-reader` (reads the codebase) and `ranger-spec-keeper` (compares request, code, specs, decisions and behavior docs). Both are read-only.
