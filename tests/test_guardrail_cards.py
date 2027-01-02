@@ -13,6 +13,8 @@ _spec.loader.exec_module(sg)
 DEPLOY_RULES = [
     ('ask', 'render deploy'), ('ask', 'fly deploy'), ('ask', 'flyctl deploy'), ('ask', 'vercel --prod'),
     ('ask', 'wrangler deploy'), ('ask', 'firebase deploy'), ('ask', 'netlify deploy --prod'),
+    ('ask', 'railway up'), ('ask', 'kamal deploy'), ('ask', 'az webapp deploy --src-path app.zip'),
+    ('ask', 'heroku releases:rollback v12'), ('ask', 'git push heroku main'),
     ('ask', 'twine upload dist/*'), ('ask', 'gem push app.gem'), ('ask', 'gh workflow run deploy.yml'),
     ('ask', 'git push -f origin feat'), ('ask', 'git push --force-with-lease origin feat'),
     ('ask', 'git push origin +feat'), ('ask', 'git push origin :feat'), ('ask', 'git push origin --delete feat'),
@@ -23,7 +25,7 @@ DEPLOY_RULES = [
 DEPLOY_LIMITS = [
     ('allow', 'npm run deploy'), ('allow', 'make deploy'), ('allow', './deploy.sh'), ('allow', 'ssh prod ./deploy.sh'),
     ('allow', 'git push origin develop'), ('allow', 'git push origin release/1.0'),
-    ('allow', 'docker push example/app:latest'), ('allow', 'railway up'), ('allow', 'aws s3 sync dist s3://site'),
+    ('allow', 'docker push example/app:latest'), ('allow', 'aws s3 sync dist s3://site'),
     ('ask', 'npm publish --dry-run'), ('allow', 'pnpm publish --dry-run'),
 ]
 
