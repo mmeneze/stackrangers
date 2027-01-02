@@ -20,6 +20,7 @@ hands you the command to run yourself.
 | Asks | `npm publish`, `cargo publish`, `twine upload dist/*`, `gem push app.gem` | scenarios, `RiskyCommands`; `DEPLOY_RULES` |
 | Asks | `render deploy`, `fly deploy`, `vercel --prod`, `netlify deploy --prod` | `DEPLOY_RULES` |
 | Asks | `wrangler deploy`, `firebase deploy`, `gh workflow run deploy.yml`, `gh release create v1` | `DEPLOY_RULES`; `RiskyCommands` |
+| Asks | `railway up`, `kamal deploy`, `az webapp deploy`, `heroku releases:rollback`, `git push heroku main` | `DEPLOY_RULES`; `RiskyCommands` |
 | Asks | MCP action `deploy-edge-function` | `tests/test_gate_guard.py` `McpAndRead` |
 | Allows | `git push origin feature/x`, `git push -u origin feature/x` | scenarios |
 | Allows | `vercel`, `netlify deploy` (preview deploys) | `DEPLOY_RULES` |
@@ -44,7 +45,7 @@ All pinned in `tests/test_guardrail_cards.py` `DEPLOY_LIMITS`.
 |---|---|
 | It reads text, it is not a sandbox: wrappers and scripts are not inspected | `npm run deploy`, `make deploy`, `./deploy.sh`, `ssh prod ./deploy.sh` are allowed |
 | Only `main` and `master` are protected branches, and the list is in the engine, not the policy | `git push origin develop`, `git push origin release/1.0` are allowed |
-| Tools not in the policy pass | `docker push example/app:latest`, `railway up`, `aws s3 sync dist s3://site` are allowed |
+| Tools not in the policy pass | `docker push example/app:latest`, `aws s3 sync dist s3://site` are allowed |
 | `--dry-run` is handled unevenly | `npm publish --dry-run` asks; `pnpm publish --dry-run` is allowed |
 
 Git aliases already in your git config are not visible either (see the manual). The defense for
@@ -65,4 +66,4 @@ all of these is to lock the target: keep production credentials out of the agent
 
 "Approval is always human; execution can be the agent's." (from `claude/hooks/gate-guard.py`)
 
-**Verified:** v3.12.0, `python -m unittest discover -s tests`.
+**Verified:** v3.13.0, `python -m unittest discover -s tests`.

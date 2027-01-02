@@ -9,3 +9,4 @@
 | 005 | stackrangers | fidelity | - | Regression in every mode | done |  |
 | 006 | stackrangers | fidelity | - | The build as conductor | done |  |
 | 007 | stackrangers | fidelity | - | This repository follows its own method | done |  |
+| 008 | stackrangers | fidelity | - | Gates that do not favor one provider | done |  |
